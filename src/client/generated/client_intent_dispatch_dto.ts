@@ -2068,6 +2068,7 @@ export type WorkspaceIntent =
   | {
       kind: 'rename_workspace';
       name: string;
+      recent_window?: WorkspaceRecentWindowUpdate | null;
       workspace_id: string;
       [k: string]: unknown;
     }
@@ -3113,3 +3114,7 @@ export interface TimelineDemand {
   work: boolean;
   [k: string]: unknown;
 }
+
+export type WorkspaceRecentWindowUpdate =
+  | { kind: 'inherit' }
+  | { kind: 'hours'; hours: number };

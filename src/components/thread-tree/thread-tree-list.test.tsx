@@ -61,33 +61,51 @@ jest.mock('@/components/primitives/text', () => ({
         return React.createElement('Text', props, props.children);
     },
 }));
+jest.mock('@/components/typography/title', () => ({
+    Title: ({ children }: { children?: React.ReactNode }) => {
+        const React = jest.requireActual<typeof import('react')>('react');
+        return React.createElement('Text', null, children);
+    },
+}));
 jest.mock('@/components/primitives/pressable', () => ({
     Pressable: (props: { children?: React.ReactNode }) => {
         const React = jest.requireActual<typeof import('react')>('react');
         return React.createElement('Pressable', props, props.children);
     },
 }));
-jest.mock('@shopify/flash-list', () => ({
-    FlashList: (props: {
+const mockListPosition = {
+    getAbsoluteLastScrollOffset: jest.fn(() => 165),
+    getFirstItemOffset: jest.fn(() => 100),
+    computeVisibleIndices: jest.fn(() => ({ startIndex: 1, endIndex: 3 })),
+    getLayout: jest.fn((index: number) => ({ y: index * 40 })),
+    scrollToOffset: jest.fn(),
+};
+
+jest.mock('@shopify/flash-list', () => {
+    const React = jest.requireActual<typeof import('react')>('react');
+    type Props = {
         data: { id: string }[];
         renderItem: (args: object) => React.ReactNode;
-    }) => {
-        const React = jest.requireActual<typeof import('react')>('react');
-        return React.createElement(
-            React.Fragment,
-            null,
-            ...props.data.map((item, index) =>
-                React.createElement(
-                    React.Fragment,
-                    { key: item.id },
-                    props.renderItem({ item, index, target: 'Cell' }),
+    };
+    return {
+        FlashList: React.forwardRef<typeof mockListPosition, Props>((props, ref) => {
+            React.useImperativeHandle(ref, () => mockListPosition);
+            return React.createElement(
+                React.Fragment,
+                null,
+                ...props.data.map((item, index) =>
+                    React.createElement(
+                        React.Fragment,
+                        { key: item.id },
+                        props.renderItem({ item, index, target: 'Cell' }),
+                    ),
                 ),
-            ),
-        );
-    },
-}));
+            );
+        }),
+    };
+});
 
-describe('folder unread badges in every tree level', () => {
+describe('ThreadTreeList', () => {
     let tree: ReactTestRenderer | null = null;
     afterEach(() => {
         act(() => tree?.unmount());
@@ -115,6 +133,43 @@ describe('folder unread badges in every tree level', () => {
                     typeof node.props.accessibilityLabel === 'string',
             )
             .map((node) => node.props.accessibilityLabel);
+
+    it('keeps the Threads heading at its visible position when the first row disappears', () => {
+        mockListPosition.scrollToOffset.mockClear();
+        const homeProps = { ...props, threadsLabel: 'Threads', preserveScrollPosition: true };
+        const sections = [
+            {
+                key: 'need_attention',
+                label: 'Need attention',
+                rows: [{ thread: threads[0], unread_count: 2, has_running_tasks: false }],
+            },
+        ];
+        act(() => {
+            tree = renderer.create(<ThreadTreeList {...homeProps} sections={sections} />);
+        });
+        const list = () => tree!.root.findByType(FlashList).props;
+        expect(list().maintainVisibleContentPosition).toBeUndefined();
+        expect(list().data.map(({ id }: { id: string }) => id)).toEqual([
+            'header:need_attention',
+            'section:need_attention:thread',
+            'header:threads',
+            'folder:work',
+            'thread:thread',
+        ]);
+        act(() => list().onScroll());
+        act(() => tree!.update(<ThreadTreeList {...homeProps} />));
+        act(() => list().onCommitLayoutEffect());
+        expect(list().data.map(({ id }: { id: string }) => id)).toEqual([
+            'header:threads',
+            'folder:work',
+            'thread:thread',
+        ]);
+        expect(mockListPosition.scrollToOffset).toHaveBeenCalledTimes(1);
+        expect(mockListPosition.scrollToOffset).toHaveBeenCalledWith({
+            offset: 85,
+            animated: false,
+        });
+    });
 
     it('updates badges and list extraData when only folder sums change, then removes zero badges', () => {
         act(() => {

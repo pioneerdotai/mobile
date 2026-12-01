@@ -384,5 +384,10 @@
     "modelSelectorContextLabel": "संदर्भ विंडो",
     "modelSelectorContextAuto": "ऑटो — {{tokens}} टोकन तक",
     "modelSelectorContextUpTo": "{{tokens}} टोकन तक",
-    "modelSelectorContextInvalid": "सहेजा गया विकल्प उपलब्ध नहीं है। ऑटो या दूसरी विंडो चुनें।"
+    "modelSelectorContextInvalid": "सहेजा गया विकल्प उपलब्ध नहीं है। ऑटो या दूसरी विंडो चुनें।",
+    "sections": {
+        "needAttention": "ध्यान दें",
+        "working": "कार्य जारी",
+        "recent": "हाल के"
+    }
 }

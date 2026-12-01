@@ -29,5 +29,8 @@
         "emptyName": "Workspace name is required.",
         "busy": "Workspace operation is already in progress.",
         "unknownTarget": "Workspace is not available."
-    }
+    },
+    "recentWindowHours": "Recent threads window (hours)",
+    "recentWindowInherit": "Use Gateway default",
+    "recentWindowInvalid": "Enter a whole number from 1 to 8760."
 }

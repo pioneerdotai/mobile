@@ -410,7 +410,7 @@ export type { SessionListRowPresentation } from './generated/session_list_row_pr
 export type { WorkspaceBootstrapRequest } from './generated/workspace_bootstrap_request';
 export type { WorkspaceCreateRequest } from './generated/workspace_create_request';
 export type { WorkspaceCreateResult } from './generated/workspace_create_result';
-export type { WorkspaceRenameRequest } from './generated/workspace_rename_request';
+export type { WorkspaceRenameRequest, WorkspaceRecentWindowUpdate } from './generated/workspace_rename_request';
 export type { WorkspaceRenameResult } from './generated/workspace_rename_result';
 export type {
     Workspace,

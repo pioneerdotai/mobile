@@ -44,6 +44,7 @@ export interface Workspace {
   is_active: boolean;
   is_current: boolean;
   name: string;
+  recent_window_hours?: number | null;
   updated_at: number;
   [k: string]: unknown;
 }

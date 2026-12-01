@@ -384,5 +384,10 @@
     "modelSelectorContextLabel": "コンテキストウィンドウ",
     "modelSelectorContextAuto": "自動 — 最大 {{tokens}} トークン",
     "modelSelectorContextUpTo": "最大 {{tokens}} トークン",
-    "modelSelectorContextInvalid": "保存された選択は利用できません。自動または別のウィンドウを選択してください。"
+    "modelSelectorContextInvalid": "保存された選択は利用できません。自動または別のウィンドウを選択してください。",
+    "sections": {
+        "needAttention": "要確認",
+        "working": "処理中",
+        "recent": "最近"
+    }
 }

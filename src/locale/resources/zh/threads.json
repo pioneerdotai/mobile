@@ -384,5 +384,10 @@
     "modelSelectorContextLabel": "上下文窗口",
     "modelSelectorContextAuto": "自动 — 最多 {{tokens}} 个令牌",
     "modelSelectorContextUpTo": "最多 {{tokens}} 个令牌",
-    "modelSelectorContextInvalid": "已保存的选项不可用。请选择自动或其他窗口。"
+    "modelSelectorContextInvalid": "已保存的选项不可用。请选择自动或其他窗口。",
+    "sections": {
+        "needAttention": "需要关注",
+        "working": "进行中",
+        "recent": "最近"
+    }
 }

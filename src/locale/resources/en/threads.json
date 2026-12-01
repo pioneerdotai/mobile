@@ -390,5 +390,10 @@
     "modelSelectorContextLabel": "Context window",
     "modelSelectorContextAuto": "Auto — up to {{tokens}} tokens",
     "modelSelectorContextUpTo": "Up to {{tokens}} tokens",
-    "modelSelectorContextInvalid": "Saved context choice is unavailable. Choose Auto or another window."
+    "modelSelectorContextInvalid": "Saved context choice is unavailable. Choose Auto or another window.",
+    "sections": {
+        "needAttention": "Need attention",
+        "working": "Working",
+        "recent": "Recent"
+    }
 }

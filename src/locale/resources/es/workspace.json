@@ -29,5 +29,8 @@
         "emptyName": "El nombre del workspace es obligatorio.",
         "busy": "Ya hay una operación de workspace en curso.",
         "unknownTarget": "El workspace no está disponible."
-    }
+    },
+    "recentWindowHours": "Ventana de actividad reciente (horas)",
+    "recentWindowInherit": "Usar el valor predeterminado del Gateway",
+    "recentWindowInvalid": "Introduce un número entero entre 1 y 8760."
 }

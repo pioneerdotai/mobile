@@ -33,8 +33,10 @@ export const threadTreeLevel = (
     snapshot: ClientThreadTreeSnapshot,
     folderId: string | null,
 ): ClientThreadTreeLevel => {
+    const folderSnapshot = { ...snapshot };
+    delete folderSnapshot.thread_sections;
     return pioneerClient.threadTreeLevel({
-        snapshot,
+        snapshot: folderSnapshot,
         folder_id: folderId,
     });
 };
