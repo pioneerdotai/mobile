@@ -10,6 +10,16 @@
     "name": {
       "type": "string"
     },
+    "recent_window": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WorkspaceRecentWindowUpdate"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "workspace_id": {
       "type": "string"
     },
@@ -46,6 +56,15 @@
         "name": {
           "type": "string"
         },
+        "recent_window_hours": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
         "updated_at": {
           "type": "integer",
           "format": "int64"
@@ -58,6 +77,41 @@
         "is_current",
         "created_at",
         "updated_at"
+      ]
+    },
+    "WorkspaceRecentWindowUpdate": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "inherit"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "hours": {
+              "type": "integer",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "hours"
+            }
+          },
+          "required": [
+            "kind",
+            "hours"
+          ]
+        }
       ]
     }
   }

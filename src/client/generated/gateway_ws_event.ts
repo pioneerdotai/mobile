@@ -2060,6 +2060,7 @@ export interface Workspace {
   is_active: boolean;
   is_current: boolean;
   name: string;
+  recent_window_hours?: number | null;
   updated_at: number;
   [k: string]: unknown;
 }
@@ -2270,6 +2271,7 @@ export interface WorkspacePushNotification {
   /**
    * Compact metadata and indicators share one revision and atomic reduction.
    */
+  threadSections?: ThreadSectionsPatch | null;
   threadSummaries?: ThreadMetadataPatch[];
   workspaceId: string;
   [k: string]: unknown;
@@ -4293,5 +4295,38 @@ export interface UnknownGatewayNotification {
   thread_id?: string | null;
   turn_id?: string | null;
   workspace_id?: string | null;
+  [k: string]: unknown;
+}
+
+export interface ThreadSectionsPatch {
+  /** A committed activity change that leaves unread and Working membership intact. */
+  recent_activity?: ThreadSectionRecentPatch[];
+  snapshot_end?: boolean;
+  /** Display metadata for rows the section projection already knows. */
+  titles?: ThreadSectionTitlePatch[];
+  upserts: ThreadSectionEntry[];
+  window_hours?: number | null;
+  [k: string]: unknown;
+}
+
+export interface ThreadSectionEntry {
+  has_running_tasks: boolean;
+  last_activity_at?: number | null;
+  thread: Thread;
+  unread_count: number;
+  [k: string]: unknown;
+}
+
+
+export interface ThreadSectionRecentPatch {
+  last_activity_at: number;
+  thread: Thread;
+  [k: string]: unknown;
+}
+
+export interface ThreadSectionTitlePatch {
+  name?: string | null;
+  thread_id: string;
+  updated_at: number;
   [k: string]: unknown;
 }

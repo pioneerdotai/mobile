@@ -1,22 +1,21 @@
-import { beginThreadOpening } from '@/services/telemetry/thread-opening';
+import { useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native-unistyles';
 import { useShallow } from 'zustand/react/shallow';
 
-import { HStack } from '@/components/primitives/hstack';
+import type { Thread } from '@/client';
+import { CreateButton } from '@/components/buttons/create';
 import { Box } from '@/components/primitives/box';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
-import { ThreadTreeList } from '@/components/thread-tree/thread-tree-list';
-import { CreateButton } from '@/components/buttons/create';
-import type { Thread } from '@/client';
-import { useEditor } from '@/hooks/use-editor';
+import { ThreadTreeList, type FlatThreadSection } from '@/components/thread-tree/thread-tree-list';
 import { useAdministrationCapabilities } from '@/hooks/use-administration-capabilities';
+import { useEditor } from '@/hooks/use-editor';
 import { useThreadTreeLevel } from '@/hooks/use-thread-tree';
 import { useWorkspace } from '@/hooks/use-workspace';
+import { beginThreadOpening } from '@/services/telemetry/thread-opening';
 import { useGatewayStore } from '@/stores/gateway';
-import { Title } from '@/components/typography/title';
 
 import { Workspace } from '../workspace';
 
@@ -51,6 +50,7 @@ const ThreadTree = () => {
     const showGatewayAction = !hasActiveGateway || requiresAuthentication;
     const {
         currentAgentsDocSummary,
+        snapshot,
         folders,
         threads,
         unreadByThreadId,
@@ -60,6 +60,32 @@ const ThreadTree = () => {
         loading,
         error,
     } = useThreadTreeLevel(null);
+
+    const threadSections =
+        snapshot?.workspace_id === activeWorkspaceId ? snapshot?.thread_sections : undefined;
+    const sections = useMemo<FlatThreadSection[]>(
+        () =>
+            canBrowseThreads && threadSections
+                ? [
+                      {
+                          key: 'need_attention',
+                          label: t('sections.needAttention'),
+                          rows: threadSections.need_attention.map((id) => threadSections.rows[id]),
+                      },
+                      {
+                          key: 'working',
+                          label: t('sections.working'),
+                          rows: threadSections.working.map((id) => threadSections.rows[id]),
+                      },
+                      {
+                          key: 'recent',
+                          label: t('sections.recent'),
+                          rows: threadSections.recent.map((id) => threadSections.rows[id]),
+                      },
+                  ]
+                : [],
+        [canBrowseThreads, t, threadSections],
+    );
 
     const openFolder = (folderId: string) => {
         router.push({
@@ -103,24 +129,19 @@ const ThreadTree = () => {
     return (
         <Box style={styles.container}>
             <ThreadTreeList
+                key={JSON.stringify([activeGatewayId, activeWorkspaceId])}
                 agentsDocLabel={t('agentsDoc')}
                 contentContainerStyle={styles.contentContainer}
                 emptyLabel={t('emptyLevelTitle')}
                 error={canBrowseThreads ? error : null}
                 errorLabel={t('loadFailed')}
                 folders={canBrowseThreads ? folders : []}
-                header={
-                    canBrowseThreads ? (
-                        <VStack style={styles.headerContent}>
-                            <Workspace />
-                            <HStack style={styles.header}>
-                                <Title type="h2">{t('title')}</Title>
-                            </HStack>
-                        </VStack>
-                    ) : null
-                }
+                header={canBrowseThreads ? <Workspace /> : null}
+                sections={sections}
+                threadsLabel={canBrowseThreads ? t('title') : undefined}
                 hideEmptyState={!canBrowseThreads}
                 loading={canBrowseThreads && loading}
+                preserveScrollPosition
                 onAgentsDocPress={canManageWorkspace ? openAgentsDoc : undefined}
                 onFolderPress={openFolder}
                 onThreadPress={openThread}
@@ -204,15 +225,6 @@ const styles = StyleSheet.create((theme, rt) => ({
         paddingTop: theme.screenContentPadding('root').paddingTop,
         paddingHorizontal: theme.space(4),
         paddingBottom: rt.insets.bottom + theme.space(20),
-    },
-    headerContent: {
-        gap: theme.space(5),
-        marginBottom: theme.space(2),
-    },
-    header: {
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        minHeight: theme.space(5),
     },
 }));
 

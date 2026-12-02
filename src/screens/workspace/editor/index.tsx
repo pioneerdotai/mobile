@@ -16,6 +16,7 @@ import { Container } from '@/screens/editor/components/container';
 
 type WorkspaceFormValues = {
     name: string;
+    recentWindowHours: string;
 };
 
 type WorkspaceEditorScreenProps = {
@@ -63,17 +64,18 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
     } = useForm<WorkspaceFormValues>({
         defaultValues: {
             name: '',
+            recentWindowHours: '',
         },
     });
     const submitting = loading || isSubmitting;
 
     useEffect(() => {
         if (!isEdit || !editingWorkspace) {
-            reset({ name: '' });
+            reset({ name: '', recentWindowHours: '' });
             return;
         }
 
-        reset({ name: editingWorkspace.name });
+        reset({ name: editingWorkspace.name, recentWindowHours: editingWorkspace.recent_window_hours?.toString() ?? '' });
     }, [editingWorkspace, isEdit, reset]);
 
     const requiredName = useCallback(
@@ -112,7 +114,18 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
                     throw new WorkspaceOperationError('unknownTarget');
                 }
 
-                await renameWorkspace(workspaceId, name);
+                const recent = values.recentWindowHours.trim();
+                const original = editingWorkspace.recent_window_hours?.toString() ?? '';
+                const recentWindow = recent === original
+                    ? undefined
+                    : recent === ''
+                      ? { kind: 'inherit' as const }
+                      : { kind: 'hours' as const, hours: Number(recent) };
+                if (recentWindow) {
+                    await renameWorkspace(workspaceId, name, recentWindow);
+                } else {
+                    await renameWorkspace(workspaceId, name);
+                }
                 router.back();
                 return;
             }
@@ -151,6 +164,24 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
                     label={t('name')}
                     autoCapitalize="words"
                 />
+
+                {isEdit ? (
+                    <ControlledInput
+                        control={control}
+                        name="recentWindowHours"
+                        label={t('recentWindowHours')}
+                        placeholder={t('recentWindowInherit')}
+                        keyboardType="number-pad"
+                        rules={{
+                            validate: (value) => {
+                                const hours = value.trim();
+                                return hours === '' ||
+                                    (/^\d+$/.test(hours) && Number(hours) >= 1 && Number(hours) <= 8760) ||
+                                    t('recentWindowInvalid');
+                            },
+                        }}
+                    />
+                ) : null}
 
                 {formError || storeErrorMessage ? (
                     <Text style={styles.error}>{formError ?? storeErrorMessage}</Text>

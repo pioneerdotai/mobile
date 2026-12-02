@@ -124,6 +124,7 @@ export interface ThreadTreeSnapshot {
   thread_ids_by_folder_id: {
     [k: string]: string[];
   };
+  thread_sections?: ThreadSections;
   threads_by_id: {
     [k: string]: Thread;
   };
@@ -330,6 +331,22 @@ export interface PromptManifestHookSourceEntry {
 }
 export interface ThreadUnreadSummary {
   thread_id: string;
+  unread_count: number;
+  [k: string]: unknown;
+}
+
+export interface ThreadSections {
+  need_attention: string[];
+  recent: string[];
+  rows: { [k: string]: ThreadSectionEntry };
+  working: string[];
+  [k: string]: unknown;
+}
+
+export interface ThreadSectionEntry {
+  has_running_tasks: boolean;
+  last_activity_at?: number | null;
+  thread: Thread;
   unread_count: number;
   [k: string]: unknown;
 }

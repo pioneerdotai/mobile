@@ -384,5 +384,10 @@
     "modelSelectorContextLabel": "Kontextfenster",
     "modelSelectorContextAuto": "Automatisch — bis {{tokens}} Token",
     "modelSelectorContextUpTo": "Bis {{tokens}} Token",
-    "modelSelectorContextInvalid": "Die gespeicherte Kontextauswahl ist nicht verfügbar. Wählen Sie Automatisch oder ein anderes Fenster."
+    "modelSelectorContextInvalid": "Die gespeicherte Kontextauswahl ist nicht verfügbar. Wählen Sie Automatisch oder ein anderes Fenster.",
+    "sections": {
+        "needAttention": "Aufmerksamkeit erforderlich",
+        "working": "In Arbeit",
+        "recent": "Kürzlich aktiv"
+    }
 }

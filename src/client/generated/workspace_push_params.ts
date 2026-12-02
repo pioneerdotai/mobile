@@ -15,6 +15,7 @@ export interface WorkspacePushParams {
    * Known metadata identities; indicators never discover or create threads.
    */
   threadIds?: string[];
+  threadSections?: boolean;
   tree: boolean;
   workspaceId: string;
   [k: string]: unknown;

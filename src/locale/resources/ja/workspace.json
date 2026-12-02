@@ -29,5 +29,8 @@
         "emptyName": "Workspace name は必須です。",
         "busy": "Workspace operation はすでに実行中です。",
         "unknownTarget": "Workspace は利用できません。"
-    }
+    },
+    "recentWindowHours": "最近のアクティビティの期間（時間）",
+    "recentWindowInherit": "Gateway の既定値を使用",
+    "recentWindowInvalid": "1〜8760 の整数を入力してください。"
 }

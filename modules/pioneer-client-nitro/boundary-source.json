@@ -11,8 +11,8 @@
     "pioneer-protocol",
     "pioneer-skills"
   ],
-  "rust_source_sha256": "17799888b0582a2fcd61d6cda1c451b1b67c12ada03d8e3fcf1870c4615e1085",
-  "mobile_boundary_sha256": "948f2664426f67cdd5732cd5fba1254c2baa980dafd1b917f0712fa90cef9357",
+  "rust_source_sha256": "bd16e79b63bf0168b7667c586b641c0c3d4125d67b13da0b72a0574b59f62287",
+  "mobile_boundary_sha256": "2d4ff3e2a259ecc51cf032e1c66d7362b79fba7658a2eb8cef0723a9973ada68",
   "platforms": {
     "ios": [
       "PioneerClientFfi.xcframework/Info.plist",

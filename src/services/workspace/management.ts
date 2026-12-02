@@ -4,6 +4,7 @@ import type {
     GatewayEndpoint,
     WorkspaceCreateResult,
     WorkspaceRenameResult,
+    WorkspaceRecentWindowUpdate,
     WorkspaceSwitchResult,
 } from '@/client';
 import { persistGatewayWorkspace } from '@/client/onboarding';
@@ -49,6 +50,7 @@ export type CreateWorkspaceInput = {
 export type RenameWorkspaceInput = {
     workspaceId: string;
     name: string;
+    recentWindow?: WorkspaceRecentWindowUpdate;
 };
 
 export const switchActiveGatewayWorkspace = async (
@@ -110,6 +112,7 @@ export const renameWorkspace = async (
         return await pioneerClient.workspaceRename({
             workspace_id: input.workspaceId,
             name: input.name,
+            ...(input.recentWindow ? { recent_window: input.recentWindow } : {}),
         });
     } catch (error) {
         throw normalizeWorkspaceOperationError(error, 'renameFailed');

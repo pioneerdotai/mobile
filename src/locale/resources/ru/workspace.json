@@ -29,5 +29,8 @@
         "emptyName": "Укажите название workspace.",
         "busy": "Операция с workspace уже выполняется.",
         "unknownTarget": "Workspace недоступен."
-    }
+    },
+    "recentWindowHours": "Окно недавней активности (часы)",
+    "recentWindowInherit": "Использовать настройку Gateway",
+    "recentWindowInvalid": "Введите целое число от 1 до 8760."
 }

@@ -390,5 +390,10 @@
     "modelSelectorContextLabel": "Контекстное окно",
     "modelSelectorContextAuto": "Авто — до {{tokens}} токенов",
     "modelSelectorContextUpTo": "До {{tokens}} токенов",
-    "modelSelectorContextInvalid": "Сохранённый вариант контекста недоступен. Выберите Авто или другое окно."
+    "modelSelectorContextInvalid": "Сохранённый вариант контекста недоступен. Выберите Авто или другое окно.",
+    "sections": {
+        "needAttention": "Требуют внимания",
+        "working": "В работе",
+        "recent": "Недавние"
+    }
 }

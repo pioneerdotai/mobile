@@ -29,5 +29,8 @@
         "emptyName": "Workspace 名称为必填项。",
         "busy": "Workspace 操作已在进行中。",
         "unknownTarget": "Workspace 不可用。"
-    }
+    },
+    "recentWindowHours": "近期活动窗口（小时）",
+    "recentWindowInherit": "使用网关默认值",
+    "recentWindowInvalid": "请输入 1 到 8760 之间的整数。"
 }

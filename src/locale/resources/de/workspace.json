@@ -29,5 +29,8 @@
         "emptyName": "Workspace-Name ist erforderlich.",
         "busy": "Workspace-Vorgang läuft bereits.",
         "unknownTarget": "Workspace ist nicht verfügbar."
-    }
+    },
+    "recentWindowHours": "Zeitraum für kürzlich aktive Threads (Stunden)",
+    "recentWindowInherit": "Gateway-Standard verwenden",
+    "recentWindowInvalid": "Gib eine ganze Zahl zwischen 1 und 8760 ein."
 }

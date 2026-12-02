@@ -56,6 +56,15 @@
         }
       }
     },
+    "thread_sections": {
+      "$ref": "#/$defs/ThreadSections",
+      "default": {
+        "need_attention": [],
+        "working": [],
+        "recent": [],
+        "rows": {}
+      }
+    },
     "threads_by_id": {
       "type": "object",
       "additionalProperties": {
@@ -733,6 +742,69 @@
       "required": [
         "thread_id",
         "workspace_id"
+      ]
+    },
+    "ThreadSectionEntry": {
+      "type": "object",
+      "properties": {
+        "has_running_tasks": {
+          "type": "boolean"
+        },
+        "last_activity_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "thread": {
+          "$ref": "#/$defs/Thread"
+        },
+        "unread_count": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "thread",
+        "unread_count",
+        "has_running_tasks"
+      ]
+    },
+    "ThreadSections": {
+      "type": "object",
+      "properties": {
+        "need_attention": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recent": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rows": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/ThreadSectionEntry"
+          }
+        },
+        "working": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "need_attention",
+        "working",
+        "recent",
+        "rows"
       ]
     },
     "ThreadSidebarVisibility": {

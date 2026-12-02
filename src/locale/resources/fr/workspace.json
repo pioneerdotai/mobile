@@ -29,5 +29,8 @@
         "emptyName": "Le nom du workspace est requis.",
         "busy": "Une opération de workspace est déjà en cours.",
         "unknownTarget": "Le workspace n’est pas disponible."
-    }
+    },
+    "recentWindowHours": "Période d’activité récente (heures)",
+    "recentWindowInherit": "Utiliser la valeur par défaut de la passerelle",
+    "recentWindowInvalid": "Entrez un entier compris entre 1 et 8760."
 }

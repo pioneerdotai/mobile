@@ -384,5 +384,10 @@
     "modelSelectorContextLabel": "Ventana de contexto",
     "modelSelectorContextAuto": "Auto — hasta {{tokens}} tokens",
     "modelSelectorContextUpTo": "Hasta {{tokens}} tokens",
-    "modelSelectorContextInvalid": "La opción guardada no está disponible. Elige Auto u otra ventana."
+    "modelSelectorContextInvalid": "La opción guardada no está disponible. Elige Auto u otra ventana.",
+    "sections": {
+        "needAttention": "Requieren atención",
+        "working": "En curso",
+        "recent": "Recientes"
+    }
 }

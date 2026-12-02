@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
-import type { GatewayEndpoint } from '@/client';
+import type { GatewayEndpoint, WorkspaceRecentWindowUpdate } from '@/client';
 import { bootstrapActiveGatewayWorkspace } from '@/services/workspace/bootstrap';
 import {
     WorkspaceOperationError,
@@ -213,7 +213,7 @@ export const useWorkspace = () => {
     );
 
     const renameExistingWorkspace = useCallback(
-        async (workspaceId: string, name: string): Promise<void> => {
+        async (workspaceId: string, name: string, recentWindow?: WorkspaceRecentWindowUpdate): Promise<void> => {
             ensureWorkspaceIdle();
             requireWorkspaceConnection();
 
@@ -223,6 +223,7 @@ export const useWorkspace = () => {
                 const result = await renameWorkspace({
                     workspaceId,
                     name,
+                    ...(recentWindow ? { recentWindow } : {}),
                 });
 
                 switch (result.status) {
