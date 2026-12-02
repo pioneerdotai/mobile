@@ -11,7 +11,7 @@
     "pioneer-protocol",
     "pioneer-skills"
   ],
-  "rust_source_sha256": "5d9ee8e71e9dddc7a953bb487de18637eb5f5637fda44b032231e6fbf937baa5",
+  "rust_source_sha256": "bd16e79b63bf0168b7667c586b641c0c3d4125d67b13da0b72a0574b59f62287",
   "mobile_boundary_sha256": "2d4ff3e2a259ecc51cf032e1c66d7362b79fba7658a2eb8cef0723a9973ada68",
   "platforms": {
     "ios": [
