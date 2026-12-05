@@ -80,9 +80,9 @@ test('OTA runtime identity prevents mixed old-native/new-JS artifacts and preser
         vm.runInNewContext(read(path.join(app, 'app.config.js')), context);
         return context.module.exports;
     };
-    expect(evaluate('1.0').runtimeVersion).toBe('1.0-client-ffi-3');
+    expect(evaluate('1.0').runtimeVersion).toBe('1.0-client-ffi-3-app-view-1');
     expect(evaluate('1.0').runtimeVersion).not.toBe('1.0');
-    expect(evaluate('1.1').runtimeVersion).toBe('1.1-client-ffi-3');
+    expect(evaluate('1.1').runtimeVersion).toBe('1.1-client-ffi-3-app-view-1');
     expect(source).toContain('boundary_version: 3');
     expect(read(path.join(app, 'src/client/native.ts'))).toContain('boundary_version !== 3');
     for (const relative of ['crates/desktop/Cargo.toml', 'crates/client/Cargo.toml']) {
@@ -101,6 +101,7 @@ test('source and prebuilt integrity reject mixed inputs, modified binaries and m
         'package.json',
         'bun.lock',
         'app.config.js',
+        'patches/react-native-webview@14.0.1.patch',
         'src/client/native.ts',
         'src/client/mobile-client-binding.ts',
         'src/client/schema/intent.json',
@@ -110,6 +111,8 @@ test('source and prebuilt integrity reject mixed inputs, modified binaries and m
         'scripts/check-client-contract.ts',
         'modules/pioneer-client-nitro/package.json',
         'modules/pioneer-client-nitro/nitro.json',
+        'modules/pioneer-client-nitro/android/build.gradle',
+        'modules/pioneer-client-nitro/android/src/main/java/com/pioneer/PioneerAppViewModule.kt',
         'modules/pioneer-client-nitro/cpp/pioneer_client_ffi.h',
         'modules/pioneer-client-nitro/src/PioneerClient.nitro.ts',
         'modules/pioneer-client-nitro/scripts/boundary-integrity.mjs',
@@ -180,6 +183,10 @@ test('source and prebuilt integrity reject mixed inputs, modified binaries and m
         });
     run('source');
     run('check-source');
+    const androidSource = `${fixtureNative}/android/src/main/java/com/pioneer/PioneerAppViewModule.kt`;
+    files.set(androidSource, 'changed Android source');
+    expect(() => run('check-source')).toThrow('stale');
+    files.set(androidSource, 'synthetic source');
     const contractPath = `${fixtureNative}/boundary-source.json`;
     const contract = JSON.parse(files.get(contractPath)!);
     expect(contract.boundary_version).toBe(3);

@@ -137,6 +137,7 @@ repositories {
 dependencies {
   implementation "com.facebook.react:react-native:+"
   implementation project(":react-native-nitro-modules")
+  implementation project(":react-native-webview")
 }
 
 if (isNewArchitectureEnabled()) {

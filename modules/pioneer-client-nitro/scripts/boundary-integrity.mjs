@@ -42,9 +42,12 @@ const mobileDigest = () =>
     digest(appRoot, [
         path.join(appRoot, 'package.json'),
         path.join(appRoot, 'bun.lock'),
+        path.join(appRoot, 'patches/react-native-webview@14.0.1.patch'),
         path.join(appRoot, 'app.config.js'),
         path.join(moduleRoot, 'package.json'),
         path.join(moduleRoot, 'nitro.json'),
+        path.join(moduleRoot, 'android/build.gradle'),
+        ...files(path.join(moduleRoot, 'android/src/main/java')),
         ...files(path.join(moduleRoot, 'cpp')),
         ...files(path.join(moduleRoot, 'src')),
         ...files(path.join(moduleRoot, 'scripts')),
