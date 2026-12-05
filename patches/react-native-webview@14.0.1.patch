@@ -1,0 +1,436 @@
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebView.java
+@@ -20,6 +20,9 @@
+ import androidx.webkit.JavaScriptReplyProxy;
+ import androidx.webkit.WebMessageCompat;
+ import androidx.webkit.WebViewCompat;
++import androidx.webkit.ProfileStore;
++import java.net.URI;
++import java.util.UUID;
+ import androidx.webkit.WebViewFeature;
+ 
+ import com.facebook.common.logging.FLog;
+@@ -65,6 +68,138 @@
+      */
+     protected boolean injectedJavaScriptForMainFrameOnly = true;
+     protected boolean injectedJavaScriptBeforeContentLoadedForMainFrameOnly = true;
++
++    private static final String PIONEER_PROFILE_PREFIX = "pioneer_app_view_";
++    private static final String PIONEER_BOOTSTRAP = "/_pioneer/view-bootstrap/";
++    private static boolean pioneerProfilesCleaned;
++    private String pioneerProfile;
++    private URI pioneerEntry;
++    private boolean pioneerDestroyed;
++
++    private String pioneerDocumentChallenge;
++
++    void invalidatePioneerDocument() {
++        pioneerDocumentChallenge = null;
++    }
++
++    boolean bindPioneerDocument(String url) {
++        if (pioneerEntry == null || !permitsPioneerNavigation(url)
++                || pioneerEntry.toString().equals(url) || !url.equals(getUrl())
++                || pioneerDocumentChallenge != null) {
++            return false;
++        }
++        pioneerDocumentChallenge = UUID.randomUUID().toString().replace("-", "");
++        evaluateJavascript("(()=>{const bind=document[Symbol.for('pioneer.view.bindNative')];const value="
++                + JSONObject.quote(pioneerDocumentChallenge)
++                + ";if(bind)bind(value);else document[Symbol.for('pioneer.view.pendingNativeBinding')]=value})();true;", null);
++        return true;
++    }
++
++    private boolean acceptsPioneerDocument(String message) {
++        if (pioneerEntry == null) return true;
++        if (pioneerDocumentChallenge == null || message == null || message.length() > 1024) return false;
++        try {
++            return pioneerDocumentChallenge.equals(new JSONObject(message).optString("nativeChallenge"));
++        } catch (org.json.JSONException error) {
++            return false;
++        }
++    }
++
++    public static boolean supportsPioneerAppView() {
++        return WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
++                && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
++                && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
++    }
++
++    boolean preparePioneerAppView(String url) {
++        try {
++            if (pioneerEntry != null) {
++                return pioneerEntry.toString().equals(url);
++            }
++            if (pioneerProfile != null) {
++                return false;
++            }
++            URI entry = URI.create(url);
++            String host = entry.getHost();
++            if (host == null || entry.getUserInfo() != null || entry.getFragment() != null
++                    || entry.getQuery() != null || !entry.getRawPath().matches(PIONEER_BOOTSTRAP + "[A-Za-z0-9_-]{43}")
++                    || !("https".equals(entry.getScheme())
++                        || ("http".equals(entry.getScheme()) && host.endsWith(".localhost")))
++                    || !supportsPioneerAppView()
++                    || injectedJSBeforeContentLoaded == null) {
++                return false;
++            }
++            if (!pioneerProfilesCleaned) {
++                pioneerProfilesCleaned = true;
++                ProfileStore store = ProfileStore.getInstance();
++                for (String name : store.getAllProfileNames()) {
++                    if (name.startsWith(PIONEER_PROFILE_PREFIX)) {
++                        deletePioneerProfile(name);
++                    }
++                }
++            }
++            String name = PIONEER_PROFILE_PREFIX + UUID.randomUUID();
++            WebViewCompat.setProfile(this, name);
++            pioneerProfile = name;
++            WebViewCompat.addDocumentStartJavaScript(this, injectedJSBeforeContentLoaded,
++                    Set.of(entry.getScheme() + "://" + entry.getRawAuthority()));
++            pioneerEntry = entry;
++            if (bridgeListener != null) {
++                WebViewCompat.removeWebMessageListener(this, JAVASCRIPT_INTERFACE);
++                bridgeListener = null;
++            }
++            if (messagingEnabled) {
++                createRNCWebViewBridge(this);
++            }
++            return true;
++        } catch (IllegalArgumentException | IllegalStateException | UnsupportedOperationException error) {
++            pioneerEntry = null;
++            return false;
++        }
++    }
++
++    boolean isPioneerAppView() {
++        return pioneerEntry != null;
++    }
++
++    boolean permitsPioneerNavigation(String candidate) {
++        if (pioneerEntry == null) {
++            return true;
++        }
++        if (candidate == null) {
++            return false;
++        }
++        try {
++            URI url = URI.create(candidate).normalize();
++            return samePioneerOrigin(url)
++                    && (!url.getPath().startsWith(PIONEER_BOOTSTRAP) || url.equals(pioneerEntry));
++        } catch (IllegalArgumentException error) {
++            return false;
++        }
++    }
++
++    private boolean samePioneerOrigin(URI url) {
++        return pioneerEntry.getScheme().equals(url.getScheme())
++                && pioneerEntry.getHost().equals(url.getHost())
++                && pioneerEntry.getPort() == url.getPort()
++                && url.getUserInfo() == null;
++    }
++
++    void rejectPioneerAppView() {
++        if (mRNCWebViewClient != null) {
++            mRNCWebViewClient.onReceivedError(this, WebViewClient.ERROR_UNSUPPORTED_SCHEME,
++                    "Isolated App View unavailable", "");
++        }
++    }
++
++    private static void deletePioneerProfile(String name) {
++        try {
++            ProfileStore.getInstance().deleteProfile(name);
++        } catch (IllegalStateException | UnsupportedOperationException error) {
++            // Profile deletion can require the next process start. Its UUID
++            // will never be attached to a subsequent view.
++        }
++    }
+ 
+     protected boolean messagingEnabled = false;
+     protected @Nullable
+@@ -253,13 +388,28 @@
+             this.bridgeListener = new WebViewCompat.WebMessageListener() {
+               @Override
+               public void onPostMessage(@NonNull WebView view, @NonNull WebMessageCompat message, @NonNull Uri sourceOrigin, boolean isMainFrame, @NonNull JavaScriptReplyProxy replyProxy) {
++                if (pioneerEntry != null) {
++                    if (pioneerDestroyed || !isMainFrame || !acceptsPioneerDocument(message.getData())
++                            || !permitsPioneerNavigation(getUrl())
++                            || pioneerEntry.toString().equals(getUrl())) {
++                        return;
++                    }
++                    try {
++                        if (!samePioneerOrigin(URI.create(sourceOrigin.toString()))) {
++                            return;
++                        }
++                    } catch (IllegalArgumentException error) {
++                        return;
++                    }
++                }
+                 RNCWebView.this.onMessage(message.getData(), sourceOrigin.toString());
+               }
+             };
+             WebViewCompat.addWebMessageListener(
+               webView,
+               JAVASCRIPT_INTERFACE,
+-              Set.of("*"),
++              pioneerEntry == null ? Set.of("*") :
++                  Set.of(pioneerEntry.getScheme() + "://" + pioneerEntry.getRawAuthority()),
+               this.bridgeListener
+             );
+           }
+@@ -273,7 +423,9 @@
+     }
+ 
+     private void injectJavascriptObject() {
+-      if (getSettings().getJavaScriptEnabled()) {
++      // An evaluation before the first load prevents AndroidX from assigning
++      // an isolated profile when the source arrives in the prop transaction.
++      if (getUrl() != null && getSettings().getJavaScriptEnabled()) {
+         String js = "(function(){\n" +
+           "    window." + JAVASCRIPT_INTERFACE + " = window." + JAVASCRIPT_INTERFACE + " || {};\n" +
+           "    window." + JAVASCRIPT_INTERFACE + ".injectedObjectJson = function () { return " + (injectedJavaScriptObject == null ? null : ("`" + injectedJavaScriptObject + "`")) + "; };\n" +
+@@ -333,7 +485,7 @@
+             webView.post(new Runnable() {
+                 @Override
+                 public void run() {
+-                    if (mRNCWebViewClient == null) {
++                    if (mRNCWebViewClient == null || !acceptsPioneerDocument(message)) {
+                         return;
+                     }
+                     WritableMap data = mRNCWebViewClient.createWebViewEvent(webView, sourceUrl);
+@@ -416,10 +568,17 @@
+ 
+     @Override
+     public void destroy() {
++        if (pioneerDestroyed) {
++            return;
++        }
++        pioneerDestroyed = true;
+         if (mWebChromeClient != null) {
+             mWebChromeClient.onHideCustomView();
+         }
+         super.destroy();
++        if (pioneerProfile != null) {
++            deletePioneerProfile(pioneerProfile);
++        }
+     }
+ 
+   public ThemedReactContext getThemedReactContext() {
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewManagerImpl.kt
+@@ -342,7 +342,7 @@
+         "loadUrl" -> {
+           val url = args?.getString(0) ?: throw RuntimeException("Arguments for loading an url are null!")
+           webView.progressChangedFilter.setWaitingForCommandLoadUrl(false)
+-          webView.loadUrl(url)
++          if (webView.permitsPioneerNavigation(url)) webView.loadUrl(url)
+         }
+         "requestFocus" -> webView.requestFocus()
+         "clearFormData" -> webView.clearFormData()
+@@ -449,7 +449,23 @@
+                       }
+                     }
+                 }
+-                view.loadUrl(url!!, headerMap)
++                // This is a local native option carried in the existing source
++                // shape. Never forward it to the navigation or a redirect.
++                val isolated = headerMap.remove("X-Pioneer-App-View-Profile") == "isolated"
++                if (!isolated && url?.let { Uri.parse(it).path }?.startsWith("/_pioneer/view-bootstrap/") == true) {
++                    view.rejectPioneerAppView()
++                    return
++                }
++                if (isolated && view.isPioneerAppView()) return
++                if (isolated && !view.preparePioneerAppView(url!!)) {
++                    view.rejectPioneerAppView()
++                    return
++                }
++                if (!view.permitsPioneerNavigation(url!!)) {
++                    view.rejectPioneerAppView()
++                    return
++                }
++                view.loadUrl(url, headerMap)
+                 return
+             }
+         }
+diff --git a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
+--- a/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
++++ b/android/src/main/java/com/reactnativecommunity/webview/RNCWebViewClient.java
+@@ -49,9 +49,11 @@
+     @Override
+     public void onPageFinished(WebView webView, String url) {
+         super.onPageFinished(webView, url);
+-        String cookies = CookieManager.getInstance().getCookie(url);
+-        if (cookies != null) {
+-            CookieManager.getInstance().flush();
++        if (!((RNCWebView) webView).isPioneerAppView()) {
++            String cookies = CookieManager.getInstance().getCookie(url);
++            if (cookies != null) {
++                CookieManager.getInstance().flush();
++            }
+         }
+ 
+         if (!mLastLoadFailed) {
+@@ -67,6 +69,7 @@
+     public void doUpdateVisitedHistory (WebView webView, String url, boolean isReload) {
+       super.doUpdateVisitedHistory(webView, url, isReload);
+ 
++      if (((RNCWebView) webView).isPioneerAppView()) return;
+       ((RNCWebView) webView).dispatchEvent(
+         webView,
+         new TopLoadingStartEvent(
+@@ -80,12 +83,39 @@
+       mLastLoadFailed = false;
+ 
+       RNCWebView reactWebView = (RNCWebView) webView;
++      if (reactWebView.isPioneerAppView()) {
++          reactWebView.invalidatePioneerDocument();
++          WritableMap event = createWebViewEvent(webView, url);
++          event.putBoolean("loading", true);
++          reactWebView.dispatchEvent(webView, new TopLoadingStartEvent(
++              RNCWebViewWrapper.getReactTagFromWebView(webView), event));
++      }
++      if (!reactWebView.permitsPioneerNavigation(url)) {
++          reactWebView.stopLoading();
++          reactWebView.rejectPioneerAppView();
++          return;
++      }
+       reactWebView.callInjectedJavaScriptBeforeContentLoaded();
++    }
++
++    @Override
++    public void onPageCommitVisible(WebView webView, String url) {
++        super.onPageCommitVisible(webView, url);
++        RNCWebView reactWebView = (RNCWebView) webView;
++        if (reactWebView.bindPioneerDocument(url)) {
++            WritableMap event = createWebViewEvent(webView, url);
++            event.putBoolean("loading", false);
++            reactWebView.dispatchEvent(webView, new TopLoadingStartEvent(
++                RNCWebViewWrapper.getReactTagFromWebView(webView), event));
++        }
+     }
+ 
+     @Override
+     public boolean shouldOverrideUrlLoading(WebView view, String url) {
+         final RNCWebView rncWebView = (RNCWebView) view;
++        if (rncWebView.isPioneerAppView()) {
++            return !rncWebView.permitsPioneerNavigation(url);
++        }
+         final boolean isJsDebugging = rncWebView.getReactApplicationContext().getJavaScriptContextHolder().get() == 0;
+ 
+         if (!isJsDebugging && rncWebView.mMessagingJSModule != null) {
+diff --git a/apple/RNCWebViewImpl.m b/apple/RNCWebViewImpl.m
+--- a/apple/RNCWebViewImpl.m
++++ b/apple/RNCWebViewImpl.m
+@@ -126,10 +126,13 @@
+ @property (nonatomic, strong) WKUserScript *injectedObjectJsonScript;
+ @property (nonatomic, strong) WKUserScript *atStartScript;
+ @property (nonatomic, strong) WKUserScript *atEndScript;
++- (BOOL)isPioneerAppView;
+ @end
+ 
+ @implementation RNCWebViewImpl
+ {
++  WKNavigation *_pioneerNavigation;
++  NSString *_pioneerDocumentChallenge;
+ #if !TARGET_OS_OSX
+   UIColor * _savedBackgroundColor;
+ #else
+@@ -796,6 +799,14 @@
+       _onLoadingFinish(event);
+     }
+   } else if ([message.name isEqualToString:MessageHandlerName]) {
++    if ([self isPioneerAppView]) {
++      if (!message.frameInfo.isMainFrame || !_pioneerDocumentChallenge ||
++          ![message.body isKindOfClass:NSString.class] || [message.body length] > 1024) return;
++      NSData *data = [message.body dataUsingEncoding:NSUTF8StringEncoding];
++      NSDictionary *payload = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
++      if (![payload isKindOfClass:NSDictionary.class] ||
++          ![_pioneerDocumentChallenge isEqual:payload[@"nativeChallenge"]]) return;
++    }
+     if (_onMessage) {
+       NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+       [event addEntriesFromDictionary: @{@"data": message.body}];
+@@ -1383,7 +1394,7 @@
+                     decisionHandler(WKNavigationActionPolicyCancel);
+                     return;
+                 }
+-                if (self->_onLoadingStart) {
++                if (self->_onLoadingStart && ![self isPioneerAppView]) {
+                     // We have this check to filter out iframe requests and whatnot
+                     if (isTopFrame) {
+                         NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+@@ -1418,7 +1429,7 @@
+         return;
+     }
+ 
+-    if (_onLoadingStart) {
++    if (_onLoadingStart && ![self isPioneerAppView]) {
+         // We have this check to filter out iframe requests and whatnot
+         if (isTopFrame) {
+             NSMutableDictionary<NSString *, id> *event = [self baseEvent];
+@@ -1575,6 +1586,41 @@
+   }
+ }
+ 
++- (BOOL)isPioneerAppView
++{
++  return [_source[@"headers"][@"X-Pioneer-App-View-Profile"] isEqual:@"isolated"];
++}
++
++- (void)webView:(WKWebView *)webView didStartProvisionalNavigation:(WKNavigation *)navigation
++{
++  if ([self isPioneerAppView]) {
++    _pioneerNavigation = navigation;
++    _pioneerDocumentChallenge = nil;
++    if (_onLoadingStart) {
++      NSMutableDictionary<NSString *, id> *event = [self baseEvent];
++      event[@"loading"] = @YES;
++      _onLoadingStart(event);
++    }
++  }
++}
++
++- (void)webView:(WKWebView *)webView didCommitNavigation:(WKNavigation *)navigation
++{
++  if (![self isPioneerAppView] || navigation != _pioneerNavigation ||
++      _pioneerDocumentChallenge || [webView.URL.path hasPrefix:@"/_pioneer/view-bootstrap/"]) return;
++  _pioneerDocumentChallenge = [[[NSUUID UUID].UUIDString stringByReplacingOccurrencesOfString:@"-" withString:@""] lowercaseString];
++  NSString *script = [NSString stringWithFormat:
++      @"(()=>{const bind=document[Symbol.for('pioneer.view.bindNative')];const value='%@';"
++       @"if(bind)bind(value);else document[Symbol.for('pioneer.view.pendingNativeBinding')]=value})();true;",
++      _pioneerDocumentChallenge];
++  [webView evaluateJavaScript:script completionHandler:nil];
++  if (_onLoadingStart) {
++    NSMutableDictionary<NSString *, id> *event = [self baseEvent];
++    event[@"loading"] = @NO;
++    _onLoadingStart(event);
++  }
++}
++
+ /**
+  * Called when the navigation is complete.
+  * @see https://fburl.com/rtys6jlb
+@@ -1582,6 +1628,7 @@
+ - (void)webView:(WKWebView *)webView
+ didFinishNavigation:(WKNavigation *)navigation
+ {
++  if ([self isPioneerAppView] && navigation != _pioneerNavigation) return;
+   if (_ignoreSilentHardwareSwitch) {
+     [self forceIgnoreSilentHardwareSwitch:true];
+   }
+@@ -1957,6 +2004,12 @@
+ 
+ - (NSURLRequest *)requestForSource:(id)json {
+   NSURLRequest *request = [RCTConvert NSURLRequest:self.source];
++  if ([self isPioneerAppView]) {
++    if (_webView.configuration.websiteDataStore.isPersistent) return nil;
++    NSMutableURLRequest *isolatedRequest = [request mutableCopy];
++    [isolatedRequest setValue:nil forHTTPHeaderField:@"X-Pioneer-App-View-Profile"];
++    request = isolatedRequest;
++  }
+ 
+   // If sharedCookiesEnabled we automatically add all application cookies to the
+   // http request. This is automatically done on iOS 11+ in the WebView constructor.

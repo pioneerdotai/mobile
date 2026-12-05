@@ -8,6 +8,10 @@
         "app_id": {
           "type": "string"
         },
+        "isolated_webview": {
+          "type": "boolean",
+          "default": false
+        },
         "kind": {
           "type": "string",
           "const": "app_view_open"

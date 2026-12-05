@@ -10,14 +10,24 @@ class PioneerClientNitroPackage : BaseReactPackage() {
     override fun getModule(
         name: String,
         reactContext: ReactApplicationContext,
-    ): NativeModule? = if (name == "PioneerHtmlLayout") PioneerHtmlLayoutModule(reactContext) else null
+    ): NativeModule? = when (name) {
+        "PioneerHtmlLayout" -> PioneerHtmlLayoutModule(reactContext)
+        "PioneerAppView" -> PioneerAppViewModule(reactContext)
+        else -> null
+    }
 
     override fun getReactModuleInfoProvider(): ReactModuleInfoProvider {
         return ReactModuleInfoProvider {
-            hashMapOf("PioneerHtmlLayout" to ReactModuleInfo(
-                "PioneerHtmlLayout", PioneerHtmlLayoutModule::class.java.name,
-                false, false, false, false,
-            ))
+            hashMapOf(
+                "PioneerHtmlLayout" to ReactModuleInfo(
+                    "PioneerHtmlLayout", PioneerHtmlLayoutModule::class.java.name,
+                    false, false, false, false,
+                ),
+                "PioneerAppView" to ReactModuleInfo(
+                    "PioneerAppView", PioneerAppViewModule::class.java.name,
+                    false, false, false, false,
+                ),
+            )
         }
     }
 
