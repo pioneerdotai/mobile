@@ -72,10 +72,13 @@ export default function AppViewScreen() {
     const { t } = useTranslation('settings');
     const { theme } = useUnistyles();
     const webview = useRef<WebView<object>>(null);
+    const routeToken = useMemo(() => nanoid(32), [workspace, app]);
+    const [legacySession, setLegacySession] = useState<string | null>(null);
+    const androidLegacy = legacySession === routeToken;
     // The sandboxed frame cannot read this nonce from its cross-origin parent.
     // ReactNativeWebView is available to subframes on some platforms, so native
     // must not trust an onMessage event without the parent document's nonce.
-    const bridgeToken = useMemo(() => nanoid(32), [workspace, app]);
+    const bridgeToken = useMemo(() => nanoid(32), [routeToken, androidLegacy]);
     const legacyBridgeScript = useMemo(() => `(()=>{if(window.top!==window||window.__pioneerAppViewBridge)return;window.__pioneerAppViewBridge=true;const token=${JSON.stringify(bridgeToken)};window.addEventListener('message',event=>{const frame=document.querySelector('iframe');if(!frame||event.source!==frame.contentWindow)return;const data=event.data;if(!data||typeof data!=='object'||typeof data.id!=='string'||!/^[a-zA-Z0-9-]{1,64}$/.test(data.id))return;if(data.type==='pioneer.view.close'&&Object.keys(data).length===2){window.ReactNativeWebView?.postMessage(JSON.stringify({token,type:data.type,id:data.id}));}else if(data.type==='pioneer.view.setPlacement'&&data.placement==='fullscreen'&&Object.keys(data).length===3){window.ReactNativeWebView?.postMessage(JSON.stringify({token,type:data.type,id:data.id,placement:data.placement}));}})})();true;`, [bridgeToken]);
     // The mobile palette is not the SDK's complete desktop Theme snapshot.
     // Do not publish an incompatible partial pioneer.theme message.
@@ -83,14 +86,14 @@ export default function AppViewScreen() {
     // Updates use load-time scripts on new documents. The mounted view already
     // has its storage profile before a later theme change reaches it.
     useEffect(() => { webview.current?.injectJavaScript(themeScript); }, [themeScript]);
-    const [publication, setPublication] = useState<AppViewPublication | null>(null);
+    const [published, setPublished] = useState<{ key: string; view: AppViewPublication } | null>(null);
+    const publication = published?.key === bridgeToken ? published.view : null;
     const [failed, setFailed] = useState(false);
-    const [legacySession, setLegacySession] = useState<string | null>(null);
     const documentChallenge = useRef<string | null>(null);
     const topLoadUrl = useRef<string | null>(null);
     const activeSession = useRef<{ key: string; isActive: () => boolean; release: () => void; fail: () => void } | null>(null);
     useEffect(() => {
-        setFailed(false); setPublication(null);
+        setFailed(false); setPublished(null);
         documentChallenge.current = null;
         topLoadUrl.current = null;
         let ticket: number | undefined;
@@ -127,7 +130,7 @@ export default function AppViewScreen() {
                         if (!next) { fail(); return; }
                         const candidate = viewGrant(next.url, next.base_url);
                         if (candidate?.direct && !allowDirect) { fail(); return; }
-                        setPublication(next);
+                        setPublished({ key: bridgeToken, view: next });
                         if (next.state === 'failed' || next.state === 'denied' ||
                             (next.state === 'ready' && !candidate)) {
                             release();
@@ -139,7 +142,7 @@ export default function AppViewScreen() {
                 poll();
             } catch { fail(); }
         };
-        if (Platform.OS === 'android' && legacySession !== bridgeToken) {
+        if (Platform.OS === 'android' && !androidLegacy) {
             void supportsIsolatedAppView().then(supported => {
                 if (alive) open(supported);
             });
@@ -150,7 +153,7 @@ export default function AppViewScreen() {
             release();
             if (activeSession.current === session) activeSession.current = null;
         };
-    }, [workspace, app, bridgeToken, legacySession]);
+    }, [workspace, app, bridgeToken, androidLegacy]);
     const currentSession = () => activeSession.current?.key === bridgeToken && activeSession.current.isActive() ? activeSession.current : null;
     const fail = () => currentSession()?.fail();
     const close = () => { currentSession()?.release(); if (router.canGoBack()) router.back(); else router.replace('/'); };
@@ -251,7 +254,7 @@ export default function AppViewScreen() {
                 injectedJavaScriptBeforeContentLoaded={bridgeScript}
                 injectedJavaScript={`${bridgeScript}${themeScript}`}
                 onLoadEnd={() => {
-                    if (!origin) webview.current?.injectJavaScript(`${bridgeScript}${themeScript}`);
+                    if (!origin && currentSession()) webview.current?.injectJavaScript(`${bridgeScript}${themeScript}`);
                 }}
                 style={styles.root}
                 incognito={!androidProfile}
@@ -268,15 +271,17 @@ export default function AppViewScreen() {
                 setSupportMultipleWindows={false}
                 allowsBackForwardNavigationGestures={false}
                 automaticallyAdjustContentInsets={false}
-                onShouldStartLoadWithRequest={(request) => (!origin && request.url === 'about:blank') || grant.permits(request.url)}
+                onShouldStartLoadWithRequest={(request) => Boolean(currentSession()) &&
+                    ((!origin && request.url === 'about:blank') || grant.permits(request.url))}
                 onLoadStart={(event) => {
+                    if (!currentSession()) return;
                     const { url: page, loading } = event.nativeEvent;
                     topLoadUrl.current = page;
                     // The native direct-view adapter signals provisional start
                     // with loading=true and a committed document with loading=false.
                     if (!origin || loading) {
                         documentChallenge.current = null;
-                    } else if (currentSession() && !documentChallenge.current && grant.permits(page) &&
+                    } else if (!documentChallenge.current && grant.permits(page) &&
                         !new URL(page).pathname.startsWith(bootstrapPrefix)) {
                         const challenge = nanoid(32);
                         documentChallenge.current = challenge;
@@ -287,10 +292,12 @@ export default function AppViewScreen() {
                 onMessage={(event) => receiveViewMessage(event.nativeEvent.data, event.nativeEvent.url)}
                 onOpenWindow={() => undefined}
                 onError={(event) => {
+                    const session = currentSession();
+                    if (!session) return;
                     if (androidProfile && event.nativeEvent.description === 'Isolated App View unavailable') {
-                        currentSession()?.release();
-                        setPublication(null);
-                        setLegacySession(bridgeToken);
+                        session.release();
+                        setPublished(null);
+                        setLegacySession(routeToken);
                     } else {
                         fail();
                     }
