@@ -3,6 +3,7 @@
 export type PluginShellRequest =
   | {
       app_id: string;
+      isolated_webview?: boolean;
       kind: 'app_view_open';
       workspace_id: string;
     }

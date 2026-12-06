@@ -5,6 +5,7 @@ const cleanEnv = (value) => {
 const appName = cleanEnv(process.env.APP_NAME) || 'Pioneer';
 const appVersion = cleanEnv(process.env.APP_VERSION) || '1.0';
 const clientBoundaryVersion = 3;
+const appViewNativeVersion = 1;
 const appBuildNumber = cleanEnv(process.env.APP_BUILD_NUMBER) || '1';
 const appBundleIdentifier = cleanEnv(process.env.APP_BUNDLE_IDENTIFIER) || '';
 const appVariant = cleanEnv(process.env.APP_VARIANT);
@@ -212,7 +213,7 @@ module.exports = {
         ],
         ['@sentry/react-native/expo', sentryPluginOptions],
     ],
-    runtimeVersion: `${appVersion}-client-ffi-${clientBoundaryVersion}`,
+    runtimeVersion: `${appVersion}-client-ffi-${clientBoundaryVersion}-app-view-${appViewNativeVersion}`,
     extra: {
         appUrlScheme,
         sentry: sentryExtra,

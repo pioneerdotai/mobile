@@ -4,7 +4,9 @@ import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import AppViewScreen from '../routes/app-view';
 
-const mockCalls: { kind: string; ticket?: number }[] = [];
+const mockCalls: { kind: string; ticket?: number; isolated_webview?: boolean }[] = [];
+let mockPlatform = 'ios';
+let mockCapability: (() => Promise<boolean>) | undefined;
 const mockUrl = `https://gateway.example/pioneer/storage/app-views/${'A'.repeat(43)}/ui/`;
 let mockPublicationUrl = mockUrl;
 let mockBaseUrl = mockUrl.slice(0, -3);
@@ -26,7 +28,9 @@ jest.mock('@/client', () => ({ pioneerClient: { pluginShell: (request: { kind: s
 } } }));
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, router: { canGoBack: () => true, back: () => mockBack(), replace: jest.fn() } }));
 jest.mock('expo-router/js-stack', () => ({ Stack: { Screen: () => null } }));
-jest.mock('react-native', () => ({ Platform: { OS: 'ios' }, KeyboardAvoidingView: 'KeyboardAvoidingView' }));
+jest.mock('react-native', () => ({ Platform: { get OS() { return mockPlatform; } }, NativeModules: {
+    get PioneerAppView() { return mockCapability ? { supportsIsolatedAppView: mockCapability } : undefined; },
+}, KeyboardAvoidingView: 'KeyboardAvoidingView' }));
 jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'SafeAreaView' }));
 jest.mock('@/components/buttons/collapse', () => ({ CollapseButton: 'CollapseButton' }));
 jest.mock('@/components/primitives/text', () => ({ Text: 'Text' }));
@@ -42,7 +46,7 @@ jest.mock('react-native-webview', () => {
 });
 
 let tree: ReactTestRenderer | undefined;
-beforeEach(() => { mockCalls.length = 0; mockPublicationUrl = mockUrl; mockBaseUrl = mockUrl.slice(0, -3); mockPollFailure = false; mockPublicationState = 'ready'; mockParams = { workspace: 'ws', app: 'app-a' }; mockBack.mockClear(); jest.useFakeTimers(); });
+beforeEach(() => { mockPlatform = 'ios'; mockCapability = undefined; mockCalls.length = 0; mockPublicationUrl = mockUrl; mockBaseUrl = mockUrl.slice(0, -3); mockPollFailure = false; mockPublicationState = 'ready'; mockParams = { workspace: 'ws', app: 'app-a' }; mockBack.mockClear(); jest.useFakeTimers(); });
 afterEach(() => { if (tree) act(() => tree?.unmount()); tree = undefined; jest.useRealTimers(); });
 describe('native App view admission and dismissal', () => {
     it('uses an opaque sandbox, rejects navigation outside the grant and releases only its view ticket', () => {
@@ -71,6 +75,123 @@ describe('native App view admission and dismissal', () => {
         act(() => tree!.unmount()); tree = undefined;
         expect(mockCalls.map((request) => request.kind)).toEqual(['app_view_open', 'app_view_poll', 'app_view_close']);
         expect(mockCalls.at(-1)?.ticket).toBe(7);
+    });
+    it('opens a dedicated origin directly and binds bridge traffic to its current document', () => {
+        mockBaseUrl = 'https://app-a.apps.example/';
+        mockPublicationUrl = `${mockBaseUrl}_pioneer/view-bootstrap/${'A'.repeat(43)}`;
+        act(() => { tree = renderer.create(<AppViewScreen />); });
+        const props = tree!.root.findByType('NativeAppWebView' as never).props as {
+            source: { uri?: string; html?: string }; incognito: boolean; useSharedProcessPool: boolean;
+            onShouldStartLoadWithRequest: (request: { url: string }) => boolean;
+            onLoadStart: (event: { nativeEvent: { url: string; loading: boolean } }) => void;
+            injectedJavaScriptBeforeContentLoaded: string;
+            onMessage: (event: { nativeEvent: { data: string; url: string } }) => void;
+        };
+        expect(props.source).toEqual({
+            uri: mockPublicationUrl,
+            headers: { 'X-Pioneer-App-View-Profile': 'isolated' },
+        });
+        expect(props.incognito).toBe(true);
+        expect(props.useSharedProcessPool).toBe(false);
+        expect(props.onShouldStartLoadWithRequest({ url: mockBaseUrl + 'settings' })).toBe(true);
+        expect(props.onShouldStartLoadWithRequest({ url: mockPublicationUrl.replace('A'.repeat(43), 'B'.repeat(43)) })).toBe(false);
+        expect(props.onShouldStartLoadWithRequest({ url: 'https://app-b.apps.example/settings' })).toBe(false);
+        expect(props.onShouldStartLoadWithRequest({ url: 'about:blank' })).toBe(false);
+
+        const token = JSON.parse(/const token=("[^"]+")/.exec(props.injectedJavaScriptBeforeContentLoaded)![1]);
+        const WebViewClass = require('react-native-webview').default;
+        const webView = tree!.root.findByType(WebViewClass).instance as {
+            injectJavaScript: ReturnType<typeof jest.fn>;
+        };
+        const navigation = { nativeEvent: { url: mockBaseUrl, loading: true } };
+        const commit = () => {
+            act(() => props.onLoadStart({ nativeEvent: { ...navigation.nativeEvent, loading: false } }));
+            const script = webView.injectJavaScript.mock.calls.at(-1)?.[0] as string;
+            return JSON.parse(/bindShell'\)\]\?\.\(("[^"]+")\)/.exec(script)![1]);
+        };
+        act(() => props.onLoadStart(navigation));
+        expect(webView.injectJavaScript).not.toHaveBeenCalled();
+        const close = {
+            token, doc: 'a'.repeat(32), type: 'pioneer.view.close', id: 'request-1',
+            nativeChallenge: 'b'.repeat(32), shellChallenge: commit(), expiresAt: Date.now() + 4000,
+        };
+        const send = (payload: object, url = mockBaseUrl) =>
+            act(() => props.onMessage({ nativeEvent: { data: JSON.stringify(payload), url } }));
+        send(close, 'https://app-b.apps.example/');
+        send({ ...close, expiresAt: Date.now() });
+        expect(mockBack).not.toHaveBeenCalled();
+        act(() => props.onLoadStart(navigation));
+        send(close);
+        const replacement = commit();
+        send({ ...close, type: 'pioneer.view.document' });
+        send(close);
+        expect(mockBack).not.toHaveBeenCalled();
+        send({ ...close, doc: 'c'.repeat(32), nativeChallenge: 'd'.repeat(32), shellChallenge: replacement });
+        expect(mockBack).toHaveBeenCalledTimes(1);
+    });
+    it('drops commands that expire while the main document waits for binding', () => {
+        mockBaseUrl = 'https://app-a.apps.example/';
+        mockPublicationUrl = `${mockBaseUrl}_pioneer/view-bootstrap/${'A'.repeat(43)}`;
+        act(() => { tree = renderer.create(<AppViewScreen />); });
+        const { injectedJavaScriptBeforeContentLoaded } =
+            tree!.root.findByType('NativeAppWebView' as never).props as {
+                injectedJavaScriptBeforeContentLoaded: string;
+            };
+        const postMessage = jest.fn();
+        const listeners = new Map<string, (event: unknown) => void>();
+        const window = {
+            get top() { return this; },
+            ReactNativeWebView: { postMessage },
+            addEventListener: (type: string, handler: (event: unknown) => void) => listeners.set(type, handler),
+        };
+        const document: Record<symbol, (token: string) => void> = {};
+        let time = 0;
+        const origin = new URL(mockBaseUrl).origin;
+        runInNewContext(injectedJavaScriptBeforeContentLoaded, {
+            window, document, location: { origin, pathname: '/' },
+            performance: { now: () => time },
+            crypto: { getRandomValues: (bytes: Uint8Array) => bytes.fill(1) },
+        });
+        const command = (id: string) => listeners.get('message')?.({
+            source: window, origin, timeStamp: time, data: { id, type: 'pioneer.view.close' },
+        });
+        command('expired');
+        time = 5001;
+        document[Symbol.for('pioneer.view.bindNative')]('a'.repeat(32));
+        document[Symbol.for('pioneer.view.bindShell')]('current-shell');
+        expect(postMessage).not.toHaveBeenCalled();
+        command('current');
+        expect(postMessage).toHaveBeenCalledTimes(1);
+        expect(postMessage).toHaveBeenCalledWith(expect.stringContaining('"id":"current"'));
+    });
+    it.each([undefined, false, true])('requests a direct Android URL only with native support (%s)', async (supported) => {
+        mockPlatform = 'android';
+        mockCapability = supported === undefined ? undefined : async () => supported;
+        if (supported) {
+            mockBaseUrl = 'https://app-a.apps.example/';
+            mockPublicationUrl = `${mockBaseUrl}_pioneer/view-bootstrap/${'A'.repeat(43)}`;
+        }
+        await act(async () => { tree = renderer.create(<AppViewScreen />); });
+        expect(mockCalls[0]?.isolated_webview).toBe(supported ? true : undefined);
+        const props = tree!.root.findByType('NativeAppWebView' as never).props as {
+            source: { uri?: string; html?: string; headers?: Record<string, string> }; incognito: boolean;
+        };
+        if (supported) {
+            expect(props.source.headers?.['X-Pioneer-App-View-Profile']).toBe('isolated');
+            expect(props.source.uri).toBe(mockPublicationUrl);
+        } else {
+            expect(props.source.html).toContain('sandbox="allow-scripts allow-forms"');
+            expect(props.incognito).toBe(true);
+        }
+    });
+    it('closes an unexpected direct grant on an Android binary without the native module', async () => {
+        mockPlatform = 'android';
+        mockBaseUrl = 'https://app-a.apps.example/';
+        mockPublicationUrl = `${mockBaseUrl}_pioneer/view-bootstrap/${'A'.repeat(43)}`;
+        await act(async () => { tree = renderer.create(<AppViewScreen />); });
+        expect(mockCalls[0]?.isolated_webview).toBeUndefined();
+        expect(mockCalls.map(request => request.kind)).toEqual(['app_view_open', 'app_view_poll', 'app_view_close']);
+        expect(tree!.root.findAllByType('NativeAppWebView' as never)).toHaveLength(0);
     });
     it('fails closed when the returned URL does not belong to the granted path', () => {
         mockPublicationUrl = 'https://evil.example/';
