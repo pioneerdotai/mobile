@@ -2,6 +2,7 @@
   "boundary_version": 3,
   "binding_schema_version": 1,
   "rust_packages": [
+    "pioneer-app-contract",
     "pioneer-apps",
     "pioneer-client",
     "pioneer-client-ffi",
@@ -11,7 +12,7 @@
     "pioneer-protocol",
     "pioneer-skills"
   ],
-  "rust_source_sha256": "651e9e9b92d7c237205085fcba76b52c6735335b8aa657c31efd2f5286a48b15",
+  "rust_source_sha256": "8dd8fc968e7400341dfddc20d84547f13cbd220a210a16cf9673ec52a4b65945",
   "mobile_boundary_sha256": "e1410d70b445de23cc481c426aeff568a96eea7496e1828ed4d0840582321bfa",
   "platforms": {
     "ios": [

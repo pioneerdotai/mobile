@@ -18,7 +18,9 @@ const mockBack = jest.fn();
 jest.mock('nanoid', () => ({ nanoid: () => `native-secret-${++mockTokenSequence}` }));
 jest.mock('@/client', () => ({ pioneerClient: { pluginShell: (request: { kind: string; ticket?: number }) => {
     mockCalls.push(request);
-    if (request.kind === 'app_view_open') return { view_ticket: 7 };
+    if (request.kind === 'app_view_open') {
+        return { view_ticket: 6 + mockCalls.filter(call => call.kind === 'app_view_open').length };
+    }
     if (request.kind === 'app_view_poll') {
         if (mockPollFailure) throw new Error('poll failed');
         return { app_view: { state: mockPublicationState, title: 'Example App', url: mockPublicationUrl, base_url: mockBaseUrl, expires_at: 9999999999 } };
@@ -183,6 +185,38 @@ describe('native App view admission and dismissal', () => {
             expect(props.source.html).toContain('sandbox="allow-scripts allow-forms"');
             expect(props.incognito).toBe(true);
         }
+    });
+    it('reopens the Relay view with a fresh legacy ticket if the Android profile fails', async () => {
+        mockPlatform = 'android';
+        mockCapability = async () => true;
+        mockBaseUrl = 'https://my-relay--ifra.apps.getpioneer.dev/';
+        mockPublicationUrl = `${mockBaseUrl}_pioneer/view-bootstrap/${'A'.repeat(43)}`;
+        await act(async () => { tree = renderer.create(<AppViewScreen />); });
+        const direct = tree!.root.findByType('NativeAppWebView' as never).props as {
+            source: { uri?: string };
+            onError: (event: { nativeEvent: { description: string } }) => void;
+            onShouldStartLoadWithRequest: (request: { url: string }) => boolean;
+        };
+        const bootstrap = mockPublicationUrl;
+        expect(direct.source.uri).toBe(bootstrap);
+        expect(direct.onShouldStartLoadWithRequest({ url: 'https://other--ifra.apps.getpioneer.dev/' })).toBe(false);
+
+        mockBaseUrl = mockUrl.slice(0, -3);
+        mockPublicationUrl = mockUrl;
+        const failure = { nativeEvent: { description: 'Isolated App View unavailable' } };
+        act(() => direct.onError(failure));
+        expect(mockCalls.map(request => request.kind)).toEqual([
+            'app_view_open', 'app_view_poll', 'app_view_close', 'app_view_open', 'app_view_poll',
+        ]);
+        expect(mockCalls.filter(request => request.kind === 'app_view_open').map(request => request.isolated_webview))
+            .toEqual([true, undefined]);
+        expect(mockCalls.filter(request => request.kind === 'app_view_poll').map(request => request.ticket))
+            .toEqual([7, 8]);
+        const legacy = tree!.root.findByType('NativeAppWebView' as never).props as { source: { html: string } };
+        expect(legacy.source.html).toContain('sandbox="allow-scripts allow-forms"');
+        expect(direct.onShouldStartLoadWithRequest({ url: bootstrap })).toBe(false);
+        act(() => direct.onError(failure));
+        expect(mockCalls.filter(request => request.kind === 'app_view_close')).toHaveLength(1);
     });
     it('closes an unexpected direct grant on an Android binary without the native module', async () => {
         mockPlatform = 'android';
