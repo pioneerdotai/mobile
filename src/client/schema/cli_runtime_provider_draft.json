@@ -56,7 +56,8 @@
       "enum": [
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "CLIRuntimeProviderDraftMode": {
@@ -188,7 +189,8 @@
         "api",
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "NativeServiceModeSelection": {

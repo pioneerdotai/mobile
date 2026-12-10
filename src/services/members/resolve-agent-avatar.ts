@@ -12,11 +12,15 @@ export const OPENCODE_AGENT_AVATAR_REVISIONS = {
     dark: '6fbba60dcebe87c2e0f6ff0e3634fdb918c892e9c989f0d72cff6bb806f3ef4b',
 } as const;
 
+const PIONEER_AGENT_AVATAR_REVISION =
+    'af2381c7a1e995929e5d1535db5753c97859e393d21e7c660cea5a5b1fbb3f2f';
+
 export const AGENT_AVATAR_REVISIONS = {
-    pioneer: 'af2381c7a1e995929e5d1535db5753c97859e393d21e7c660cea5a5b1fbb3f2f',
+    pioneer: PIONEER_AGENT_AVATAR_REVISION,
     codex: '02112fc2b69eaccf74ee92f614450f9f82ca7f7d38326660f56748e410080dea',
     claude: '84646b62063741db93e9f1bd8fd80520f8439d41a3e2e8c6a08b83469f8f16ff',
     opencode: OPENCODE_AGENT_AVATAR_REVISIONS.light,
+    acp: PIONEER_AGENT_AVATAR_REVISION,
 } as const;
 
 export type AgentAvatarKind = keyof typeof AGENT_AVATAR_REVISIONS;

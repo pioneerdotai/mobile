@@ -786,7 +786,8 @@
         "api",
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "NativeServiceModeSelection": {

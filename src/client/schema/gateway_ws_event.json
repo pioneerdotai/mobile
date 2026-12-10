@@ -1570,7 +1570,8 @@
       "enum": [
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "CLIRuntimeAccountUpdatedNotification": {
