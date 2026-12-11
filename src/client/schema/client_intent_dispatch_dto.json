@@ -1083,7 +1083,8 @@
       "enum": [
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "CLIRuntimeLoginStartParams": {
@@ -1130,6 +1131,10 @@
         },
         "enabled": {
           "type": "boolean"
+        },
+        "enabled_automatically": {
+          "type": "boolean",
+          "default": false
         },
         "home_path": {
           "type": "string"
@@ -6529,7 +6534,8 @@
         "api",
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "ModelSelectorSelection": {
@@ -8150,6 +8156,7 @@
           "type": "string",
           "enum": [
             "Chat",
+            "Compaction",
             "SelfImprovement",
             "Embeddings",
             "Transcription"

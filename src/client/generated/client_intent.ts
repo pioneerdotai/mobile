@@ -361,7 +361,7 @@ export type SettingsModelPickerIntent =
       picker_id: string;
       [k: string]: unknown;
     };
-export type ProviderModelSelectorMode = ('Chat' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
+export type ProviderModelSelectorMode = ('Chat' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
 export type OnboardingIntent =
   | {
       kind: 'initialize';
@@ -762,7 +762,7 @@ export type GatewayModelSelection =
       source: 'explicit';
       transport: ModelSelectionTransport;
     };
-export type ModelSelectionTransport = 'api' | 'codex' | 'claude' | 'opencode';
+export type ModelSelectionTransport = 'api' | 'codex' | 'claude' | 'opencode' | 'acp';
 export type MemorySettingToggle = 'Enabled' | 'ProactiveWrites' | 'BackgroundExtraction' | 'DebugTrace';
 export type MemoryModelSetting = 'PostTurnExtractor';
 export type SelfImprovementModelSetting = 'Default' | 'Reviewer';
@@ -1086,7 +1086,7 @@ export type ProviderCommand =
       };
       [k: string]: unknown;
     };
-export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode';
+export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type CLIRuntimeProviderDraftMode =
   | 'Create'
   | {
@@ -2770,6 +2770,7 @@ export interface CLIRuntimeProviderDraft {
       };
   display_name: string;
   enabled: boolean;
+  enabled_automatically?: boolean;
   home_path: string;
   id: string;
   kind: CLIAgentRuntimeKind;

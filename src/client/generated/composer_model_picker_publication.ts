@@ -32,7 +32,7 @@ export type CliRuntimeMcpReadinessReason =
   | 'continuityUnavailable'
   | 'readinessUnavailable';
 export type RuntimeDiagnosticLevel = 'info' | 'warning' | 'error';
-export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode';
+export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type RuntimeStatus =
   | {
       state: 'disabled';
@@ -76,7 +76,7 @@ export type RuntimeStatus =
       state: 'error';
       [k: string]: unknown;
     };
-export type ProviderModelSelectorMode = ('Chat' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
+export type ProviderModelSelectorMode = ('Chat' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
 export type ReasoningCapabilitySource = 'provider_metadata' | 'cli_metadata' | 'config_override' | 'unknown';
 /**
  * Authority-scoped, normalized context choices. Absence on a discovery DTO

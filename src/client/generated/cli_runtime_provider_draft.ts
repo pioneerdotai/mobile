@@ -1,7 +1,7 @@
 /* eslint-disable */
 
-export type ModelSelectionTransport = 'api' | 'codex' | 'claude' | 'opencode';
-export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode';
+export type ModelSelectionTransport = 'api' | 'codex' | 'claude' | 'opencode' | 'acp';
+export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type CLIRuntimeProviderDraftMode =
   | 'Create'
   | {
@@ -38,6 +38,7 @@ export interface CLIRuntimeProviderDraft {
       };
   display_name: string;
   enabled: boolean;
+  enabled_automatically?: boolean;
   home_path: string;
   id: string;
   kind: CLIAgentRuntimeKind;

@@ -24,6 +24,7 @@ import { Box } from '@/components/primitives/box';
 import {
     AGENT_AVATAR_REVISIONS,
     agentAvatarRevisionForTheme,
+    agentAvatarKindForPresentation,
     type ResolvedAgentAvatar,
 } from '@/services/members/resolve-agent-avatar';
 
@@ -111,6 +112,17 @@ type TimelineAvatarRailProps = {
     viewportTopInset: number;
 };
 
+const useVisibleAgentAvatar = (
+    connected: boolean,
+    visible: ReadonlySet<string>,
+    revision: string,
+) =>
+    useAuthenticatedAvatar(
+        connected && visible.has(revision) ? `agent:${revision}` : null,
+        revision,
+        true,
+    );
+
 export const TimelineAvatarRail = ({
     controller,
     contentInsetEndAdjustment,
@@ -124,6 +136,8 @@ export const TimelineAvatarRail = ({
 }: TimelineAvatarRailProps) => {
     const { rt } = useUnistyles();
     const dark = rt.themeName === 'dark';
+    const cursorAvatarRevision = agentAvatarRevisionForTheme('cursor', dark);
+    const grokAvatarRevision = agentAvatarRevisionForTheme('grok', dark);
     const opencodeAvatarRevision = agentAvatarRevisionForTheme('opencode', dark);
     const visibleGroupsSnapshot = useSyncExternalStore(
         controller.subscribeToVisibleGroups,
@@ -149,37 +163,47 @@ export const TimelineAvatarRail = ({
             if (group.source.kind === 'agent' && group.source.showsRunningDino) return [];
             const author = timelineAvatarSourceAgentAuthor(group.source);
             if (!author && group.source.kind !== 'agent') return [];
-            const avatar = timelineAgentDefaultAvatar(author);
-            return [agentAvatarRevisionForTheme(avatar ?? 'pioneer', dark)];
+            const avatar = agentAvatarKindForPresentation(
+                timelineAgentDefaultAvatar(author) ?? 'pioneer',
+                author?.avatar_revision,
+            );
+            return [agentAvatarRevisionForTheme(avatar, dark)];
         }),
     );
-    const pioneerAvatar = useAuthenticatedAvatar(
-        connected && displayedAgentRevisions.has(AGENT_AVATAR_REVISIONS.pioneer)
-            ? `agent:${AGENT_AVATAR_REVISIONS.pioneer}`
-            : null,
+    const pioneerAvatar = useVisibleAgentAvatar(
+        connected,
+        displayedAgentRevisions,
         AGENT_AVATAR_REVISIONS.pioneer,
-        true,
     );
-    const codexAvatar = useAuthenticatedAvatar(
-        connected && displayedAgentRevisions.has(AGENT_AVATAR_REVISIONS.codex)
-            ? `agent:${AGENT_AVATAR_REVISIONS.codex}`
-            : null,
+    const codexAvatar = useVisibleAgentAvatar(
+        connected,
+        displayedAgentRevisions,
         AGENT_AVATAR_REVISIONS.codex,
-        true,
     );
-    const claudeAvatar = useAuthenticatedAvatar(
-        connected && displayedAgentRevisions.has(AGENT_AVATAR_REVISIONS.claude)
-            ? `agent:${AGENT_AVATAR_REVISIONS.claude}`
-            : null,
+    const claudeAvatar = useVisibleAgentAvatar(
+        connected,
+        displayedAgentRevisions,
         AGENT_AVATAR_REVISIONS.claude,
-        true,
     );
-    const opencodeAvatar = useAuthenticatedAvatar(
-        connected && displayedAgentRevisions.has(opencodeAvatarRevision)
-            ? `agent:${opencodeAvatarRevision}`
-            : null,
+    const opencodeAvatar = useVisibleAgentAvatar(
+        connected,
+        displayedAgentRevisions,
         opencodeAvatarRevision,
-        true,
+    );
+    const antigravityAvatar = useVisibleAgentAvatar(
+        connected,
+        displayedAgentRevisions,
+        AGENT_AVATAR_REVISIONS.antigravity,
+    );
+    const cursorAvatar = useVisibleAgentAvatar(
+        connected,
+        displayedAgentRevisions,
+        cursorAvatarRevision,
+    );
+    const grokAvatar = useVisibleAgentAvatar(
+        connected,
+        displayedAgentRevisions,
+        grokAvatarRevision,
     );
     const agentAvatars = useMemo<Readonly<Record<string, ResolvedAgentAvatar>>>(
         () =>
@@ -189,11 +213,25 @@ export const TimelineAvatarRail = ({
                     [AGENT_AVATAR_REVISIONS.codex, codexAvatar],
                     [AGENT_AVATAR_REVISIONS.claude, claudeAvatar],
                     [opencodeAvatarRevision, opencodeAvatar],
+                    [AGENT_AVATAR_REVISIONS.antigravity, antigravityAvatar],
+                    [cursorAvatarRevision, cursorAvatar],
+                    [grokAvatarRevision, grokAvatar],
                 ].flatMap(([avatarRevision, uri]) =>
                     avatarRevision && uri ? [[avatarRevision, { avatarRevision, uri }]] : [],
                 ),
             ),
-        [pioneerAvatar, codexAvatar, claudeAvatar, opencodeAvatar, opencodeAvatarRevision],
+        [
+            pioneerAvatar,
+            codexAvatar,
+            claudeAvatar,
+            opencodeAvatar,
+            opencodeAvatarRevision,
+            antigravityAvatar,
+            cursorAvatarRevision,
+            cursorAvatar,
+            grokAvatarRevision,
+            grokAvatar,
+        ],
     );
     const handleViewportLayout = useCallback(
         (event: LayoutChangeEvent) => {
@@ -323,7 +361,10 @@ const TimelineAvatarRailItem = memo(
                 : '';
         const defaultAvatar = timelineAgentDefaultAvatar(agentAuthor);
         const defaultAvatarRevision = defaultAvatar
-            ? agentAvatarRevisionForTheme(defaultAvatar, rt.themeName === 'dark')
+            ? agentAvatarRevisionForTheme(
+                  agentAvatarKindForPresentation(defaultAvatar, agentAuthor?.avatar_revision),
+                  rt.themeName === 'dark',
+              )
             : null;
 
         const synchronizeGeometry = useCallback(() => {

@@ -19,6 +19,10 @@
     "enabled": {
       "type": "boolean"
     },
+    "enabled_automatically": {
+      "type": "boolean",
+      "default": false
+    },
     "home_path": {
       "type": "string"
     },
@@ -56,7 +60,8 @@
       "enum": [
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "CLIRuntimeProviderDraftMode": {
@@ -188,7 +193,8 @@
         "api",
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "NativeServiceModeSelection": {

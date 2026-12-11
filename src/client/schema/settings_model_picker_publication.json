@@ -79,7 +79,8 @@
       "enum": [
         "codex",
         "claude",
-        "opencode"
+        "opencode",
+        "acp"
       ]
     },
     "ContextWindowRow": {
@@ -505,6 +506,7 @@
           "type": "string",
           "enum": [
             "Chat",
+            "Compaction",
             "SelfImprovement",
             "Embeddings",
             "Transcription"

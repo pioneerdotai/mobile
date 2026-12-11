@@ -18,8 +18,8 @@ export type GatewayModelSelection =
       source: 'explicit';
       transport: ModelSelectionTransport;
     };
-export type ModelSelectionTransport = 'api' | 'codex' | 'claude' | 'opencode';
-export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode';
+export type ModelSelectionTransport = 'api' | 'codex' | 'claude' | 'opencode' | 'acp';
+export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type GatewayRemoteAccessErrorKind =
   | 'invalid_settings'
   | 'missing_key'
@@ -93,6 +93,10 @@ export interface GatewayCliRuntimeInstanceSettings {
   compaction_model?: GatewayModelSelection | null;
   display_name: string;
   enabled: boolean;
+  /**
+   * Follow executable availability on the Gateway until the user toggles this provider.
+   */
+  enabled_automatically?: boolean;
   home_path: string;
   id: string;
   kind: CLIAgentRuntimeKind;

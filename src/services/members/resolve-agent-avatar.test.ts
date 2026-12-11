@@ -12,6 +12,8 @@ import { pioneerClient } from '@/client';
 
 import {
     AGENT_AVATAR_REVISIONS,
+    agentAvatarKindForPresentation,
+    agentAvatarRevisionForTheme,
     resolveAgentAvatar,
     resolveAgentAvatarRepresentation,
 } from './resolve-agent-avatar';
@@ -22,6 +24,21 @@ describe('resolveAgentAvatar', () => {
     beforeEach(() => {
         agentAvatarCache.mockReset();
     });
+
+    test.each(['antigravity', 'cursor', 'grok'] as const)(
+        'uses the %s snapshot artwork for the current theme',
+        (agent) => {
+            const revision = AGENT_AVATAR_REVISIONS[agent];
+            const kind = agentAvatarKindForPresentation('acp', revision);
+            expect(kind).toBe(agent);
+            expect(agentAvatarRevisionForTheme(kind, false)).toBe(revision);
+            expect(agentAvatarRevisionForTheme(kind, true) === revision).toBe(
+                agent === 'antigravity',
+            );
+            expect(agentAvatarKindForPresentation('acp', null)).toBe('acp');
+            expect(agentAvatarKindForPresentation('codex', revision)).toBe('codex');
+        },
+    );
 
     test('returns only a local file URI from the authenticated native cache', async () => {
         agentAvatarCache.mockResolvedValue({
