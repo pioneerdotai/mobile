@@ -94,6 +94,10 @@ export interface GatewayCliRuntimeInstanceSettings {
   compaction_model?: GatewayModelSelection | null;
   display_name: string;
   enabled: boolean;
+  /**
+   * Follow executable availability on the Gateway until the user toggles this provider.
+   */
+  enabled_automatically?: boolean;
   home_path: string;
   id: string;
   kind: CLIAgentRuntimeKind;

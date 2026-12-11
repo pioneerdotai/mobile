@@ -38,6 +38,7 @@ export interface CLIRuntimeProviderDraft {
       };
   display_name: string;
   enabled: boolean;
+  enabled_automatically?: boolean;
   home_path: string;
   id: string;
   kind: CLIAgentRuntimeKind;
