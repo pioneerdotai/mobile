@@ -251,9 +251,6 @@ export type PluginManagementIntent =
       action: 'continue';
     }
   | {
-      action: 'cancel_update';
-    }
-  | {
       action: 'remove';
       purge_data: boolean;
     };
