@@ -58,6 +58,7 @@ export type ProviderFailureClass =
   | 'max_output_tokens'
   | 'stream_stall'
   | 'stream_truncated'
+  | 'response_protocol'
   | 'empty_response'
   | 'provider_rejected'
   | 'unsupported_parameter'
@@ -201,6 +202,11 @@ export type AgentExecutionBackend =
     };
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type UserInput =
+  | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
   | {
       text: string;
       textElements?: TextElement[];
@@ -505,6 +511,18 @@ export interface TurnCLIRuntimeOptions {
   steer_if_active?: boolean | null;
   summary?: string | null;
   [k: string]: unknown;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface TextElement {
   byte_range: ByteRange;

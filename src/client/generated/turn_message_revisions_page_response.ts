@@ -20,6 +20,11 @@ export type PrincipalId = string;
 export type AgentExecutionId = string;
 export type UserInput =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       text: string;
       textElements?: TextElement[];
       type: 'text';
@@ -98,6 +103,18 @@ export interface TurnMessageRevision {
   revision: number;
   turn_id: string;
   [k: string]: unknown;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface TextElement {
   byte_range: ByteRange;

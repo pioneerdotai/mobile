@@ -970,6 +970,11 @@ export type TurnItem =
     };
 export type UserMessageAttachment =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       type: 'image';
       url: string;
       [k: string]: unknown;
@@ -1523,6 +1528,7 @@ export type ProviderFailureClass =
   | 'max_output_tokens'
   | 'stream_stall'
   | 'stream_truncated'
+  | 'response_protocol'
   | 'empty_response'
   | 'provider_rejected'
   | 'unsupported_parameter'
@@ -1660,6 +1666,11 @@ export type AgentExecutionBackend =
     };
 export type UserInput =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       text: string;
       textElements?: TextElement[];
       type: 'text';
@@ -1765,7 +1776,24 @@ export type TaskTriggerSpec =
     };
 export type TaskTriggerCatchUpMode = 'run_once_for_latest_missed' | 'skip_missed' | 'run_all_missed';
 export type TaskManualActor = 'owner' | 'workspace_member' | 'system' | 'any';
-export type TaskDependencyTriggerMode = 'all_succeeded' | 'any_succeeded' | 'all_terminal';
+export type TaskSubscriptionEvent =
+  'review_required' | 'run_succeeded' | 'run_failed' | 'run_blocked' | 'run_cancelled';
+export type TaskDependencyTriggerMode = 'all_succeeded' | 'any_succeeded' | 'all_terminal' | 'task_events';
+export type TaskSubscriptionSchedule =
+  | {
+      catchUpPolicy?: TaskTriggerCatchUpPolicy | null;
+      intervalAnchorAt?: number | null;
+      intervalSeconds: number;
+      kind: 'interval';
+      [k: string]: unknown;
+    }
+  | {
+      catchUpPolicy?: TaskTriggerCatchUpPolicy | null;
+      cronExpr: string;
+      kind: 'cron';
+      timezone: string;
+      [k: string]: unknown;
+    };
 export type TaskTriggerStatus = 'active' | 'paused' | 'exhausted' | 'cancelled';
 export type TaskRunInputEncoding = 'utf8' | 'base64';
 export type TaskAgentInputAttachmentKind = 'file' | 'artifact' | 'url';
@@ -2268,10 +2296,10 @@ export interface WorkspacePushNotification {
   resyncRequired: boolean;
   revision: number;
   snapshot: boolean;
+  threadSections?: ThreadSectionsPatch | null;
   /**
    * Compact metadata and indicators share one revision and atomic reduction.
    */
-  threadSections?: ThreadSectionsPatch | null;
   threadSummaries?: ThreadMetadataPatch[];
   workspaceId: string;
   [k: string]: unknown;
@@ -2316,6 +2344,44 @@ export interface ThreadIndicatorPatch {
   hasRunningTasks?: boolean | null;
   threadId: string;
   unreadCount?: number | null;
+  [k: string]: unknown;
+}
+export interface ThreadSectionsPatch {
+  /**
+   * A committed activity change that leaves unread and Working membership intact.
+   */
+  recent_activity?: ThreadSectionRecentPatch[];
+  /**
+   * Completes the initial keyset pass, including an empty final page.
+   */
+  snapshot_end?: boolean;
+  /**
+   * Display metadata for rows the section projection already knows.
+   */
+  titles?: ThreadSectionTitlePatch[];
+  upserts: ThreadSectionEntry[];
+  /**
+   * Present only on the first revision. Replaces prior workspace data.
+   */
+  window_hours?: number | null;
+  [k: string]: unknown;
+}
+export interface ThreadSectionRecentPatch {
+  last_activity_at: number;
+  thread: Thread;
+  [k: string]: unknown;
+}
+export interface ThreadSectionTitlePatch {
+  name?: string | null;
+  thread_id: string;
+  updated_at: number;
+  [k: string]: unknown;
+}
+export interface ThreadSectionEntry {
+  has_running_tasks: boolean;
+  last_activity_at?: number | null;
+  thread: Thread;
+  unread_count: number;
   [k: string]: unknown;
 }
 export interface ThreadMetadataPatch {
@@ -2685,6 +2751,18 @@ export interface ItemStartedNotification {
   turn_id: string;
   workspace_id: string;
   [k: string]: unknown;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface TurnSkillCapabilitySummary {
   label: string;
@@ -3091,6 +3169,7 @@ export interface AppsChangedNotification {
   [k: string]: unknown;
 }
 export interface SkillsUploadChunkAckNotification {
+  error?: string | null;
   len: number;
   next_offset: number;
   offset: number;
@@ -3559,7 +3638,9 @@ export interface TaskExternalTriggerFilter {
 }
 export interface TaskDependencyTriggerPolicy {
   dependsOnTaskIds?: string[];
+  events?: TaskSubscriptionEvent[];
   mode: TaskDependencyTriggerMode;
+  schedule?: TaskSubscriptionSchedule | null;
   [k: string]: unknown;
 }
 export interface TaskQueuedNotification {
@@ -3598,6 +3679,16 @@ export interface TaskRunTriggerInput {
   body: string;
   contentType?: string | null;
   encoding: TaskRunInputEncoding;
+  scheduledAt?: number | null;
+  taskEvent?: TaskSubscriptionSource | null;
+  [k: string]: unknown;
+}
+export interface TaskSubscriptionSource {
+  candidateId?: string | null;
+  event: TaskSubscriptionEvent;
+  eventId: string;
+  runId: string;
+  taskId: string;
   [k: string]: unknown;
 }
 export interface TaskRunCreatedNotification {
@@ -3754,11 +3845,22 @@ export interface TaskAgentReviewPolicy {
    * Mandatory-review marker: never resolve this policy through the legacy review timeout. Legacy records default to false.
    */
   disableTimeoutAcceptance?: boolean;
+  /**
+   * Configured cap for new occurrences. Unlimited uses u32::MAX for older clients.
+   */
   maxRevisionRounds: number;
   mode: TaskAgentReviewMode;
   requireExplicitAcceptance: boolean;
   resolutionStrategy: TaskResultReviewResolutionStrategy;
   reviewers?: TaskResultReviewerSpec[];
+  /**
+   * Server-owned override for this occurrence only.
+   */
+  runRevisionBudget?: TaskRevisionBudget | null;
+  /**
+   * True when the configured cap is unlimited. A run override takes precedence.
+   */
+  unlimitedRevisionRounds?: boolean;
   [k: string]: unknown;
 }
 export interface TaskResultReviewerSpec {
@@ -3768,6 +3870,12 @@ export interface TaskResultReviewerSpec {
   reviewerKind: TaskResultReviewerKind;
   weight?: number | null;
   [k: string]: unknown;
+}
+export interface TaskRevisionBudget {
+  /**
+   * Required. A non-negative integer sets the cap. Null removes the cap.
+   */
+  maxRevisionRounds: number | null;
 }
 export interface TaskAgentSecurityCap {
   maxFilesystemEntries?: TurnFilesystemSandboxEntry[];
@@ -4295,38 +4403,5 @@ export interface UnknownGatewayNotification {
   thread_id?: string | null;
   turn_id?: string | null;
   workspace_id?: string | null;
-  [k: string]: unknown;
-}
-
-export interface ThreadSectionsPatch {
-  /** A committed activity change that leaves unread and Working membership intact. */
-  recent_activity?: ThreadSectionRecentPatch[];
-  snapshot_end?: boolean;
-  /** Display metadata for rows the section projection already knows. */
-  titles?: ThreadSectionTitlePatch[];
-  upserts: ThreadSectionEntry[];
-  window_hours?: number | null;
-  [k: string]: unknown;
-}
-
-export interface ThreadSectionEntry {
-  has_running_tasks: boolean;
-  last_activity_at?: number | null;
-  thread: Thread;
-  unread_count: number;
-  [k: string]: unknown;
-}
-
-
-export interface ThreadSectionRecentPatch {
-  last_activity_at: number;
-  thread: Thread;
-  [k: string]: unknown;
-}
-
-export interface ThreadSectionTitlePatch {
-  name?: string | null;
-  thread_id: string;
-  updated_at: number;
   [k: string]: unknown;
 }

@@ -335,6 +335,11 @@ export type TurnItem =
     };
 export type UserMessageAttachment =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       type: 'image';
       url: string;
       [k: string]: unknown;
@@ -1068,6 +1073,7 @@ export interface TaskWaitReviewDisplayItem {
   summary?: string | null;
   task_id: string;
   title?: string | null;
+  unlimited_revision_rounds?: boolean;
   user_approval_required: boolean;
   [k: string]: unknown;
 }
@@ -1089,6 +1095,18 @@ export interface ItemView {
   turn_id: string;
   updated_at_unix_ms?: number | null;
   [k: string]: unknown;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface TurnSkillCapabilitySummary {
   label: string;

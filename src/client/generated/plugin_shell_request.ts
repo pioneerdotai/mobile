@@ -91,6 +91,7 @@ export type PluginIntent =
     }
   | {
       allow_implicit_invocation?: boolean | null;
+      auto_unload?: boolean | null;
       enabled: boolean;
       expected_revision: number;
       kind: 'set_enabled';
@@ -152,6 +153,9 @@ export type PluginManagementIntent =
     }
   | {
       action: 'continue';
+    }
+  | {
+      action: 'cancel_update';
     }
   | {
       action: 'remove';

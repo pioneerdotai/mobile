@@ -187,6 +187,7 @@ export type PluginIntent =
     }
   | {
       allow_implicit_invocation?: boolean | null;
+      auto_unload?: boolean | null;
       enabled: boolean;
       expected_revision: number;
       kind: 'set_enabled';
@@ -248,6 +249,9 @@ export type PluginManagementIntent =
     }
   | {
       action: 'continue';
+    }
+  | {
+      action: 'cancel_update';
     }
   | {
       action: 'remove';
@@ -361,7 +365,8 @@ export type SettingsModelPickerIntent =
       picker_id: string;
       [k: string]: unknown;
     };
-export type ProviderModelSelectorMode = ('Chat' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
+export type ProviderModelSelectorMode =
+  ('Chat' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
 export type OnboardingIntent =
   | {
       kind: 'initialize';
@@ -1763,6 +1768,11 @@ export type ThreadMode = ('Message' | 'Agent') | 'Chat';
 export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervised';
 export type UserInput =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       text: string;
       textElements?: TextElement[];
       type: 'text';
@@ -2138,6 +2148,16 @@ export type WorkspaceIntent =
       folder_id?: string | null;
       kind: 'remove_agents_document';
       workspace_id: string;
+      [k: string]: unknown;
+    };
+export type WorkspaceRecentWindowUpdate =
+  | {
+      kind: 'inherit';
+      [k: string]: unknown;
+    }
+  | {
+      hours: number;
+      kind: 'hours';
       [k: string]: unknown;
     };
 export type TaskNotificationIntent =
@@ -2941,6 +2961,18 @@ export interface TurnPermissionProfileSelection {
   mode: TurnPermissionMode;
   [k: string]: unknown;
 }
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
+}
 export interface TextElement {
   byte_range: ByteRange;
   placeholder?: string | null;
@@ -3115,7 +3147,3 @@ export interface TimelineDemand {
   work: boolean;
   [k: string]: unknown;
 }
-
-export type WorkspaceRecentWindowUpdate =
-  | { kind: 'inherit' }
-  | { kind: 'hours'; hours: number };

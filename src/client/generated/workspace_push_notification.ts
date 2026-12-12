@@ -69,10 +69,10 @@ export interface WorkspacePushNotification {
   resyncRequired: boolean;
   revision: number;
   snapshot: boolean;
+  threadSections?: ThreadSectionsPatch | null;
   /**
    * Compact metadata and indicators share one revision and atomic reduction.
    */
-  threadSections?: ThreadSectionsPatch | null;
   threadSummaries?: ThreadMetadataPatch[];
   workspaceId: string;
   [k: string]: unknown;
@@ -119,18 +119,31 @@ export interface ThreadIndicatorPatch {
   unreadCount?: number | null;
   [k: string]: unknown;
 }
-export interface ThreadMetadataPatch {
+export interface ThreadSectionsPatch {
   /**
-   * True only when directory projection actually shortened the preview.
-   * A real shorter/empty edit is authoritative when this is false.
+   * A committed activity change that leaves unread and Working membership intact.
    */
-  previewTruncated: boolean;
+  recent_activity?: ThreadSectionRecentPatch[];
+  /**
+   * Completes the initial keyset pass, including an empty final page.
+   */
+  snapshot_end?: boolean;
+  /**
+   * Display metadata for rows the section projection already knows.
+   */
+  titles?: ThreadSectionTitlePatch[];
+  upserts: ThreadSectionEntry[];
+  /**
+   * Present only on the first revision. Replaces prior workspace data.
+   */
+  window_hours?: number | null;
+  [k: string]: unknown;
+}
+export interface ThreadSectionRecentPatch {
+  last_activity_at: number;
   thread: Thread;
   [k: string]: unknown;
 }
-/**
- * Canonical thin directory metadata; never a full timeline/history snapshot.
- */
 export interface Thread {
   agent_nickname?: string | null;
   agent_role?: string | null;
@@ -297,18 +310,12 @@ export interface PromptManifestHookSourceEntry {
   truncation: PromptManifestHookTruncation;
   [k: string]: unknown;
 }
-
-export interface ThreadSectionsPatch {
-  /** A committed activity change that leaves unread and Working membership intact. */
-  recent_activity?: ThreadSectionRecentPatch[];
-  snapshot_end?: boolean;
-  /** Display metadata for rows the section projection already knows. */
-  titles?: ThreadSectionTitlePatch[];
-  upserts: ThreadSectionEntry[];
-  window_hours?: number | null;
+export interface ThreadSectionTitlePatch {
+  name?: string | null;
+  thread_id: string;
+  updated_at: number;
   [k: string]: unknown;
 }
-
 export interface ThreadSectionEntry {
   has_running_tasks: boolean;
   last_activity_at?: number | null;
@@ -316,17 +323,47 @@ export interface ThreadSectionEntry {
   unread_count: number;
   [k: string]: unknown;
 }
-
-
-export interface ThreadSectionRecentPatch {
-  last_activity_at: number;
-  thread: Thread;
+export interface ThreadMetadataPatch {
+  /**
+   * True only when directory projection actually shortened the preview.
+   * A real shorter/empty edit is authoritative when this is false.
+   */
+  previewTruncated: boolean;
+  thread: Thread1;
   [k: string]: unknown;
 }
-
-export interface ThreadSectionTitlePatch {
+/**
+ * Canonical thin directory metadata; never a full timeline/history snapshot.
+ */
+export interface Thread1 {
+  agent_nickname?: string | null;
+  agent_role?: string | null;
+  context_authority?: string | null;
+  /**
+   * Manual Native/API choice from this thread's latest admitted conversation.
+   */
+  context_window?: number | null;
+  created_at: number;
+  id: string;
+  mode: ThreadMode;
+  model: string;
+  model_provider: string;
   name?: string | null;
-  thread_id: string;
+  origin_kind?: ('task_run' | 'system') | 'collaborative' | 'direct_message' | 'user';
+  preview: string;
+  /**
+   * Immutable author of the Turn that owns `preview`. Thread trees and
+   * notifications must not pair preview text with the latest responding
+   * execution or reconstruct this value from mutable agent settings.
+   */
+  preview_author?: TurnAuthorSnapshot | null;
+  reasoning_effort?: string | null;
+  service_mode?: NativeServiceModeSelection | null;
+  sidebar_visibility?: 'visible' | 'hidden';
+  status: ThreadStatus;
+  turns: Turn[];
   updated_at: number;
+  visibility?: ThreadVisibility | null;
+  workspace_id: string;
   [k: string]: unknown;
 }

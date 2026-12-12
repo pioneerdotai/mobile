@@ -94,6 +94,11 @@ export type ComposerSkillSelection =
 export type SkillPackId = string;
 export type UserMessageAttachment =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       type: 'image';
       url: string;
       [k: string]: unknown;
@@ -300,6 +305,11 @@ export type AgentExecutionBackend =
     };
 export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervised';
 export type UserInput =
+  | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
   | {
       text: string;
       textElements?: TextElement[];
@@ -567,6 +577,18 @@ export interface UserMessagePresentation {
   thread_id: string;
   turn_id: string;
   workspace_id: string;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface TurnSkillCapabilitySummary {
   label: string;

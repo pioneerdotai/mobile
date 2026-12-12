@@ -572,6 +572,12 @@
                 "null"
               ]
             },
+            "auto_unload": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
             "enabled": {
               "type": "boolean"
             },
@@ -794,6 +800,19 @@
             "action": {
               "type": "string",
               "const": "continue"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "cancel_update"
             }
           },
           "additionalProperties": false,

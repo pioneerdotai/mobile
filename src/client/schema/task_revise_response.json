@@ -441,6 +441,48 @@
       },
       "additionalProperties": false
     },
+    "AppContextAttachment": {
+      "type": "object",
+      "properties": {
+        "appId": {
+          "type": "string"
+        },
+        "appName": {
+          "type": "string"
+        },
+        "context": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AppContextData"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "appId",
+        "appName"
+      ]
+    },
+    "AppContextData": {
+      "type": "object",
+      "properties": {
+        "data": {
+          "type": "object",
+          "additionalProperties": true
+        },
+        "label": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "label",
+        "data"
+      ]
+    },
     "ByteRange": {
       "type": "object",
       "properties": {
@@ -581,6 +623,7 @@
         "max_output_tokens",
         "stream_stall",
         "stream_truncated",
+        "response_protocol",
         "empty_response",
         "provider_rejected",
         "unsupported_parameter",
@@ -1824,6 +1867,23 @@
         },
         "encoding": {
           "$ref": "#/$defs/TaskRunInputEncoding"
+        },
+        "scheduledAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "taskEvent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TaskSubscriptionSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -1955,6 +2015,45 @@
         "failed",
         "blocked",
         "cancelled"
+      ]
+    },
+    "TaskSubscriptionEvent": {
+      "type": "string",
+      "enum": [
+        "review_required",
+        "run_succeeded",
+        "run_failed",
+        "run_blocked",
+        "run_cancelled"
+      ]
+    },
+    "TaskSubscriptionSource": {
+      "type": "object",
+      "properties": {
+        "candidateId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "event": {
+          "$ref": "#/$defs/TaskSubscriptionEvent"
+        },
+        "eventId": {
+          "type": "string"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "taskId",
+        "runId",
+        "event",
+        "eventId"
       ]
     },
     "TaskTimeoutPolicy": {
@@ -2513,6 +2612,22 @@
     },
     "UserInput": {
       "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "attachment": {
+              "$ref": "#/$defs/AppContextAttachment"
+            },
+            "type": {
+              "type": "string",
+              "const": "appContext"
+            }
+          },
+          "required": [
+            "type",
+            "attachment"
+          ]
+        },
         {
           "type": "object",
           "properties": {

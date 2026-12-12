@@ -179,6 +179,9 @@
           "additionalProperties": {
             "$ref": "#/$defs/AppLocalization"
           }
+        },
+        "registry_managed": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -330,6 +333,12 @@
           "type": "boolean",
           "default": false
         },
+        "auto_unload": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "components": {
           "type": "array",
           "items": {
@@ -390,6 +399,13 @@
         "revision": {
           "type": "integer",
           "format": "int64"
+        },
+        "runtime_status": {
+          "description": "Live VM state for managed Apps.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "state": {
           "type": "string"

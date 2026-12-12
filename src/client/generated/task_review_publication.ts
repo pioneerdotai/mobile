@@ -80,6 +80,7 @@ export interface TaskWaitReviewDisplayItem {
   summary?: string | null;
   task_id: string;
   title?: string | null;
+  unlimited_revision_rounds?: boolean;
   user_approval_required: boolean;
   [k: string]: unknown;
 }

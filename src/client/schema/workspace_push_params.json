@@ -33,8 +33,7 @@
       }
     },
     "threadSections": {
-      "type": "boolean",
-      "default": false
+      "type": "boolean"
     },
     "tree": {
       "type": "boolean"

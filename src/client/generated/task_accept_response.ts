@@ -51,6 +51,7 @@ export type ProviderFailureClass =
   | 'max_output_tokens'
   | 'stream_stall'
   | 'stream_truncated'
+  | 'response_protocol'
   | 'empty_response'
   | 'provider_rejected'
   | 'unsupported_parameter'
@@ -125,6 +126,8 @@ export type TaskRunStatus =
   | 'cancelled'
   | 'timed_out';
 export type TaskRunInputEncoding = 'utf8' | 'base64';
+export type TaskSubscriptionEvent =
+  'review_required' | 'run_succeeded' | 'run_failed' | 'run_blocked' | 'run_cancelled';
 export type TaskStatus =
   | 'draft'
   | 'scheduled'
@@ -231,6 +234,11 @@ export type AgentExecutionBackend =
     };
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type UserInput =
+  | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
   | {
       text: string;
       textElements?: TextElement[];
@@ -445,6 +453,16 @@ export interface TaskRunTriggerInput {
   body: string;
   contentType?: string | null;
   encoding: TaskRunInputEncoding;
+  scheduledAt?: number | null;
+  taskEvent?: TaskSubscriptionSource | null;
+  [k: string]: unknown;
+}
+export interface TaskSubscriptionSource {
+  candidateId?: string | null;
+  event: TaskSubscriptionEvent;
+  eventId: string;
+  runId: string;
+  taskId: string;
   [k: string]: unknown;
 }
 export interface Task {
@@ -635,6 +653,18 @@ export interface TurnCLIRuntimeOptions {
   steer_if_active?: boolean | null;
   summary?: string | null;
   [k: string]: unknown;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface TextElement {
   byte_range: ByteRange;

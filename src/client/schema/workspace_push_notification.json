@@ -830,21 +830,18 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/ThreadSectionRecentPatch"
-          },
-          "default": []
+          }
         },
         "snapshot_end": {
           "description": "Completes the initial keyset pass, including an empty final page.",
-          "type": "boolean",
-          "default": false
+          "type": "boolean"
         },
         "titles": {
           "description": "Display metadata for rows the section projection already knows.",
           "type": "array",
           "items": {
             "$ref": "#/$defs/ThreadSectionTitlePatch"
-          },
-          "default": []
+          }
         },
         "upserts": {
           "type": "array",

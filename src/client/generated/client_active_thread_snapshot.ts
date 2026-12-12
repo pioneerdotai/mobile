@@ -332,6 +332,11 @@ export type TurnItem =
     };
 export type UserMessageAttachment =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       type: 'image';
       url: string;
       [k: string]: unknown;
@@ -911,6 +916,18 @@ export interface ArtifactPreviewRef {
   status: ArtifactProjectionStatus;
   version_id: string;
   [k: string]: unknown;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface TurnSkillCapabilitySummary {
   label: string;

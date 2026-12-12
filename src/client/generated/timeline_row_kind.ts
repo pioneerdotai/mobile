@@ -25,6 +25,11 @@ export type TimelineRowKind =
     };
 export type UserMessageAttachment =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       type: 'image';
       url: string;
       [k: string]: unknown;
@@ -182,6 +187,18 @@ export interface UserMessagePresentation {
   thread_id: string;
   turn_id: string;
   workspace_id: string;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface ArtifactRef {
   artifact_id: string;

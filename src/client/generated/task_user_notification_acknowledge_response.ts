@@ -28,6 +28,7 @@ export type ProviderFailureClass =
   | 'max_output_tokens'
   | 'stream_stall'
   | 'stream_truncated'
+  | 'response_protocol'
   | 'empty_response'
   | 'provider_rejected'
   | 'unsupported_parameter'

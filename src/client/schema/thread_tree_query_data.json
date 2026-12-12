@@ -847,9 +847,9 @@
           "$ref": "#/$defs/ThreadSections",
           "default": {
             "need_attention": [],
-            "working": [],
             "recent": [],
-            "rows": {}
+            "rows": {},
+            "working": []
           }
         },
         "threads_by_id": {

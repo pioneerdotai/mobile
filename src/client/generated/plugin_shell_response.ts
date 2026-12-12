@@ -136,6 +136,7 @@ export interface PluginPublication {
 }
 export interface PluginItem {
   allow_implicit_invocation?: boolean;
+  auto_unload?: boolean | null;
   components: PluginComponentItem[];
   /**
    * Authored package description, bounded by the Gateway; absent for old peers.
@@ -147,6 +148,10 @@ export interface PluginItem {
   metadata?: PluginMetadata;
   name: string;
   revision: number;
+  /**
+   * Live VM state for managed Apps.
+   */
+  runtime_status?: string | null;
   state: string;
   status: string;
   version?: string | null;
@@ -205,6 +210,7 @@ export interface AppMetadata {
   localizations: {
     [k: string]: AppLocalization;
   };
+  registry_managed?: boolean;
   [k: string]: unknown;
 }
 export interface AppThemedIcon {

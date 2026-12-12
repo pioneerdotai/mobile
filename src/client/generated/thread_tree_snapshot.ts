@@ -112,6 +112,22 @@ export interface ThreadPlacement {
   workspace_id: string;
   [k: string]: unknown;
 }
+export interface ThreadSections {
+  need_attention: string[];
+  recent: string[];
+  rows: {
+    [k: string]: ThreadSectionEntry;
+  };
+  working: string[];
+  [k: string]: unknown;
+}
+export interface ThreadSectionEntry {
+  has_running_tasks: boolean;
+  last_activity_at?: number | null;
+  thread: Thread;
+  unread_count: number;
+  [k: string]: unknown;
+}
 export interface Thread {
   agent_nickname?: string | null;
   agent_role?: string | null;
@@ -280,22 +296,6 @@ export interface PromptManifestHookSourceEntry {
 }
 export interface ThreadUnreadSummary {
   thread_id: string;
-  unread_count: number;
-  [k: string]: unknown;
-}
-
-export interface ThreadSections {
-  need_attention: string[];
-  recent: string[];
-  rows: { [k: string]: ThreadSectionEntry };
-  working: string[];
-  [k: string]: unknown;
-}
-
-export interface ThreadSectionEntry {
-  has_running_tasks: boolean;
-  last_activity_at?: number | null;
-  thread: Thread;
   unread_count: number;
   [k: string]: unknown;
 }

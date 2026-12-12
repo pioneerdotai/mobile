@@ -1,5 +1,16 @@
 /* eslint-disable */
 
+export type WorkspaceRecentWindowUpdate =
+  | {
+      kind: 'inherit';
+      [k: string]: unknown;
+    }
+  | {
+      hours: number;
+      kind: 'hours';
+      [k: string]: unknown;
+    };
+
 export interface WorkspaceRenameRequest {
   action_in_progress?: boolean;
   name: string;
@@ -17,7 +28,3 @@ export interface Workspace {
   updated_at: number;
   [k: string]: unknown;
 }
-
-export type WorkspaceRecentWindowUpdate =
-  | { kind: 'inherit' }
-  | { kind: 'hours'; hours: number };

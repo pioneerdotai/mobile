@@ -69,6 +69,11 @@ export type SkillId = string;
 export type McpScopeKind = 'workspace' | 'user';
 export type UserInput =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       text: string;
       textElements?: TextElement[];
       type: 'text';
@@ -127,6 +132,11 @@ export type UserInput =
       [k: string]: unknown;
     };
 export type UserMessageAttachment =
+  | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
   | {
       type: 'image';
       url: string;
@@ -252,6 +262,18 @@ export interface TurnCapability {
   kind: TurnCapabilityKind;
   label?: string | null;
   [k: string]: unknown;
+}
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
 }
 export interface TextElement {
   byte_range: ByteRange;

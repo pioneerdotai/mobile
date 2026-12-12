@@ -66,6 +66,11 @@ export type TimelineBlockKind =
     };
 export type UserMessageAttachment =
   | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
+  | {
       type: 'image';
       url: string;
       [k: string]: unknown;
@@ -182,6 +187,11 @@ export type AgentIdentityId = string;
 export type AgentIdentitySourceKind = 'native_agent' | 'cli_runtime_instance' | 'ephemeral';
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type UserInput =
+  | {
+      attachment: AppContextAttachment;
+      type: 'appContext';
+      [k: string]: unknown;
+    }
   | {
       text: string;
       textElements?: TextElement[];
@@ -327,6 +337,18 @@ export type CLIRuntimePendingRequestStatus =
   | 'cancelled'
   | 'expired';
 
+export interface AppContextAttachment {
+  appId: string;
+  appName: string;
+  context?: AppContextData | null;
+  [k: string]: unknown;
+}
+export interface AppContextData {
+  data: {
+    [k: string]: unknown;
+  };
+  label: string;
+}
 export interface ArtifactRef {
   artifact_id: string;
   display_name: string;
