@@ -90,6 +90,7 @@
     "currentLocation": "Actuel",
     "moveFolderFailed": "Impossible de déplacer le dossier",
     "moveThreadFailed": "Impossible de déplacer le thread",
+    "renameThread": "Renommer le fil",
     "renameFolder": "Renommer le dossier",
     "renameFolderFailed": "Impossible de renommer le dossier",
     "deleteFolder": "Supprimer le dossier",

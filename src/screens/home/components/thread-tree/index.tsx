@@ -5,10 +5,12 @@ import { StyleSheet } from 'react-native-unistyles';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { Thread } from '@/client';
+import { useAuthenticatedAvatar } from '@/client/avatars';
 import { CreateButton } from '@/components/buttons/create';
 import { Box } from '@/components/primitives/box';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
+import { ThreadTreeThreadRow } from '@/components/thread-tree/thread-tree-row';
 import { ThreadTreeList, type FlatThreadSection } from '@/components/thread-tree/thread-tree-list';
 import { useAdministrationCapabilities } from '@/hooks/use-administration-capabilities';
 import { useEditor } from '@/hooks/use-editor';
@@ -61,6 +63,20 @@ const ThreadTree = () => {
         error,
     } = useThreadTreeLevel(null);
 
+    const pioneer = useMemo(
+        () =>
+            snapshot && snapshot.workspace_id === activeWorkspaceId
+                ? Object.values(snapshot.threads_by_id).find((row) => row.origin_kind === 'pioneer')
+                : undefined,
+        [snapshot, activeWorkspaceId],
+    );
+    const pioneerRevision =
+        canBrowseThreads && pioneer ? (snapshot?.pioneer_avatar?.static_revision ?? null) : null;
+    const pioneerIcon = useAuthenticatedAvatar(
+        pioneerRevision ? `agent:${pioneerRevision}` : null,
+        pioneerRevision,
+        true,
+    );
     const threadSections =
         snapshot?.workspace_id === activeWorkspaceId ? snapshot?.thread_sections : undefined;
     const sections = useMemo<FlatThreadSection[]>(
@@ -136,7 +152,23 @@ const ThreadTree = () => {
                 error={canBrowseThreads ? error : null}
                 errorLabel={t('loadFailed')}
                 folders={canBrowseThreads ? folders : []}
-                header={canBrowseThreads ? <Workspace /> : null}
+                header={
+                    canBrowseThreads ? (
+                        <VStack>
+                            <Workspace />
+                            {pioneer ? (
+                                <ThreadTreeThreadRow
+                                    thread={pioneer}
+                                    pioneerIcon={pioneerIcon}
+                                    untitledLabel="Pioneer"
+                                    unreadCount={unreadByThreadId[pioneer.id]}
+                                    hasRunningTasks={runningTaskThreadIds.includes(pioneer.id)}
+                                    onPress={() => openThread(pioneer)}
+                                />
+                            ) : null}
+                        </VStack>
+                    ) : null
+                }
                 sections={sections}
                 threadsLabel={canBrowseThreads ? t('title') : undefined}
                 hideEmptyState={!canBrowseThreads}

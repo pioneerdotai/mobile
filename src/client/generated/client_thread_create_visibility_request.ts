@@ -8,7 +8,7 @@ export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervis
  * Internal task/system threads deliberately have no public selectable value.
  */
 export type ThreadVisibility = 'private' | 'workspace';
-export type ThreadOriginKind = ('task_run' | 'system') | 'collaborative' | 'direct_message' | 'user';
+export type ThreadOriginKind = ('task_run' | 'system' | 'pioneer') | 'collaborative' | 'direct_message' | 'user';
 
 export interface ClientThreadCreateVisibilityRequest {
   capabilities: AuthorizationWorkspaceCapabilities;

@@ -755,6 +755,7 @@ export interface ClientActiveThreadSnapshot {
   history_loading: boolean;
   pending_requests: PendingRequest[];
   projection: ConversationViewState;
+  root_thread_id?: string | null;
   thread?: Thread | null;
   thread_id: string;
   timeline_revision: number;
@@ -1232,7 +1233,7 @@ export interface Thread {
   model: string;
   model_provider: string;
   name?: string | null;
-  origin_kind?: ('task_run' | 'system') | 'collaborative' | 'direct_message' | 'user';
+  origin_kind?: ('task_run' | 'system' | 'pioneer') | 'collaborative' | 'direct_message' | 'user';
   preview: string;
   /**
    * Immutable author of the Turn that owns `preview`. Thread trees and

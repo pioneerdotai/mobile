@@ -46,6 +46,7 @@ export const ExistingThreadRoute = ({ backToInbox = false }: { backToInbox?: boo
     const callable =
         callThread?.thread_id === threadId &&
         callThread?.thread != null &&
+        callThread.thread.origin_kind !== 'pioneer' &&
         callThread.thread.status !== 'Closed';
     const callTarget = useMemo(
         () =>

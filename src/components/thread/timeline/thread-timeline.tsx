@@ -1,5 +1,6 @@
 import type { ViewInstance } from 'react-native';
 import { HtmlViewportContext } from './html-viewport';
+import type { PioneerAvatar } from '@/client/generated/thread_tree_publication';
 import { useTimelineDemand } from '@/client/timeline-demand';
 import { mobileClientBinding } from '@/client/mobile-client-binding';
 import { useThreadPresentation } from '@/hooks/use-thread-presentation';
@@ -18,6 +19,7 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import Reanimated, {
     interpolate,
     useAnimatedStyle,
+    useReducedMotion,
     useSharedValue,
     type SharedValue,
 } from 'react-native-reanimated';
@@ -74,6 +76,7 @@ import { timelineAgentAuthorLabel, timelineAgentAuthorPresentation } from './tim
 
 type ThreadTimelineProps = {
     conversation: ClientActiveThreadSnapshot;
+    pioneerAvatar?: PioneerAvatar | null;
     timelineIdentityKey: string;
     loading: boolean;
     closed: boolean;
@@ -142,6 +145,7 @@ type ThreadTimelineContentProps = ThreadTimelineProps & {
 
 const ThreadTimelineContent = ({
     conversation,
+    pioneerAvatar,
     presentationActive = true,
     timelineIdentityKey,
     loading,
@@ -226,6 +230,7 @@ const ThreadTimelineContent = ({
     );
 
     const avatarRailController = useMemo(() => new TimelineAvatarRailController(), []);
+    const reducedMotion = useReducedMotion();
     const listScrollOffset = useSharedValue(0);
     const listSharedValues = useMemo(
         () => ({ scrollOffset: listScrollOffset }),
@@ -536,6 +541,11 @@ const ThreadTimelineContent = ({
                 />
                 <TimelineAvatarRail
                     controller={avatarRailController}
+                    pioneerRevision={
+                        reducedMotion
+                            ? pioneerAvatar?.static_revision
+                            : pioneerAvatar?.animated_revision
+                    }
                     connected={connected}
                     contentInsetEndAdjustment={contentInsetEndAdjustment}
                     contentTopInset={contentTopInset}

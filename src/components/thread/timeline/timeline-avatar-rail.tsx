@@ -101,6 +101,7 @@ export class TimelineAvatarRailController {
 }
 
 type TimelineAvatarRailProps = {
+    pioneerRevision?: string;
     controller: TimelineAvatarRailController;
     contentInsetEndAdjustment: SharedValue<number>;
     contentTopInset: number;
@@ -116,15 +117,17 @@ const useVisibleAgentAvatar = (
     connected: boolean,
     visible: ReadonlySet<string>,
     revision: string,
+    visibleRevision = revision,
 ) =>
     useAuthenticatedAvatar(
-        connected && visible.has(revision) ? `agent:${revision}` : null,
+        connected && visible.has(visibleRevision) ? `agent:${revision}` : null,
         revision,
         true,
     );
 
 export const TimelineAvatarRail = ({
     controller,
+    pioneerRevision,
     contentInsetEndAdjustment,
     contentTopInset,
     connected,
@@ -173,8 +176,10 @@ export const TimelineAvatarRail = ({
     const pioneerAvatar = useVisibleAgentAvatar(
         connected,
         displayedAgentRevisions,
+        pioneerRevision ?? AGENT_AVATAR_REVISIONS.pioneer,
         AGENT_AVATAR_REVISIONS.pioneer,
     );
+    const pioneerLogo = pioneerRevision ? null : pioneerAvatar;
     const codexAvatar = useVisibleAgentAvatar(
         connected,
         displayedAgentRevisions,
@@ -209,7 +214,7 @@ export const TimelineAvatarRail = ({
         () =>
             Object.fromEntries(
                 [
-                    [AGENT_AVATAR_REVISIONS.pioneer, pioneerAvatar],
+                    [AGENT_AVATAR_REVISIONS.pioneer, pioneerLogo],
                     [AGENT_AVATAR_REVISIONS.codex, codexAvatar],
                     [AGENT_AVATAR_REVISIONS.claude, claudeAvatar],
                     [opencodeAvatarRevision, opencodeAvatar],
@@ -221,7 +226,7 @@ export const TimelineAvatarRail = ({
                 ),
             ),
         [
-            pioneerAvatar,
+            pioneerLogo,
             codexAvatar,
             claudeAvatar,
             opencodeAvatar,
@@ -307,6 +312,7 @@ export const TimelineAvatarRail = ({
                     key={group.key}
                     controller={controller}
                     agentAvatars={connected ? agentAvatars : EMPTY_AGENT_AVATARS}
+                    pioneerUri={connected && pioneerRevision ? pioneerAvatar : null}
                     contentInsetEndAdjustment={contentInsetEndAdjustment}
                     contentOriginOffset={contentOriginOffset}
                     endAlignmentPadding={endAlignmentPadding}
@@ -324,6 +330,7 @@ const TimelineAvatarRailItem = memo(
     ({
         controller,
         agentAvatars,
+        pioneerUri,
         contentInsetEndAdjustment,
         contentOriginOffset,
         endAlignmentPadding,
@@ -334,6 +341,7 @@ const TimelineAvatarRailItem = memo(
     }: {
         controller: TimelineAvatarRailController;
         agentAvatars: Readonly<Record<string, ResolvedAgentAvatar>>;
+        pioneerUri: string | null;
         contentInsetEndAdjustment: SharedValue<number>;
         contentOriginOffset: number;
         endAlignmentPadding: SharedValue<number>;
@@ -366,6 +374,9 @@ const TimelineAvatarRailItem = memo(
                   rt.themeName === 'dark',
               )
             : null;
+
+        const showPioneer =
+            defaultAvatarRevision === AGENT_AVATAR_REVISIONS.pioneer || !agentDisplayName;
 
         const synchronizeGeometry = useCallback(() => {
             const state = listRef.current?.getState();
@@ -471,7 +482,17 @@ const TimelineAvatarRailItem = memo(
                         autoplay
                         contentFit="contain"
                         source={dinoSource}
-                        style={styles.runningDino(avatarSize)}
+                        style={styles.avatarImage(avatarSize)}
+                    />
+                ) : showPioneer && pioneerUri ? (
+                    <Image
+                        accessible={false}
+                        autoplay
+                        contentFit="contain"
+                        recyclingKey={pioneerUri}
+                        source={{ uri: pioneerUri }}
+                        useAppleWebpCodec={false}
+                        style={styles.avatarImage(avatarSize)}
                     />
                 ) : agentAuthor && agentDisplayName ? (
                     <MemberAvatar
@@ -541,7 +562,7 @@ const styles = StyleSheet.create((theme) => ({
         width: size,
         height: size,
     }),
-    runningDino: (size: number) => ({
+    avatarImage: (size: number) => ({
         width: size,
         height: size,
     }),

@@ -90,6 +90,7 @@
     "currentLocation": "Actual",
     "moveFolderFailed": "No se pudo mover la carpeta",
     "moveThreadFailed": "No se pudo mover el hilo",
+    "renameThread": "Renombrar hilo",
     "renameFolder": "Renombrar carpeta",
     "renameFolderFailed": "No se pudo renombrar la carpeta",
     "deleteFolder": "Eliminar carpeta",
