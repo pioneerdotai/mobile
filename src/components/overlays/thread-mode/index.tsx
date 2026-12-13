@@ -14,6 +14,7 @@ import { Pressable } from '@/components/primitives/pressable';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
 import { stableOutlineWidth } from '@/helpers/styles';
+import { useActiveThreadSnapshotQuery } from '@/hooks/use-active-thread-snapshot-query';
 import { useActiveThreadStore } from '@/stores/active-thread';
 import { THREAD_MODE_OPTIONS } from './options';
 
@@ -22,14 +23,18 @@ const ThreadModeSwitcherSheet = () => {
     const { t } = useTranslation('threads');
     const { theme, rt } = useUnistyles();
 
-    const { selectedMode, showModeSwitcher, setMode, setModeSwitcherOpen } = useActiveThreadStore(
+    const { threadId, selectedMode, showModeSwitcher, setMode, setModeSwitcherOpen } = useActiveThreadStore(
         useShallow((state) => ({
+            threadId: state.activeComposerThreadId,
             selectedMode: state.composerSelectedMode,
             showModeSwitcher: state.showComposerModeSwitcher,
             setMode: state.setComposerMode,
             setModeSwitcherOpen: state.setComposerModeSwitcherOpen,
         })),
     );
+
+    const { data } = useActiveThreadSnapshotQuery(showModeSwitcher ? threadId : null);
+    const personal = data?.thread?.origin_kind === 'pioneer';
 
     useEffect(() => {
         if (bottomSheetRef.current) {
@@ -82,6 +87,7 @@ const ThreadModeSwitcherSheet = () => {
             >
                 <VStack style={styles.modeList}>
                     {THREAD_MODE_OPTIONS.map((mode) => {
+                        if (personal && mode === 'Message') return null;
                         const active = selectedMode === mode;
                         const Icon =
                             mode === 'Agent'

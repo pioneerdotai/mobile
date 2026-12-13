@@ -58,6 +58,7 @@ export interface ThreadTreeRefreshSuccessReduction {
   ensure_thread_subscription?: ThreadTreeThreadAction | null;
   ensure_thread_timeline_loaded?: string | null;
   folders: ThreadFolder[];
+  pioneer_avatar?: PioneerAvatar | null;
   placements: ThreadPlacement[];
   request_thread_start_if_needed: boolean;
   running_task_thread_ids?: string[];
@@ -94,6 +95,11 @@ export interface ThreadFolder {
   workspace_id: string;
   [k: string]: unknown;
 }
+export interface PioneerAvatar {
+  animated_revision: string;
+  static_revision: string;
+  [k: string]: unknown;
+}
 export interface ThreadPlacement {
   folder_id?: string | null;
   thread_id: string;
@@ -114,7 +120,7 @@ export interface Thread {
   model: string;
   model_provider: string;
   name?: string | null;
-  origin_kind?: ('task_run' | 'system') | 'collaborative' | 'direct_message' | 'user';
+  origin_kind?: ('task_run' | 'system' | 'pioneer') | 'collaborative' | 'direct_message' | 'user';
   preview: string;
   /**
    * Immutable author of the Turn that owns `preview`. Thread trees and

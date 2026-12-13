@@ -45,6 +45,12 @@
     "projection": {
       "$ref": "#/$defs/ConversationViewState"
     },
+    "root_thread_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "thread": {
       "anyOf": [
         {
@@ -2224,7 +2230,8 @@
           "type": "string",
           "enum": [
             "task_run",
-            "system"
+            "system",
+            "pioneer"
           ]
         },
         {

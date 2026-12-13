@@ -90,6 +90,7 @@
     "currentLocation": "Aktuell",
     "moveFolderFailed": "Ordner konnte nicht verschoben werden",
     "moveThreadFailed": "Thread konnte nicht verschoben werden",
+    "renameThread": "Thread umbenennen",
     "renameFolder": "Ordner umbenennen",
     "renameFolderFailed": "Ordner konnte nicht umbenannt werden",
     "deleteFolder": "Ordner löschen",

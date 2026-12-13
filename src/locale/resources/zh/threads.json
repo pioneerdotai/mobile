@@ -90,6 +90,7 @@
     "currentLocation": "当前位置",
     "moveFolderFailed": "无法移动文件夹",
     "moveThreadFailed": "无法移动线程",
+    "renameThread": "重命名会话",
     "renameFolder": "重命名文件夹",
     "renameFolderFailed": "无法重命名文件夹",
     "deleteFolder": "删除文件夹",

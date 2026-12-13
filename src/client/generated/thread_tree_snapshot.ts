@@ -62,6 +62,7 @@ export interface ThreadTreeSnapshot {
   folders_by_id: {
     [k: string]: ThreadFolder;
   };
+  pioneer_avatar?: PioneerAvatar | null;
   placements_by_thread_id: {
     [k: string]: ThreadPlacement;
   };
@@ -106,6 +107,11 @@ export interface ThreadFolder {
   workspace_id: string;
   [k: string]: unknown;
 }
+export interface PioneerAvatar {
+  animated_revision: string;
+  static_revision: string;
+  [k: string]: unknown;
+}
 export interface ThreadPlacement {
   folder_id?: string | null;
   thread_id: string;
@@ -142,7 +148,7 @@ export interface Thread {
   model: string;
   model_provider: string;
   name?: string | null;
-  origin_kind?: ('task_run' | 'system') | 'collaborative' | 'direct_message' | 'user';
+  origin_kind?: ('task_run' | 'system' | 'pioneer') | 'collaborative' | 'direct_message' | 'user';
   preview: string;
   /**
    * Immutable author of the Turn that owns `preview`. Thread trees and

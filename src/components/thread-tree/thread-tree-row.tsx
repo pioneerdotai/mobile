@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { ChevronRight, FileText, Folder } from 'lucide-react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +26,7 @@ type ThreadTreeAgentsDocRowProps = {
 
 type ThreadTreeThreadRowProps = {
     thread: Thread;
+    pioneerIcon?: string | null;
     untitledLabel: string;
     unreadCount?: number;
     hasRunningTasks?: boolean;
@@ -111,6 +113,7 @@ const ThreadTreeAgentsDocRow = ({ label, onPress }: ThreadTreeAgentsDocRowProps)
 
 const ThreadTreeThreadRow = ({
     thread,
+    pioneerIcon,
     untitledLabel,
     unreadCount = 0,
     hasRunningTasks = false,
@@ -120,6 +123,17 @@ const ThreadTreeThreadRow = ({
     const visibleUnreadCount = Math.max(0, Math.trunc(unreadCount));
     const content = (
         <HStack style={styles.row}>
+            {thread.origin_kind === 'pioneer' ? (
+                <Image
+                    accessible={false}
+                    contentFit="contain"
+                    recyclingKey={pioneerIcon ?? 'pioneer'}
+                    source={
+                        pioneerIcon ? { uri: pioneerIcon } : require('../../../assets/images/icon.png')
+                    }
+                    style={[styles.pioneer, !pioneerIcon && styles.pioneerFallback]}
+                />
+            ) : null}
             <VStack style={styles.textContainer}>
                 <HStack style={styles.titleLine}>
                     <Text numberOfLines={1} ellipsizeMode="tail" style={styles.itemTitle}>
@@ -169,6 +183,8 @@ const ThreadTaskActivity = () => {
 };
 
 const styles = StyleSheet.create((theme, rt) => ({
+    pioneer: { width: theme.space(5), height: theme.space(5) },
+    pioneerFallback: { borderRadius: theme.space(1) },
     row: {
         height: theme.space(12),
         flexDirection: 'row',

@@ -90,6 +90,7 @@
     "currentLocation": "Текущее место",
     "moveFolderFailed": "Не удалось переместить папку",
     "moveThreadFailed": "Не удалось переместить тред",
+    "renameThread": "Переименовать тред",
     "renameFolder": "Переименовать папку",
     "renameFolderFailed": "Не удалось переименовать папку",
     "deleteFolder": "Удалить папку",

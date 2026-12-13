@@ -90,6 +90,7 @@
     "currentLocation": "現在",
     "moveFolderFailed": "フォルダを移動できませんでした",
     "moveThreadFailed": "スレッドを移動できませんでした",
+    "renameThread": "スレッド名を変更",
     "renameFolder": "フォルダ名を変更",
     "renameFolderFailed": "フォルダ名を変更できませんでした",
     "deleteFolder": "フォルダを削除",

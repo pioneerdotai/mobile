@@ -90,6 +90,7 @@
     "currentLocation": "Current",
     "moveFolderFailed": "Failed to move folder",
     "moveThreadFailed": "Failed to move thread",
+    "renameThread": "Rename thread",
     "renameFolder": "Rename folder",
     "renameFolderFailed": "Failed to rename folder",
     "deleteFolder": "Delete folder",

@@ -34,3 +34,17 @@ export const drainWorkspacePublications = (workspaceId: string | null) => {
     if (workspaceId)
         mobileClientBinding.drain({ kind: 'workspace_tree', workspace_id: workspaceId });
 };
+
+export const renameThread = (workspaceId: string, threadId: string, name: string) =>
+    mobileClientBinding.dispatch({
+        schema_version: 1,
+        intent: {
+            kind: 'workspace',
+            intent: {
+                kind: 'rename_thread',
+                workspace_id: workspaceId,
+                thread_id: threadId,
+                name,
+            },
+        },
+    }).outcome !== 'rejected';

@@ -298,9 +298,13 @@ const ThreadScreen = ({
                   : 'timelineMessageEditFailed',
           )
         : null;
+    const personal = (thread ?? visibleSnapshot?.thread ?? initialThread)?.origin_kind === 'pioneer';
+    const rootThreadId = visibleSnapshot?.root_thread_id;
+    const pioneerChild =
+        rootThreadId && treeSnapshot?.threads_by_id[rootThreadId]?.origin_kind === 'pioneer';
     const threadMembers = useThreadMembers(
         visibleThreadId,
-        focused,
+        focused && !personal,
         visibleSnapshot?.workspace_id ?? null,
     );
     const mentionCandidates = threadMembers?.mention_candidates ?? [];
@@ -1285,6 +1289,12 @@ const ThreadScreen = ({
                         <ThreadTimeline
                             ref={timelineRef}
                             conversation={visibleSnapshot}
+                            pioneerAvatar={
+                                (personal || pioneerChild) &&
+                                treeSnapshot?.workspace_id === visibleSnapshot.workspace_id
+                                    ? treeSnapshot?.pioneer_avatar
+                                    : null
+                            }
                             timelineIdentityKey={timelineIdentityKey}
                             loading={false}
                             closed={closed}
@@ -1337,7 +1347,7 @@ const ThreadScreen = ({
 
                             onOpenTaskThread={handleOpenTaskThread}
                             onOpenMessageRevisions={handleOpenMessageRevisions}
-                            onReplyToMessage={handleReplyToMessage}
+                            onReplyToMessage={personal ? undefined : handleReplyToMessage}
                             onEditMessage={handleEditMessage}
                             onDeleteMessage={handleDeleteMessage}
                             onRefresh={refreshThreadTimeline}
@@ -1468,7 +1478,7 @@ const ThreadScreen = ({
                     // screen is being focused again after returning from Members.
                     thread={thread ?? visibleSnapshot?.thread ?? initialThread}
                     onClose={onThreadActionsClose}
-                    onOpenMembers={onOpenMembers}
+                    onOpenMembers={personal ? undefined : onOpenMembers}
                 />
             ) : null}
         </View>

@@ -158,7 +158,7 @@ export interface Thread {
   model: string;
   model_provider: string;
   name?: string | null;
-  origin_kind?: ('task_run' | 'system') | 'collaborative' | 'direct_message' | 'user';
+  origin_kind?: ('task_run' | 'system' | 'pioneer') | 'collaborative' | 'direct_message' | 'user';
   preview: string;
   /**
    * Immutable author of the Turn that owns `preview`. Thread trees and
@@ -349,7 +349,7 @@ export interface Thread1 {
   model: string;
   model_provider: string;
   name?: string | null;
-  origin_kind?: ('task_run' | 'system') | 'collaborative' | 'direct_message' | 'user';
+  origin_kind?: ('task_run' | 'system' | 'pioneer') | 'collaborative' | 'direct_message' | 'user';
   preview: string;
   /**
    * Immutable author of the Turn that owns `preview`. Thread trees and

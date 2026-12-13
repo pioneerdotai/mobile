@@ -90,6 +90,7 @@
     "currentLocation": "मौजूदा",
     "moveFolderFailed": "फ़ोल्डर move नहीं हो सका",
     "moveThreadFailed": "थ्रेड move नहीं हो सका",
+    "renameThread": "थ्रेड का नाम बदलें",
     "renameFolder": "फ़ोल्डर rename करें",
     "renameFolderFailed": "फ़ोल्डर rename नहीं हो सका",
     "deleteFolder": "फ़ोल्डर delete करें",
