@@ -541,6 +541,7 @@ const ThreadTimelineContent = ({
                 />
                 <TimelineAvatarRail
                     controller={avatarRailController}
+                    pioneerFrame={pioneerAvatar?.rest_frame}
                     pioneerRevision={
                         reducedMotion
                             ? pioneerAvatar?.static_revision

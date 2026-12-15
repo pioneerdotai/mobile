@@ -10,7 +10,6 @@ import { CreateButton } from '@/components/buttons/create';
 import { Box } from '@/components/primitives/box';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
-import { ThreadTreeThreadRow } from '@/components/thread-tree/thread-tree-row';
 import { ThreadTreeList, type FlatThreadSection } from '@/components/thread-tree/thread-tree-list';
 import { useAdministrationCapabilities } from '@/hooks/use-administration-capabilities';
 import { useEditor } from '@/hooks/use-editor';
@@ -76,6 +75,14 @@ const ThreadTree = () => {
         pioneerRevision ? `agent:${pioneerRevision}` : null,
         pioneerRevision,
         true,
+    );
+    const pioneerFrame = snapshot?.pioneer_avatar?.rest_frame;
+    const shortcut = useMemo(
+        () =>
+            canBrowseThreads && pioneer
+                ? { thread: pioneer, icon: pioneerIcon, frame: pioneerFrame }
+                : undefined,
+        [canBrowseThreads, pioneer, pioneerIcon, pioneerFrame],
     );
     const threadSections =
         snapshot?.workspace_id === activeWorkspaceId ? snapshot?.thread_sections : undefined;
@@ -152,23 +159,8 @@ const ThreadTree = () => {
                 error={canBrowseThreads ? error : null}
                 errorLabel={t('loadFailed')}
                 folders={canBrowseThreads ? folders : []}
-                header={
-                    canBrowseThreads ? (
-                        <VStack>
-                            <Workspace />
-                            {pioneer ? (
-                                <ThreadTreeThreadRow
-                                    thread={pioneer}
-                                    pioneerIcon={pioneerIcon}
-                                    untitledLabel="Pioneer"
-                                    unreadCount={unreadByThreadId[pioneer.id]}
-                                    hasRunningTasks={runningTaskThreadIds.includes(pioneer.id)}
-                                    onPress={() => openThread(pioneer)}
-                                />
-                            ) : null}
-                        </VStack>
-                    ) : null
-                }
+                header={canBrowseThreads ? <Workspace /> : null}
+                pioneer={shortcut}
                 sections={sections}
                 threadsLabel={canBrowseThreads ? t('title') : undefined}
                 hideEmptyState={!canBrowseThreads}
