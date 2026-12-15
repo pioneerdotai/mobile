@@ -15,6 +15,7 @@ import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
 import Spinner from '@/components/feedback/spinner';
 
+import { GeneratedImageRow } from './generated-image-row';
 import { MarkdownContent } from './markdown-content';
 import { TimelineCopyButton } from './timeline-copy-button';
 import {
@@ -46,10 +47,14 @@ export const AssistantMessageRow = ({
     const [htmlViewable, setHtmlViewable] = useState(true);
     useViewabilityAmount((token) => setHtmlViewable(rendererIntersects(token.sizeVisible)));
 
-    const hasText = row.text.trim().length > 0 || (row.markdown?.nodes?.length ?? 0) > 0;
+    const hasImages = !!row.generatedImages?.length;
+    const isImageLabel =
+        row.generatedImages?.length === 1 && row.text === row.generatedImages[0]?.display_name;
+    const hasText =
+        !isImageLabel && (row.text.trim().length > 0 || (row.markdown?.nodes?.length ?? 0) > 0);
     useEffect(() => {
-        if (hasText) observeTurnStartupPresentation(row.turnId, true);
-    }, [hasText, row.turnId]);
+        if (hasText || hasImages) observeTurnStartupPresentation(row.turnId, true);
+    }, [hasText, hasImages, row.turnId]);
     const htmlContent = (row.htmlPublications ?? []).map((publication) => (
         <HtmlRow
             key={`${publication.artifact.artifact_id}:${publication.artifact.version_id}`}
@@ -58,9 +63,17 @@ export const AssistantMessageRow = ({
             viewable={htmlViewable}
         />
     ));
-    const hasContent = hasText || htmlContent.length > 0;
+    const hasContent = hasText || hasImages || htmlContent.length > 0;
     const iconSize = theme.space(4);
     const activityColor = theme.colors.textMuted;
+    const images = (row.generatedImages ?? []).map((artifact) => (
+        <GeneratedImageRow
+            key={JSON.stringify([threadId, artifact.artifact_id, artifact.version_id])}
+            artifact={artifact}
+            threadId={threadId}
+            viewable={htmlViewable}
+        />
+    ));
     if (row.taskTimeline) {
         return (
             <VStack style={styles.taskContainer}>
@@ -94,12 +107,15 @@ export const AssistantMessageRow = ({
                 {expanded && hasContent && (
                     <Box style={styles.taskBody}>
                         {htmlContent}
-                        <MarkdownContent
-                            text={row.text}
-                            document={row.markdown}
-                            streaming={row.streaming}
-                            onOpenLocalFile={onOpenLocalFile}
-                        />
+                        {images}
+                        {hasText && (
+                            <MarkdownContent
+                                text={row.text}
+                                document={row.markdown}
+                                streaming={row.streaming}
+                                onOpenLocalFile={onOpenLocalFile}
+                            />
+                        )}
                     </Box>
                 )}
             </VStack>
@@ -113,6 +129,7 @@ export const AssistantMessageRow = ({
             style={[styles.container, row.streaming && styles.streamingContainer]}
         >
             {htmlContent}
+            {images}
             {hasText ? (
                 <MarkdownContent
                     text={row.text}
@@ -120,7 +137,7 @@ export const AssistantMessageRow = ({
                     streaming={row.streaming}
                     onOpenLocalFile={onOpenLocalFile}
                 />
-            ) : row.streaming ? (
+            ) : row.streaming && !hasImages ? (
                 <Spinner color={activityColor} />
             ) : null}
         </Pressable>

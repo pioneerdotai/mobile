@@ -1,5 +1,7 @@
 /* eslint-disable */
 
+export type ModelPurpose = 'chat' | 'image' | 'embeddings' | 'transcription';
+
 export type ComposerCatalogRequestState =
   | {
       kind: 'idle';
@@ -77,7 +79,7 @@ export type RuntimeStatus =
       [k: string]: unknown;
     };
 export type ProviderModelSelectorMode =
-  ('Chat' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
+  ('Chat' | 'Image' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
 export type ReasoningCapabilitySource = 'provider_metadata' | 'cli_metadata' | 'config_override' | 'unknown';
 /**
  * Authority-scoped, normalized context choices. Absence on a discovery DTO
@@ -162,6 +164,7 @@ export type ServiceModeParameters =
 export type OpenAiTier = 'priority' | 'flex' | 'ultrafast';
 
 export interface ComposerModelPickerPublication {
+  purpose?: ModelPurpose;
   closed: boolean;
   context_rows?: ContextWindowRow[];
   default_reasoning_only?: boolean;
@@ -329,6 +332,8 @@ export interface ProviderModelCapabilities {
   fine_tuning?: boolean | null;
   input_modalities?: string[] | null;
   json_output?: boolean | null;
+  max_input_images?: number | null;
+  min_input_images?: number | null;
   output_modalities?: string[] | null;
   reasoning?: ProviderModelReasoningCapabilities | null;
   streaming?: boolean | null;
@@ -401,6 +406,7 @@ export interface ProviderSummary {
 }
 export interface ProviderSummaryCapabilities {
   embeddings?: boolean;
+  image_generation?: boolean;
   /**
    * Gateway-authoritative eligibility for the API-only self-improvement
    * model selectors.

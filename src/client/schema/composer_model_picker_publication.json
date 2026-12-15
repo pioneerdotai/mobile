@@ -33,6 +33,10 @@
     "providers_request": {
       "$ref": "#/$defs/ComposerCatalogRequest"
     },
+    "purpose": {
+      "$ref": "#/$defs/ModelPurpose",
+      "default": "chat"
+    },
     "reasoning_rows": {
       "type": "array",
       "items": {
@@ -316,6 +320,15 @@
         "selected"
       ]
     },
+    "ModelPurpose": {
+      "type": "string",
+      "enum": [
+        "chat",
+        "image",
+        "embeddings",
+        "transcription"
+      ]
+    },
     "NativeServiceModeSelection": {
       "description": "Explicit choice uses the existing endpoint/credential/model authority proof.\nAbsence means Standard; Inherit belongs to the enclosing model selection.",
       "type": "object",
@@ -436,6 +449,22 @@
             "boolean",
             "null"
           ]
+        },
+        "max_input_images": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "min_input_images": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
         },
         "output_modalities": {
           "type": [
@@ -713,6 +742,7 @@
           "type": "string",
           "enum": [
             "Chat",
+            "Image",
             "Compaction",
             "SelfImprovement",
             "Embeddings",
@@ -833,6 +863,10 @@
       "type": "object",
       "properties": {
         "embeddings": {
+          "type": "boolean",
+          "default": false
+        },
+        "image_generation": {
           "type": "boolean",
           "default": false
         },

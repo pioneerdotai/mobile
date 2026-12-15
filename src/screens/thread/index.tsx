@@ -194,15 +194,30 @@ const ThreadScreen = ({
     );
     const selectComposerMention = useActiveThreadStore((state) => state.selectComposerMention);
     const removeComposerMention = useActiveThreadStore((state) => state.removeComposerMention);
-    const messageMode = composerSelectedMode === 'Message';
-    const agentMode = composerSelectedMode === 'Agent';
+    const visibleSnapshot = snapshot?.thread_id === threadId ? snapshot : null;
+    const visibleThreadId = visibleSnapshot?.thread_id ?? threadId;
+    const composerPublication = useComposerPublication(visibleThreadId);
+    const policy =
+        composerPublication?.mode_policy?.mode === composerSelectedMode
+            ? composerPublication.mode_policy
+            : undefined;
+    const messageMode = policy ? !policy.uses_model : composerSelectedMode === 'Message';
+    const agentMode = policy?.allows_tools ?? composerSelectedMode === 'Agent';
+    const allowsSteering = policy?.allows_steering ?? (agentMode || messageMode);
+    const allowsAttachments = policy?.allows_attachments ?? true;
+    const showsPermissions = policy?.shows_permissions ?? agentMode;
     const askMode = composerSelectedMode === 'Chat';
+    const imageMode = composerSelectedMode === 'Image';
+    const invalidImageAttachment =
+        imageMode && composerAttachments.some((attachment) => attachment.kind !== 'Image');
     const composerModeLabel =
         composerSelectedMode === 'Agent'
             ? t('modeAgentLabel')
             : composerSelectedMode === 'Chat'
               ? t('modeChatLabel')
-              : t('modeMessageLabel');
+              : imageMode
+                ? t('modeImageLabel')
+                : t('modeMessageLabel');
     const renderedComposerSubmissionPlan = useMemo(
         () =>
             composerSubmissionPlanForProvider(
@@ -223,8 +238,6 @@ const ThreadScreen = ({
     const timelineRef = useRef<LegendListRef>(null);
     const composerRef = useRef<ViewInstance>(null);
     const [composerHeight, setComposerHeight] = useState(THREAD_COMPOSER_MIN_INPUT_HEIGHT);
-    const visibleSnapshot = snapshot?.thread_id === threadId ? snapshot : null;
-    const visibleThreadId = visibleSnapshot?.thread_id ?? threadId;
     const [voiceLevel, setVoiceLevel] = useState(0);
     const [voiceCaptureBusy, setVoiceCaptureBusy] = useState(false);
     const [voiceThreadId, setVoiceThreadId] = useState(visibleThreadId);
@@ -279,7 +292,6 @@ const ThreadScreen = ({
         }),
         [keyboardOffset],
     );
-    const composerPublication = useComposerPublication(visibleThreadId);
     const presentedPolicyNotice = useRef<string | null>(null);
     const steerOperation =
         composerPublication?.operation?.kind === 'steer' ? composerPublication.operation : null;
@@ -540,7 +552,9 @@ const ThreadScreen = ({
         modelDisplay?.key.provider === selectedProvider && modelDisplay?.key.model === selectedModel
             ? modelDisplay
             : null;
-    const selectedModelDisplayName = matchingModelDisplay?.label ?? null;
+    const selectedModelDisplayName =
+        matchingModelDisplay?.label ??
+        (composerModelManuallySelected && selectedProvider ? selectedModel : null);
     const modelDisplayNameLoading = matchingModelDisplay?.request.kind === 'loading';
     const selectedReasoningEffortLabel =
         matchingModelDisplay?.reasoning_effort === selectedReasoningEffort
@@ -548,7 +562,7 @@ const ThreadScreen = ({
             : null;
     const reasoningEffortLabelLoading = modelDisplayNameLoading;
     const modelSelectionLoading =
-        modelDisplayNameLoading ||
+        (modelDisplayNameLoading && !selectedModelDisplayName) ||
         (shouldUseDraftComposerSelection &&
             defaultComposerSelectionLoading &&
             (!selectedProvider || !selectedModel));
@@ -600,7 +614,7 @@ const ThreadScreen = ({
             : threadAgentCapabilities?.can_write,
     );
     const canUseAgentModels = Boolean(
-        agentActionCapabilities.canStart && (askMode || selectedPermissionModeAllowed),
+        agentActionCapabilities.canStart && (!showsPermissions || selectedPermissionModeAllowed),
     );
     const composerDisabled = Boolean(
         !connected ||
@@ -713,6 +727,7 @@ const ThreadScreen = ({
     const voiceVisible = voiceReady;
     const voiceEnabled = Boolean(
         !askRuntimeUnavailable &&
+        !invalidImageAttachment &&
         !composerDisabled &&
         !voiceCommitProcessing &&
         !hasInFlightTurn &&
@@ -731,7 +746,7 @@ const ThreadScreen = ({
             : null;
     const activeCliRuntimeCanSteer = activeCliRuntimeSupportsSteer ?? false;
     const canSteerCliRuntimeTurn = Boolean(
-        !askMode &&
+        allowsSteering &&
         connected &&
         agentActionCapabilities.canSteer &&
         activeCliRuntimeCanSteer &&
@@ -912,7 +927,7 @@ const ThreadScreen = ({
     }, [visibleThreadId]);
 
     const handleSend = useCallback(() => {
-        if (askRuntimeUnavailable) return;
+        if (askRuntimeUnavailable || invalidImageAttachment) return;
         if (messageEditTarget) {
             void submitMessageEdit();
             return;
@@ -929,6 +944,7 @@ const ThreadScreen = ({
         void sendText();
     }, [
         askRuntimeUnavailable,
+        invalidImageAttachment,
         composerSkillSelections.length,
         messageEditTarget,
         messageMode,
@@ -1226,14 +1242,14 @@ const ThreadScreen = ({
     }, [stopTurn]);
 
     const handleSteerTurn = useCallback(() => {
-        if (!composerPublication || askMode) return;
+        if (!composerPublication || !allowsSteering) return;
         useActiveThreadStore.getState().setComposerError(null);
         dispatchComposer({
             kind: 'submit_steer',
             thread_id: composerPublication.thread_id,
             draft_id: composerPublication.draft_id,
         });
-    }, [askMode, composerPublication]);
+    }, [allowsSteering, composerPublication]);
 
     const openModelSelector = useCallback(() => {
         useActiveThreadStore.getState().syncComposerModelSelection();
@@ -1386,19 +1402,26 @@ const ThreadScreen = ({
                                 value={composerText}
                                 preparingSend={composerPublication?.preparing_send ?? null}
                                 preparingSendLabel={t('composerPreparingSend')}
-                                placeholder={askMode ? t('askPlaceholder') : t('inputPlaceholder')}
+                                placeholder={
+                                    imageMode
+                                        ? t('imagePlaceholder')
+                                        : askMode
+                                          ? t('askPlaceholder')
+                                          : t('inputPlaceholder')
+                                }
                                 sendLabel={t('sendMessage')}
                                 stopLabel={t('stopTurn')}
                                 steerLabel={t('steerTurn')}
                                 disabled={composerDisabled}
                                 sending={sending || messageEditPending}
-                                canSend={canSend && !askRuntimeUnavailable}
+                                canSend={canSend && !askRuntimeUnavailable && !invalidImageAttachment}
                                 canSteerTurn={canSteerCliRuntimeTurn}
                                 steering={steering}
                                 hasInFlightTurn={hasInFlightTurn}
                                 canStopTurn={canStopTurn && agentActionCapabilities.canCancel}
                                 turnCancelling={turnCancelling}
                                 composerMode={composerSelectedMode}
+                                modePolicy={policy}
                                 modeLabel={composerModeLabel}
                                 modeAccessibilityLabel={composerModeLabel}
                                 modeSwitcherDisabled={composerDisabled}
@@ -1407,7 +1430,11 @@ const ThreadScreen = ({
                                     messageEditError ??
                                     voiceResultError ??
                                     steerError ??
-                                    (askRuntimeUnavailable ? t('askRuntimeUnavailable') : composerError)
+                                    (invalidImageAttachment
+                                        ? t('imageFilesOnly')
+                                        : askRuntimeUnavailable
+                                          ? t('askRuntimeUnavailable')
+                                          : composerError)
                                 }
                                 modeNotice={composerModeNotice}
                                 replyTarget={composerReplyTarget}
@@ -1425,7 +1452,7 @@ const ThreadScreen = ({
                                 capabilities={renderedComposerSubmissionPlan.capabilities}
                                 skillChips={composerSkillChips}
                                 attachmentsEnabled={
-                                    canWriteInActiveThread && artifactPresentationPolicy.can_attach
+                                    allowsAttachments && canWriteInActiveThread && artifactPresentationPolicy.can_attach
                                 }
                                 attachmentMenuAccessibilityLabel={t('composerAttachmentMenuTitle')}
                                 dismissLabel={t('dismiss')}

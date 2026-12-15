@@ -54,7 +54,7 @@ export type TimelineRow = TimelineRowMeta &
               attachments: TimelineUserAttachment[];
               timestampLabel: string;
               lastEditedTimestampLabel?: string;
-              mode: 'Message' | 'Chat' | 'Agent' | null;
+              mode: 'Message' | 'Chat' | 'Agent' | 'Image' | null;
               author: TurnAuthorSnapshot | null;
               reply: TimelineReplySummary | null;
               replyState: 'available' | 'deleted' | 'unavailable' | null;
@@ -65,6 +65,7 @@ export type TimelineRow = TimelineRowMeta &
           }
         | {
               type: 'assistant-message';
+              generatedImages?: import('@/client/generated/timeline_snapshot').ArtifactRef[];
               htmlPublications?: import('@/client/generated/timeline_snapshot').HtmlPublication[];
               key: string;
               itemId: string;

@@ -32,6 +32,7 @@ export interface ProviderSummary {
 }
 export interface ProviderSummaryCapabilities {
   embeddings?: boolean;
+  image_generation?: boolean;
   /**
    * Gateway-authoritative eligibility for the API-only self-improvement
    * model selectors.

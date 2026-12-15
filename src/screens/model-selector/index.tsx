@@ -339,13 +339,14 @@ export const ModelSelectorModelScreen = () => {
             >
                 <ModelRow
                     model={item}
+                    imageMode={input?.purpose === 'image'}
                     selected={composerSelectedModel === item.id}
                     onPress={() => selectModel(item)}
                 />
                 {index < rows.length - 1 ? <Box style={styles.listRowSeparator} /> : null}
             </Box>
         ),
-        [composerSelectedModel, rows.length, selectModel],
+        [composerSelectedModel, input?.purpose, rows.length, selectModel],
     );
 
     return (
@@ -365,9 +366,11 @@ export const ModelSelectorModelScreen = () => {
                         (!state.loading && !state.error && rows.length === 0)
                     }
                     emptyLabel={
-                        composerSelectedProvider
-                            ? t('modelSelectorNoModels')
-                            : t('modelSelectorProviderRequired')
+                        !composerSelectedProvider
+                            ? t('modelSelectorProviderRequired')
+                            : input?.purpose === 'image' && !query.trim()
+                              ? t('modelSelectorNoImageModels')
+                              : t('modelSelectorNoModels')
                     }
                 />
             }
@@ -616,13 +619,29 @@ const Check = () => <Box style={styles.checkContainer}></Box>;
 
 const ModelRow = ({
     model,
+    imageMode,
     selected,
     onPress,
 }: {
     model: ProviderModelInfo;
+    imageMode: boolean;
     selected: boolean;
     onPress: () => void;
 }) => {
+    const { t } = useTranslation('threads');
+    const inputs: string[] = [];
+    if (imageMode) {
+        const caps = model.capabilities;
+        const types = caps.input_modalities?.map((type) => type.toLowerCase());
+        const acceptsText = !types?.length || types.includes('text');
+        if (acceptsText) inputs.push(t('modelInputText'));
+        if (types?.includes('image') && caps.max_input_images !== 0) {
+            const min = caps.min_input_images ?? (acceptsText ? 0 : 1);
+            const max = caps.max_input_images;
+            const count = max == null ? min + '+' : min === max ? String(min) : min + '–' + max;
+            inputs.push(t('modelInputImages') + ' × ' + count);
+        }
+    }
     const displayName = modelRowDisplayName(model);
     const secondaryText = modelRowSecondaryText(model);
 
@@ -633,6 +652,9 @@ const ModelRow = ({
                     <Text numberOfLines={1} style={styles.listRowTitle}>
                         {displayName}
                     </Text>
+                    {inputs.length > 0 ? (
+                        <Text style={styles.modelDescription}>{inputs.join(' + ')}</Text>
+                    ) : null}
                     {secondaryText ? (
                         <Text numberOfLines={2} style={styles.modelDescription}>
                             {secondaryText}

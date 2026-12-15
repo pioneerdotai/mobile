@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import { Infinity as InfinityIcon, MessageCircle, Users } from 'lucide-react-native';
+import { Image as ImageIcon, Infinity as InfinityIcon, MessageCircle, Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useShallow } from 'zustand/react/shallow';
@@ -94,19 +94,25 @@ const ThreadModeSwitcherSheet = () => {
                                 ? InfinityIcon
                                 : mode === 'Message'
                                   ? Users
-                                  : MessageCircle;
+                                  : mode === 'Image'
+                                    ? ImageIcon
+                                    : MessageCircle;
                         const label =
                             mode === 'Agent'
                                 ? t('modeAgentLabel')
                                 : mode === 'Chat'
                                   ? t('modeChatLabel')
-                                  : t('modeMessageLabel');
+                                  : mode === 'Image'
+                                    ? t('modeImageLabel')
+                                    : t('modeMessageLabel');
                         const description =
                             mode === 'Agent'
                                 ? t('modeAgentDescription')
                                 : mode === 'Chat'
                                   ? t('modeChatDescription')
-                                  : t('modeMessageDescription');
+                                  : mode === 'Image'
+                                    ? t('modeImageDescription')
+                                    : t('modeMessageDescription');
 
                         return (
                             <Pressable

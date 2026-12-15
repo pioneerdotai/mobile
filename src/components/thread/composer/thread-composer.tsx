@@ -80,6 +80,7 @@ type ThreadComposerProps = {
     canStopTurn: boolean;
     turnCancelling: boolean;
     composerMode: ThreadMode;
+    modePolicy?: import('@/client/generated/composer_publication').ComposerModePolicy;
     modeLabel: string;
     modeAccessibilityLabel: string;
     modeSwitcherDisabled: boolean;
@@ -171,6 +172,7 @@ export const ThreadComposer = ({
     canStopTurn,
     turnCancelling,
     composerMode,
+    modePolicy,
     modeLabel,
     modeAccessibilityLabel,
     modeSwitcherDisabled,
@@ -229,6 +231,10 @@ export const ThreadComposer = ({
     onVoiceCommit,
     onVoiceCancel,
 }: ThreadComposerProps) => {
+    const allowsTools = modePolicy?.allows_tools ?? composerMode === 'Agent';
+    const showsPermissions = modePolicy?.shows_permissions ?? allowsTools;
+    const allowsAttachments = modePolicy?.allows_attachments ?? true;
+    const allowsSteering = modePolicy?.allows_steering ?? (allowsTools || messageMode);
     const { theme, rt } = useUnistyles();
     const [voiceMode, setVoiceMode] = useState(false);
     const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
@@ -258,15 +264,16 @@ export const ThreadComposer = ({
     const { composerTextEmpty, hasComposerPayload } = resolveThreadComposerDraftPresence(
         value,
         attachments.length,
-        composerMode === 'Agent' ? capabilities.length : 0,
-        composerMode === 'Agent' ? skillChips.length : 0,
+        allowsTools ? capabilities.length : 0,
+        allowsTools ? skillChips.length : 0,
     );
     const canSubmit = hasComposerPayload && canSend && !disabled && !sending;
     const { primaryAction, actionDisabled, actionLoading, activeVoiceMode, voiceModeDisabled } =
         resolveThreadComposerActionState({
             voiceMode,
             messageMode,
-            composerTextEmpty,
+            composerTextEmpty:
+                composerTextEmpty && !(composerMode === 'Image' && attachments.length > 0),
             modelSelectionComplete,
             disabled,
             sending,
@@ -288,7 +295,7 @@ export const ThreadComposer = ({
     const hasAttachmentChips =
         attachmentsEnabled &&
         (attachments.length > 0 ||
-            (composerMode === 'Agent' && (capabilities.length > 0 || skillChips.length > 0)));
+            (allowsTools && (capabilities.length > 0 || skillChips.length > 0)));
     const steerDisabled = !canSteerTurn || disabled || steering;
     const permissionSelectionDisabled = disabled || sending || hasInFlightTurn;
     const voiceActive = voiceGesture !== 'idle';
@@ -581,8 +588,8 @@ export const ThreadComposer = ({
                         {hasAttachmentChips ? (
                             <ComposerChipRail
                                 attachments={attachments}
-                                capabilities={composerMode === 'Agent' ? capabilities : []}
-                                skillChips={composerMode === 'Agent' ? skillChips : []}
+                                capabilities={allowsTools ? capabilities : []}
+                                skillChips={allowsTools ? skillChips : []}
                                 disabled={disabled || sending}
                                 onRemoveAttachment={onRemoveAttachment}
                                 onRemoveCapability={onRemoveCapability}
@@ -640,7 +647,7 @@ export const ThreadComposer = ({
                             )}
                             <HStack style={styles.bottomContainer}>
                                 <HStack style={styles.leftActions}>
-                                    {attachmentsEnabled ? (
+                                    {attachmentsEnabled && allowsAttachments ? (
                                         <Pressable
                                             accessibilityRole="button"
                                             accessibilityLabel={attachmentMenuAccessibilityLabel}
@@ -679,7 +686,7 @@ export const ThreadComposer = ({
                                     ) : null}
                                     {!messageMode ? (
                                         <>
-                                            {composerMode === 'Agent' ? (
+                                            {showsPermissions ? (
                                                 <Pressable
                                                     accessibilityRole="button"
                                                     accessibilityLabel={
@@ -782,7 +789,7 @@ export const ThreadComposer = ({
                                             )}
                                         </Pressable>
                                     ) : null}
-                                    {actionIsStop && composerMode !== 'Chat' && canSteerTurn ? (
+                                    {actionIsStop && allowsSteering && canSteerTurn ? (
                                         <Pressable
                                             accessibilityRole="button"
                                             accessibilityLabel={steerLabel}
@@ -902,6 +909,8 @@ const ComposerModeIcon = ({
             return <InfinityIcon size={size} color={color} />;
         case 'Chat':
             return <MessageCircle size={size} color={color} />;
+        case 'Image':
+            return <Image size={size} color={color} />;
         case 'Message':
             return <Users size={size} color={color} />;
     }

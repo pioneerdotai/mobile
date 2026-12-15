@@ -10,7 +10,7 @@ export type TimelineBlockKind =
       itemId?: string | null;
       kind: 'user_message';
       mentions?: TurnMention[];
-      mode?: ('Message' | 'Agent') | 'Chat';
+      mode?: ('Message' | 'Agent' | 'Image') | 'Chat';
       reply?: TimelineReplySummary | null;
       revision?: number;
       route?: SafeRouteProvenance | null;
@@ -37,6 +37,7 @@ export type TimelineBlockKind =
       htmlPublications?: HtmlPublication[];
       itemId: string;
       kind: 'assistant_message';
+      outputs?: ArtifactRef[];
       markdown?: MarkdownDocument | null;
       route?: SafeRouteProvenance | null;
       status?: 'running' | 'completed' | 'blocked' | 'failed' | 'cancelled';

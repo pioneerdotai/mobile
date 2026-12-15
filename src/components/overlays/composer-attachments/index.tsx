@@ -103,7 +103,7 @@ const ComposerAttachmentMenuSheet = () => {
             nativeRequest.current = plan.identity;
             close();
             const picker = media ? pickComposerMediaAttachments : pickComposerFileAttachments;
-            void picker()
+            void picker(selectedMode === 'Image')
                 .then((attachments: ComposerAttachment[]) => {
                     const matched = completeComposerOperation(
                         plan.identity,
@@ -140,7 +140,7 @@ const ComposerAttachmentMenuSheet = () => {
                     if (nativeRequest.current === plan.identity) nativeRequest.current = null;
                 });
         },
-        [close, errorMessage, setComposerError, t],
+        [close, errorMessage, selectedMode, setComposerError, t],
     );
     const pickMedia = useCallback(() => pick(true), [pick]);
     const pickFiles = useCallback(() => pick(false), [pick]);

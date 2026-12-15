@@ -2061,6 +2061,12 @@
           "type": "string"
         },
         "opaque_meta": true,
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          }
+        },
         "partial_markdown": {
           "anyOf": [
             {
@@ -2655,6 +2661,15 @@
         "raw_tool_name"
       ]
     },
+    "ModelPurpose": {
+      "type": "string",
+      "enum": [
+        "chat",
+        "image",
+        "embeddings",
+        "transcription"
+      ]
+    },
     "OnboardingPlatformEffect": {
       "oneOf": [
         {
@@ -2996,7 +3011,7 @@
               "type": "string"
             },
             "purpose": {
-              "$ref": "#/$defs/ProviderModelKind"
+              "$ref": "#/$defs/ModelPurpose"
             }
           },
           "required": [
@@ -3020,14 +3035,6 @@
       "required": [
         "workspace_id",
         "collection"
-      ]
-    },
-    "ProviderModelKind": {
-      "type": "string",
-      "enum": [
-        "chat",
-        "embeddings",
-        "transcription"
       ]
     },
     "ProviderPresentationEffect": {
@@ -3683,7 +3690,8 @@
           "type": "string",
           "enum": [
             "Message",
-            "Agent"
+            "Agent",
+            "Image"
           ]
         },
         {

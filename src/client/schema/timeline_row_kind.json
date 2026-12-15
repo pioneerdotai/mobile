@@ -799,7 +799,8 @@
           "type": "string",
           "enum": [
             "Message",
-            "Agent"
+            "Agent",
+            "Image"
           ]
         },
         {

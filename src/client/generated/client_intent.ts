@@ -366,7 +366,7 @@ export type SettingsModelPickerIntent =
       [k: string]: unknown;
     };
 export type ProviderModelSelectorMode =
-  ('Chat' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
+  ('Chat' | 'Image' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
 export type OnboardingIntent =
   | {
       kind: 'initialize';
@@ -1130,10 +1130,10 @@ export type ProviderCollection =
   | {
       kind: 'models';
       provider: string;
-      purpose: ProviderModelKind;
+      purpose: ModelPurpose;
       [k: string]: unknown;
     };
-export type ProviderModelKind = 'chat' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'embeddings' | 'transcription';
 export type ProviderRuntimeIntent =
   | {
       kind: 'observe';
@@ -1764,7 +1764,7 @@ export type AgentExecutionBackend =
       type: 'acpAgentRuntime';
       [k: string]: unknown;
     };
-export type ThreadMode = ('Message' | 'Agent') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image') | 'Chat';
 export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervised';
 export type UserInput =
   | {
@@ -2991,7 +2991,23 @@ export interface SandboxPolicy {
   mode: SandboxMode;
   [k: string]: unknown;
 }
+export interface ComposerModelSelectionState {
+  manually_selected: boolean;
+  selected_context_authority?: string | null;
+  selected_context_window?: number | null;
+  selected_model?: string | null;
+  selected_provider?: string | null;
+  selected_reasoning_effort?: string | null;
+  selected_service_mode?: NativeServiceModeSelection | null;
+  [k: string]: unknown;
+}
 export interface ComposerDomainState {
+  model_selections?: {
+    chat?: ComposerModelSelectionState;
+    embeddings?: ComposerModelSelectionState;
+    image?: ComposerModelSelectionState;
+    transcription?: ComposerModelSelectionState;
+  };
   attachments?: ComposerAttachment[];
   capabilities?: ComposerCapability[];
   capability_target: ComposerCapabilityTarget;
@@ -3001,7 +3017,7 @@ export interface ComposerDomainState {
   selected_context_authority?: string | null;
   selected_context_window?: number | null;
   selected_mentions?: ComposerMentionSelection[];
-  selected_mode?: ('Message' | 'Agent') | 'Chat';
+  selected_mode?: ('Message' | 'Agent' | 'Image') | 'Chat';
   selected_model?: string | null;
   selected_permission_mode?: 'full_access' | 'auto_accept_edits' | 'supervised';
   selected_provider?: string | null;

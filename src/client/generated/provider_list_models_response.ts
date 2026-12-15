@@ -112,6 +112,8 @@ export interface ProviderModelCapabilities {
   fine_tuning?: boolean | null;
   input_modalities?: string[] | null;
   json_output?: boolean | null;
+  max_input_images?: number | null;
+  min_input_images?: number | null;
   output_modalities?: string[] | null;
   reasoning?: ProviderModelReasoningCapabilities | null;
   streaming?: boolean | null;

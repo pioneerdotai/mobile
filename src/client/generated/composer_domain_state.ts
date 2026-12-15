@@ -93,7 +93,23 @@ export type ComposerSkillSelection =
     };
 export type SkillPackId = string;
 
+export interface ComposerModelSelectionState {
+  manually_selected: boolean;
+  selected_context_authority?: string | null;
+  selected_context_window?: number | null;
+  selected_model?: string | null;
+  selected_provider?: string | null;
+  selected_reasoning_effort?: string | null;
+  selected_service_mode?: NativeServiceModeSelection | null;
+  [k: string]: unknown;
+}
 export interface ComposerDomainState {
+  model_selections?: {
+    chat?: ComposerModelSelectionState;
+    embeddings?: ComposerModelSelectionState;
+    image?: ComposerModelSelectionState;
+    transcription?: ComposerModelSelectionState;
+  };
   attachments?: ComposerAttachment[];
   capabilities?: ComposerCapability[];
   capability_target: ComposerCapabilityTarget;
@@ -103,7 +119,7 @@ export interface ComposerDomainState {
   selected_context_authority?: string | null;
   selected_context_window?: number | null;
   selected_mentions?: ComposerMentionSelection[];
-  selected_mode?: ('Message' | 'Agent') | 'Chat';
+  selected_mode?: ('Message' | 'Agent' | 'Image') | 'Chat';
   selected_model?: string | null;
   selected_permission_mode?: 'full_access' | 'auto_accept_edits' | 'supervised';
   selected_provider?: string | null;
