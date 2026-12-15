@@ -107,6 +107,8 @@
     "invalidThread": "Thread-ID fehlt.",
     "threadClosed": "Thread wurde vom Gateway geschlossen",
     "threadEmpty": "Starte eine Unterhaltung, indem du eine Nachricht sendest.",
+    "askPlaceholder": "Stelle eine Frage",
+    "askRuntimeUnavailable": "Diese CLI kann für Ask nicht alle Tools deaktivieren. Wähle ein API-Modell.",
     "inputPlaceholder": "Nachricht senden",
     "sendMessage": "Nachricht senden",
     "sendFailed": "Beim Senden ist ein Fehler aufgetreten. Prüfen Sie den Chat vor einem erneuten Versuch.",

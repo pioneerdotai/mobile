@@ -192,7 +192,7 @@ const ComposerAttachmentMenuSheet = () => {
                             onPress={pickFiles}
                         />
                     </HStack>
-                    {selectedMode !== 'Message' && (canUseSkills || canUseMcp) ? (
+                    {selectedMode === 'Agent' && (canUseSkills || canUseMcp) ? (
                         <HStack style={styles.menuRow}>
                             {canUseSkills ? (
                                 <MenuItem

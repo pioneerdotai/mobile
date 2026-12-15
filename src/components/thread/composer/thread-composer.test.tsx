@@ -131,7 +131,7 @@ const composerProps = (
     hasInFlightTurn: false,
     canStopTurn: false,
     turnCancelling: false,
-    composerMode: 'Message',
+    composerMode: 'Agent',
     modeLabel: 'Chat',
     modeAccessibilityLabel: 'Chat',
     modeSwitcherDisabled: false,
@@ -311,6 +311,7 @@ describe('mobile Composer interactions', () => {
             tree = renderer.create(
                 <ThreadComposer
                     {...composerProps({
+                        composerMode: 'Message',
                         messageMode: true,
                         mentionCandidates: [],
                     })}
@@ -348,6 +349,33 @@ describe('mobile Composer interactions', () => {
         expect(onRemoveSkillChip).toHaveBeenCalledWith(skillChips[1]);
     });
 
+    it('keeps model selection and Stop but hides agent actions in Ask', async () => {
+        let tree: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(
+                <ThreadComposer
+                    {...composerProps({
+                        composerMode: 'Chat',
+                        hasInFlightTurn: true,
+                        canStopTurn: true,
+                        canSteerTurn: true,
+                        skillChips,
+                    })}
+                />,
+            );
+            mountedTrees.push(tree);
+        });
+
+        const labels = tree!.root
+            .findAll((node) => (node.type as unknown) === 'Pressable')
+            .map((button) => button.props.accessibilityLabel);
+        expect(labels).toContain('Stop');
+        expect(labels).toContain('Select model');
+        expect(labels).not.toContain('Steer');
+        expect(labels).not.toContain('Allow all actions');
+        expect(JSON.stringify(tree!.toJSON())).not.toContain('Research Pack');
+    });
+
     it('keeps Message send and Stop separate while hiding execution-only controls', async () => {
         let tree: ReactTestRenderer;
         await act(async () => {
@@ -355,6 +383,7 @@ describe('mobile Composer interactions', () => {
                 <ThreadComposer
                     {...composerProps({
                         value: 'ordinary message',
+                        composerMode: 'Message',
                         messageMode: true,
                         hasInFlightTurn: true,
                         canStopTurn: true,
@@ -387,6 +416,7 @@ describe('mobile Composer interactions', () => {
             tree = renderer.create(
                 <ThreadComposer
                     {...composerProps({
+                        composerMode: 'Message',
                         messageMode: true,
                         replyTarget: {
                             turn_id: 'turn-parent',

@@ -195,6 +195,8 @@ const ThreadScreen = ({
     const selectComposerMention = useActiveThreadStore((state) => state.selectComposerMention);
     const removeComposerMention = useActiveThreadStore((state) => state.removeComposerMention);
     const messageMode = composerSelectedMode === 'Message';
+    const agentMode = composerSelectedMode === 'Agent';
+    const askMode = composerSelectedMode === 'Chat';
     const composerModeLabel =
         composerSelectedMode === 'Agent'
             ? t('modeAgentLabel')
@@ -207,13 +209,14 @@ const ThreadScreen = ({
                 messageMode ? null : composerSelectedProvider,
                 composerText,
                 composerAttachments.length > 0,
-                messageMode ? [] : composerCapabilities,
+                agentMode ? composerCapabilities : [],
             ),
         [
             composerAttachments.length,
             composerCapabilities,
             composerSelectedProvider,
             composerText,
+            agentMode,
             messageMode,
         ],
     );
@@ -320,7 +323,7 @@ const ThreadScreen = ({
         { kind: 'skills' },
         focused &&
             connected &&
-            !messageMode &&
+            agentMode &&
             threadAuthorization?.snapshot?.workspace?.capabilities.can_use_skills === true,
     );
     const activeComposerSkillPicker = useMemo(
@@ -337,10 +340,10 @@ const ThreadScreen = ({
     const composerSkillChips = useMemo(
         () =>
             pioneerClient.composerSkillChips({
-                selections: messageMode ? [] : composerSkillSelections,
+                selections: agentMode ? composerSkillSelections : [],
                 picker: activeComposerSkillPicker,
             }),
-        [activeComposerSkillPicker, composerSkillSelections, messageMode],
+        [activeComposerSkillPicker, composerSkillSelections, agentMode],
     );
     const isLiveDraftThread = Boolean(
         visibleSnapshot?.draft_thread_id && visibleSnapshot.draft_thread_id === visibleThreadId,
@@ -558,7 +561,7 @@ const ThreadScreen = ({
     );
     const openingRuntimes = useThreadOpeningRuntime(
         activeWorkspaceId,
-        openingAttempt !== null &&
+        (openingAttempt !== null || askMode) &&
             focused &&
             !messageMode &&
             Boolean(composerSelectedProvider?.startsWith('cli_runtime:')),
@@ -577,6 +580,18 @@ const ThreadScreen = ({
             setComposerError(t('composerAuthorizationSelectionsUpdated'));
         }
     }, [composerPublication, setComposerError, t]);
+    const askRuntime =
+        askMode && openingRuntimes?.workspace_id === activeWorkspaceId
+            ? openingRuntimes?.runtimes.find(
+                  (row) => composerSelectedProvider === `cli_runtime:${row.runtime_id}`,
+              )
+            : undefined;
+    const askRuntimeUnavailable =
+        askRuntime?.kind === 'opencode' ||
+        (askRuntime?.kind === 'acp' &&
+            !(askRuntime.binary_path
+                ? /(^|[\\/])(grok|agy)(\.exe|\.cmd|\.bat)?$/.test(askRuntime.binary_path)
+                : ['grok', 'antigravity'].includes(askRuntime.runtime_id)));
     const selectedPermissionModeAllowed =
         composerPublication?.selected_permission_mode_allowed ?? false;
     const canWriteInActiveThread = Boolean(
@@ -585,7 +600,7 @@ const ThreadScreen = ({
             : threadAgentCapabilities?.can_write,
     );
     const canUseAgentModels = Boolean(
-        agentActionCapabilities.canStart && selectedPermissionModeAllowed,
+        agentActionCapabilities.canStart && (askMode || selectedPermissionModeAllowed),
     );
     const composerDisabled = Boolean(
         !connected ||
@@ -697,6 +712,7 @@ const ThreadScreen = ({
     const voiceReady = voiceAvailability.kind === 'ready';
     const voiceVisible = voiceReady;
     const voiceEnabled = Boolean(
+        !askRuntimeUnavailable &&
         !composerDisabled &&
         !voiceCommitProcessing &&
         !hasInFlightTurn &&
@@ -715,6 +731,7 @@ const ThreadScreen = ({
             : null;
     const activeCliRuntimeCanSteer = activeCliRuntimeSupportsSteer ?? false;
     const canSteerCliRuntimeTurn = Boolean(
+        !askMode &&
         connected &&
         agentActionCapabilities.canSteer &&
         activeCliRuntimeCanSteer &&
@@ -895,6 +912,7 @@ const ThreadScreen = ({
     }, [visibleThreadId]);
 
     const handleSend = useCallback(() => {
+        if (askRuntimeUnavailable) return;
         if (messageEditTarget) {
             void submitMessageEdit();
             return;
@@ -910,6 +928,7 @@ const ThreadScreen = ({
 
         void sendText();
     }, [
+        askRuntimeUnavailable,
         composerSkillSelections.length,
         messageEditTarget,
         messageMode,
@@ -1207,14 +1226,14 @@ const ThreadScreen = ({
     }, [stopTurn]);
 
     const handleSteerTurn = useCallback(() => {
-        if (!composerPublication) return;
+        if (!composerPublication || askMode) return;
         useActiveThreadStore.getState().setComposerError(null);
         dispatchComposer({
             kind: 'submit_steer',
             thread_id: composerPublication.thread_id,
             draft_id: composerPublication.draft_id,
         });
-    }, [composerPublication]);
+    }, [askMode, composerPublication]);
 
     const openModelSelector = useCallback(() => {
         useActiveThreadStore.getState().syncComposerModelSelection();
@@ -1367,13 +1386,13 @@ const ThreadScreen = ({
                                 value={composerText}
                                 preparingSend={composerPublication?.preparing_send ?? null}
                                 preparingSendLabel={t('composerPreparingSend')}
-                                placeholder={t('inputPlaceholder')}
+                                placeholder={askMode ? t('askPlaceholder') : t('inputPlaceholder')}
                                 sendLabel={t('sendMessage')}
                                 stopLabel={t('stopTurn')}
                                 steerLabel={t('steerTurn')}
                                 disabled={composerDisabled}
                                 sending={sending || messageEditPending}
-                                canSend={canSend}
+                                canSend={canSend && !askRuntimeUnavailable}
                                 canSteerTurn={canSteerCliRuntimeTurn}
                                 steering={steering}
                                 hasInFlightTurn={hasInFlightTurn}
@@ -1388,7 +1407,7 @@ const ThreadScreen = ({
                                     messageEditError ??
                                     voiceResultError ??
                                     steerError ??
-                                    composerError
+                                    (askRuntimeUnavailable ? t('askRuntimeUnavailable') : composerError)
                                 }
                                 modeNotice={composerModeNotice}
                                 replyTarget={composerReplyTarget}

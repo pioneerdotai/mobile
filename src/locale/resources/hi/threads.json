@@ -107,6 +107,8 @@
     "invalidThread": "थ्रेड id missing है.",
     "threadClosed": "गेटवे ने थ्रेड बंद कर दिया",
     "threadEmpty": "संदेश भेजकर बातचीत शुरू करें.",
+    "askPlaceholder": "सवाल पूछें",
+    "askRuntimeUnavailable": "यह CLI Ask के लिए सभी टूल बंद नहीं कर सकता। कोई API मॉडल चुनें।",
     "inputPlaceholder": "संदेश भेजें",
     "sendMessage": "संदेश भेजें",
     "sendFailed": "भेजते समय त्रुटि हुई। फिर प्रयास करने से पहले बातचीत जाँचें।",

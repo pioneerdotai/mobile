@@ -107,6 +107,8 @@
     "invalidThread": "Thread id is missing.",
     "threadClosed": "Thread was closed by gateway",
     "threadEmpty": "Start a conversation by sending a message.",
+    "askPlaceholder": "Ask a question",
+    "askRuntimeUnavailable": "This CLI cannot disable all tools for Ask. Choose an API model.",
     "inputPlaceholder": "Send a message",
     "sendMessage": "Send message",
     "sendFailed": "An error occurred while sending. Check the conversation before trying again.",

@@ -258,8 +258,8 @@ export const ThreadComposer = ({
     const { composerTextEmpty, hasComposerPayload } = resolveThreadComposerDraftPresence(
         value,
         attachments.length,
-        messageMode ? 0 : capabilities.length,
-        messageMode ? 0 : skillChips.length,
+        composerMode === 'Agent' ? capabilities.length : 0,
+        composerMode === 'Agent' ? skillChips.length : 0,
     );
     const canSubmit = hasComposerPayload && canSend && !disabled && !sending;
     const { primaryAction, actionDisabled, actionLoading, activeVoiceMode, voiceModeDisabled } =
@@ -288,7 +288,7 @@ export const ThreadComposer = ({
     const hasAttachmentChips =
         attachmentsEnabled &&
         (attachments.length > 0 ||
-            (!messageMode && (capabilities.length > 0 || skillChips.length > 0)));
+            (composerMode === 'Agent' && (capabilities.length > 0 || skillChips.length > 0)));
     const steerDisabled = !canSteerTurn || disabled || steering;
     const permissionSelectionDisabled = disabled || sending || hasInFlightTurn;
     const voiceActive = voiceGesture !== 'idle';
@@ -581,8 +581,8 @@ export const ThreadComposer = ({
                         {hasAttachmentChips ? (
                             <ComposerChipRail
                                 attachments={attachments}
-                                capabilities={messageMode ? [] : capabilities}
-                                skillChips={messageMode ? [] : skillChips}
+                                capabilities={composerMode === 'Agent' ? capabilities : []}
+                                skillChips={composerMode === 'Agent' ? skillChips : []}
                                 disabled={disabled || sending}
                                 onRemoveAttachment={onRemoveAttachment}
                                 onRemoveCapability={onRemoveCapability}
@@ -679,36 +679,38 @@ export const ThreadComposer = ({
                                     ) : null}
                                     {!messageMode ? (
                                         <>
-                                            <Pressable
-                                                accessibilityRole="button"
-                                                accessibilityLabel={
-                                                    selectedPermissionOption.description
-                                                }
-                                                disabled={permissionSelectionDisabled}
-                                                onPress={openPermissionModeSelector}
-                                                style={({ pressed }) => [
-                                                    styles.permissionButton,
-                                                    permissionSelectionDisabled
-                                                        ? styles.modelButtonDisabled
-                                                        : null,
-                                                    pressed && !permissionSelectionDisabled
-                                                        ? styles.modelButtonPressed
-                                                        : null,
-                                                ]}
-                                            >
-                                                <HStack style={styles.permissionButtonContent}>
-                                                    <PermissionModeIcon
-                                                        mode={selectedPermissionOption.mode}
-                                                        size={theme.space(4.5)}
-                                                        color={theme.colors.typography}
-                                                    />
-                                                    <ChevronDown
-                                                        size={theme.space(4.5)}
-                                                        opacity={0.6}
-                                                        color={theme.colors.typography}
-                                                    />
-                                                </HStack>
-                                            </Pressable>
+                                            {composerMode === 'Agent' ? (
+                                                <Pressable
+                                                    accessibilityRole="button"
+                                                    accessibilityLabel={
+                                                        selectedPermissionOption.description
+                                                    }
+                                                    disabled={permissionSelectionDisabled}
+                                                    onPress={openPermissionModeSelector}
+                                                    style={({ pressed }) => [
+                                                        styles.permissionButton,
+                                                        permissionSelectionDisabled
+                                                            ? styles.modelButtonDisabled
+                                                            : null,
+                                                        pressed && !permissionSelectionDisabled
+                                                            ? styles.modelButtonPressed
+                                                            : null,
+                                                    ]}
+                                                >
+                                                    <HStack style={styles.permissionButtonContent}>
+                                                        <PermissionModeIcon
+                                                            mode={selectedPermissionOption.mode}
+                                                            size={theme.space(4.5)}
+                                                            color={theme.colors.typography}
+                                                        />
+                                                        <ChevronDown
+                                                            size={theme.space(4.5)}
+                                                            opacity={0.6}
+                                                            color={theme.colors.typography}
+                                                        />
+                                                    </HStack>
+                                                </Pressable>
+                                            ) : null}
                                             <Pressable
                                                 accessibilityRole="button"
                                                 accessibilityLabel={
@@ -780,7 +782,7 @@ export const ThreadComposer = ({
                                             )}
                                         </Pressable>
                                     ) : null}
-                                    {actionIsStop && canSteerTurn ? (
+                                    {actionIsStop && composerMode !== 'Chat' && canSteerTurn ? (
                                         <Pressable
                                             accessibilityRole="button"
                                             accessibilityLabel={steerLabel}

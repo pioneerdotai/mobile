@@ -107,6 +107,8 @@
     "invalidThread": "ID de thread manquant.",
     "threadClosed": "Le thread a été fermé par le gateway",
     "threadEmpty": "Commencez une conversation en envoyant un message.",
+    "askPlaceholder": "Posez une question",
+    "askRuntimeUnavailable": "Cette CLI ne peut pas désactiver tous les outils dans Ask. Choisissez un modèle via API.",
     "inputPlaceholder": "Envoyer un message",
     "sendMessage": "Envoyer le message",
     "sendFailed": "Une erreur est survenue lors de l’envoi. Vérifiez la conversation avant de réessayer.",

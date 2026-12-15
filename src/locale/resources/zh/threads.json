@@ -107,6 +107,8 @@
     "invalidThread": "缺少线程 id。",
     "threadClosed": "线程已被网关关闭",
     "threadEmpty": "发送消息以开始对话。",
+    "askPlaceholder": "提出问题",
+    "askRuntimeUnavailable": "此 CLI 无法在 Ask 中禁用所有工具。请选择 API 模型。",
     "inputPlaceholder": "发送消息",
     "sendMessage": "发送消息",
     "sendFailed": "发送时发生错误。重试前请检查对话。",

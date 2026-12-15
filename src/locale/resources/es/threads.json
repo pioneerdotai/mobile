@@ -107,6 +107,8 @@
     "invalidThread": "Falta el id del hilo.",
     "threadClosed": "El gateway cerró el hilo",
     "threadEmpty": "Inicia una conversación enviando un mensaje.",
+    "askPlaceholder": "Haz una pregunta",
+    "askRuntimeUnavailable": "Esta CLI no puede desactivar todas las herramientas en Ask. Elige un modelo de API.",
     "inputPlaceholder": "Enviar un mensaje",
     "sendMessage": "Enviar mensaje",
     "sendFailed": "Se produjo un error al enviar. Revisa la conversación antes de volver a intentarlo.",
