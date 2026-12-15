@@ -6,6 +6,7 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
 import { Title } from '@/components/typography/title';
 import type { Thread, ThreadFolder } from '@/client';
+import type { PioneerAvatarFrame } from '@/client/generated/thread_tree_publication';
 import Spinner from '@/components/feedback/spinner';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
@@ -19,6 +20,12 @@ type FlatThreadSection = {
     key: string;
     label: string;
     rows: readonly { thread: Thread; unread_count: number; has_running_tasks: boolean }[];
+};
+
+type PioneerShortcut = {
+    thread: Thread;
+    icon: string | null;
+    frame?: PioneerAvatarFrame | null;
 };
 
 type ThreadTreeListRow =
@@ -44,6 +51,7 @@ type ThreadTreeListRow =
           id: string;
           type: 'thread';
           thread: Thread;
+          shortcut?: PioneerShortcut;
           indicator?: { unread_count: number; has_running_tasks: boolean };
       };
 
@@ -55,6 +63,7 @@ type ThreadTreeListProps = {
     errorLabel: string;
     folders: ThreadFolder[];
     header?: ReactElement | null;
+    pioneer?: PioneerShortcut;
     sections?: readonly FlatThreadSection[];
     threadsLabel?: string;
     hideEmptyState?: boolean;
@@ -104,6 +113,7 @@ const ThreadTreeList = ({
     errorLabel,
     folders,
     header,
+    pioneer,
     sections,
     threadsLabel,
     hideEmptyState = false,
@@ -132,6 +142,15 @@ const ThreadTreeList = ({
     const runningFolders = useMemo(() => new Set(runningTaskFolderIds), [runningTaskFolderIds]);
     const rows = useMemo<ThreadTreeListRow[]>(() => {
         const nextRows: ThreadTreeListRow[] = [];
+
+        if (pioneer) {
+            nextRows.push({
+                id: `thread:${pioneer.thread.id}`,
+                type: 'thread',
+                thread: pioneer.thread,
+                shortcut: pioneer,
+            });
+        }
 
         for (const section of sections ?? []) {
             if (section.rows.length === 0) continue;
@@ -173,7 +192,7 @@ const ThreadTreeList = ({
         );
 
         return nextRows;
-    }, [folders, sections, showAgentsDoc, threads, threadsLabel]);
+    }, [folders, pioneer, sections, showAgentsDoc, threads, threadsLabel]);
 
     const rememberVisibleRows = useCallback(() => {
         const list = listRef.current;
@@ -264,9 +283,11 @@ const ThreadTreeList = ({
             return (
                 <ThreadTreeThreadRow
                     thread={item.thread}
+                    pioneerIcon={item.shortcut?.icon}
+                    pioneerFrame={item.shortcut?.frame}
                     hasRunningTasks={item.indicator?.has_running_tasks ?? runningThreads.has(item.thread.id)}
                     unreadCount={item.indicator?.unread_count ?? unreadByThreadId[item.thread.id] ?? 0}
-                    untitledLabel={untitledLabel}
+                    untitledLabel={item.shortcut ? 'Pioneer' : untitledLabel}
                     onPress={onThreadPress ? () => onThreadPress(item.thread) : undefined}
                 />
             );

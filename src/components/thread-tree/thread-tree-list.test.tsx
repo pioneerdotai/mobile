@@ -5,6 +5,7 @@ import { FlashList } from '@shopify/flash-list';
 import type { Thread, ThreadFolder } from '@/client';
 import { ThreadTreeList } from './thread-tree-list';
 
+jest.mock('expo-image', () => ({ Image: 'Image' }));
 jest.mock('react-native-unistyles', () => ({
     StyleSheet: { create: () => ({}) },
     useUnistyles: () => ({
@@ -133,6 +134,43 @@ describe('ThreadTreeList', () => {
                     typeof node.props.accessibilityLabel === 'string',
             )
             .map((node) => node.props.accessibilityLabel);
+
+    it('updates Pioneer and ordinary thread indicators independently in the same list', () => {
+        const pioneer = {
+            thread: { id: 'mine', name: 'Renamed', origin_kind: 'pioneer' } as Thread,
+            icon: null,
+        };
+        const onThreadPress = jest.fn<(thread: Thread) => void>();
+        const home = { ...props, pioneer, threadsLabel: 'Threads', onThreadPress };
+        act(() => {
+            tree = renderer.create(
+                <ThreadTreeList
+                    {...home}
+                    unreadByThreadId={{ mine: 4, thread: 2 }}
+                    runningTaskThreadIds={['mine', 'thread']}
+                />,
+            );
+        });
+        const rows = tree!.root.findByType(FlashList).props.data;
+        expect(rows.map(({ id }: { id: string }) => id)).toEqual([
+            'thread:mine',
+            'header:threads',
+            'folder:work',
+            'thread:thread',
+        ]);
+        expect(labels()).toEqual(['4 unread', 'tasksRunning', '2 unread', 'tasksRunning']);
+        const buttons = tree!.root.findAll(
+            (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'button',
+        );
+        act(() => buttons[0].props.onPress());
+        expect(onThreadPress).toHaveBeenCalledWith(pioneer.thread);
+
+        act(() => tree!.update(<ThreadTreeList {...home} runningTaskThreadIds={['mine']} />));
+        expect(labels()).toEqual(['tasksRunning', '2 unread']);
+        act(() => tree!.update(<ThreadTreeList {...home} />));
+        expect(labels()).toEqual(['2 unread']);
+        expect(tree!.root.findByType(FlashList).props.data).toBe(rows);
+    });
 
     it('keeps the Threads heading at its visible position when the first row disappears', () => {
         mockListPosition.scrollToOffset.mockClear();
