@@ -97,7 +97,14 @@ export interface ThreadFolder {
 }
 export interface PioneerAvatar {
   animated_revision: string;
+  rest_frame?: PioneerAvatarFrame | null;
   static_revision: string;
+  [k: string]: unknown;
+}
+export interface PioneerAvatarFrame {
+  offset_x_milli: number;
+  offset_y_milli: number;
+  scale_milli: number;
   [k: string]: unknown;
 }
 export interface ThreadPlacement {

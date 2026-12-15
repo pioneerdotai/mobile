@@ -160,6 +160,7 @@ const ThreadTree = () => {
                                 <ThreadTreeThreadRow
                                     thread={pioneer}
                                     pioneerIcon={pioneerIcon}
+                                    pioneerFrame={snapshot?.pioneer_avatar?.rest_frame}
                                     untitledLabel="Pioneer"
                                     unreadCount={unreadByThreadId[pioneer.id]}
                                     hasRunningTasks={runningTaskThreadIds.includes(pioneer.id)}

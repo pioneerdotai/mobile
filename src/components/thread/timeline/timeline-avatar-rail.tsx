@@ -1,4 +1,5 @@
 import { useAuthenticatedAvatar } from '@/client/avatars';
+import type { PioneerAvatarFrame } from '@/client/generated/thread_tree_publication';
 import {
     memo,
     useCallback,
@@ -20,6 +21,7 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
 
 import { MemberAvatar } from '@/components/member-avatar';
+import { PioneerAvatarImage } from '@/components/pioneer-avatar';
 import { Box } from '@/components/primitives/box';
 import {
     AGENT_AVATAR_REVISIONS,
@@ -102,6 +104,7 @@ export class TimelineAvatarRailController {
 
 type TimelineAvatarRailProps = {
     pioneerRevision?: string;
+    pioneerFrame?: PioneerAvatarFrame | null;
     controller: TimelineAvatarRailController;
     contentInsetEndAdjustment: SharedValue<number>;
     contentTopInset: number;
@@ -128,6 +131,7 @@ const useVisibleAgentAvatar = (
 export const TimelineAvatarRail = ({
     controller,
     pioneerRevision,
+    pioneerFrame,
     contentInsetEndAdjustment,
     contentTopInset,
     connected,
@@ -313,6 +317,7 @@ export const TimelineAvatarRail = ({
                     controller={controller}
                     agentAvatars={connected ? agentAvatars : EMPTY_AGENT_AVATARS}
                     pioneerUri={connected && pioneerRevision ? pioneerAvatar : null}
+                    pioneerFrame={pioneerFrame}
                     contentInsetEndAdjustment={contentInsetEndAdjustment}
                     contentOriginOffset={contentOriginOffset}
                     endAlignmentPadding={endAlignmentPadding}
@@ -331,6 +336,7 @@ const TimelineAvatarRailItem = memo(
         controller,
         agentAvatars,
         pioneerUri,
+        pioneerFrame,
         contentInsetEndAdjustment,
         contentOriginOffset,
         endAlignmentPadding,
@@ -342,6 +348,7 @@ const TimelineAvatarRailItem = memo(
         controller: TimelineAvatarRailController;
         agentAvatars: Readonly<Record<string, ResolvedAgentAvatar>>;
         pioneerUri: string | null;
+        pioneerFrame?: PioneerAvatarFrame | null;
         contentInsetEndAdjustment: SharedValue<number>;
         contentOriginOffset: number;
         endAlignmentPadding: SharedValue<number>;
@@ -485,15 +492,7 @@ const TimelineAvatarRailItem = memo(
                         style={styles.avatarImage(avatarSize)}
                     />
                 ) : showPioneer && pioneerUri ? (
-                    <Image
-                        accessible={false}
-                        autoplay
-                        contentFit="contain"
-                        recyclingKey={pioneerUri}
-                        source={{ uri: pioneerUri }}
-                        useAppleWebpCodec={false}
-                        style={styles.avatarImage(avatarSize)}
-                    />
+                    <PioneerAvatarImage uri={pioneerUri} size={avatarSize} frame={pioneerFrame} />
                 ) : agentAuthor && agentDisplayName ? (
                     <MemberAvatar
                         displayName={agentDisplayName}

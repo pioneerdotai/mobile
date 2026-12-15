@@ -4,7 +4,9 @@ import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
 
 import type { Thread, ThreadFolder } from '@/client';
+import type { PioneerAvatarFrame } from '@/client/generated/thread_tree_publication';
 import Spinner from '@/components/feedback/spinner';
+import { PioneerAvatarImage } from '@/components/pioneer-avatar';
 import { Box } from '@/components/primitives/box';
 import { HStack } from '@/components/primitives/hstack';
 import { Pressable } from '@/components/primitives/pressable';
@@ -27,6 +29,7 @@ type ThreadTreeAgentsDocRowProps = {
 type ThreadTreeThreadRowProps = {
     thread: Thread;
     pioneerIcon?: string | null;
+    pioneerFrame?: PioneerAvatarFrame | null;
     untitledLabel: string;
     unreadCount?: number;
     hasRunningTasks?: boolean;
@@ -111,9 +114,27 @@ const ThreadTreeAgentsDocRow = ({ label, onPress }: ThreadTreeAgentsDocRowProps)
     return <HStack style={styles.row}>{content}</HStack>;
 };
 
+const PioneerThreadIcon = ({
+    pioneerIcon,
+    pioneerFrame,
+}: Pick<ThreadTreeThreadRowProps, 'pioneerIcon' | 'pioneerFrame'>) => {
+    const { theme } = useUnistyles();
+    return pioneerIcon ? (
+        <PioneerAvatarImage uri={pioneerIcon} size={theme.space(5)} frame={pioneerFrame} />
+    ) : (
+        <Image
+            accessible={false}
+            contentFit="contain"
+            source={require('../../../assets/images/icon.png')}
+            style={styles.pioneerFallback}
+        />
+    );
+};
+
 const ThreadTreeThreadRow = ({
     thread,
     pioneerIcon,
+    pioneerFrame,
     untitledLabel,
     unreadCount = 0,
     hasRunningTasks = false,
@@ -124,15 +145,7 @@ const ThreadTreeThreadRow = ({
     const content = (
         <HStack style={styles.row}>
             {thread.origin_kind === 'pioneer' ? (
-                <Image
-                    accessible={false}
-                    contentFit="contain"
-                    recyclingKey={pioneerIcon ?? 'pioneer'}
-                    source={
-                        pioneerIcon ? { uri: pioneerIcon } : require('../../../assets/images/icon.png')
-                    }
-                    style={[styles.pioneer, !pioneerIcon && styles.pioneerFallback]}
-                />
+                <PioneerThreadIcon pioneerIcon={pioneerIcon} pioneerFrame={pioneerFrame} />
             ) : null}
             <VStack style={styles.textContainer}>
                 <HStack style={styles.titleLine}>
@@ -183,8 +196,7 @@ const ThreadTaskActivity = () => {
 };
 
 const styles = StyleSheet.create((theme, rt) => ({
-    pioneer: { width: theme.space(5), height: theme.space(5) },
-    pioneerFallback: { borderRadius: theme.space(1) },
+    pioneerFallback: { width: theme.space(5), height: theme.space(5), borderRadius: theme.space(1) },
     row: {
         height: theme.space(12),
         flexDirection: 'row',
