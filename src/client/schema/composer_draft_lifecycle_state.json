@@ -529,6 +529,9 @@
             },
             "transcription": {
               "$ref": "#/$defs/ComposerModelSelectionState"
+            },
+            "video": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
             }
           },
           "additionalProperties": false
@@ -824,7 +827,8 @@
           "enum": [
             "Message",
             "Agent",
-            "Image"
+            "Image",
+            "Video"
           ]
         },
         {

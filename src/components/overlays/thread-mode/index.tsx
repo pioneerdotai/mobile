@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
-import { Image as ImageIcon, Infinity as InfinityIcon, MessageCircle, Users } from 'lucide-react-native';
+import {
+    Image as ImageIcon,
+    Infinity as InfinityIcon,
+    MessageCircle,
+    Users,
+    Video,
+} from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useShallow } from 'zustand/react/shallow';
@@ -23,15 +29,16 @@ const ThreadModeSwitcherSheet = () => {
     const { t } = useTranslation('threads');
     const { theme, rt } = useUnistyles();
 
-    const { threadId, selectedMode, showModeSwitcher, setMode, setModeSwitcherOpen } = useActiveThreadStore(
-        useShallow((state) => ({
-            threadId: state.activeComposerThreadId,
-            selectedMode: state.composerSelectedMode,
-            showModeSwitcher: state.showComposerModeSwitcher,
-            setMode: state.setComposerMode,
-            setModeSwitcherOpen: state.setComposerModeSwitcherOpen,
-        })),
-    );
+    const { threadId, selectedMode, showModeSwitcher, setMode, setModeSwitcherOpen } =
+        useActiveThreadStore(
+            useShallow((state) => ({
+                threadId: state.activeComposerThreadId,
+                selectedMode: state.composerSelectedMode,
+                showModeSwitcher: state.showComposerModeSwitcher,
+                setMode: state.setComposerMode,
+                setModeSwitcherOpen: state.setComposerModeSwitcherOpen,
+            })),
+        );
 
     const { data } = useActiveThreadSnapshotQuery(showModeSwitcher ? threadId : null);
     const personal = data?.thread?.origin_kind === 'pioneer';
@@ -89,31 +96,15 @@ const ThreadModeSwitcherSheet = () => {
                     {THREAD_MODE_OPTIONS.map((mode) => {
                         if (personal && mode === 'Message') return null;
                         const active = selectedMode === mode;
-                        const Icon =
-                            mode === 'Agent'
-                                ? InfinityIcon
-                                : mode === 'Message'
-                                  ? Users
-                                  : mode === 'Image'
-                                    ? ImageIcon
-                                    : MessageCircle;
-                        const label =
-                            mode === 'Agent'
-                                ? t('modeAgentLabel')
-                                : mode === 'Chat'
-                                  ? t('modeChatLabel')
-                                  : mode === 'Image'
-                                    ? t('modeImageLabel')
-                                    : t('modeMessageLabel');
-                        const description =
-                            mode === 'Agent'
-                                ? t('modeAgentDescription')
-                                : mode === 'Chat'
-                                  ? t('modeChatDescription')
-                                  : mode === 'Image'
-                                    ? t('modeImageDescription')
-                                    : t('modeMessageDescription');
-
+                        const Icon = {
+                            Message: Users,
+                            Agent: InfinityIcon,
+                            Chat: MessageCircle,
+                            Image: ImageIcon,
+                            Video,
+                        }[mode];
+                        const label = t(`mode${mode}Label` as const);
+                        const description = t(`mode${mode}Description` as const);
                         return (
                             <Pressable
                                 key={mode}

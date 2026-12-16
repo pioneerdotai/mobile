@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image as Thumbnail } from 'expo-image';
+import { MediaViewer } from '../media-viewer';
 import * as Haptics from 'expo-haptics';
 import {
     Platform,
@@ -17,6 +19,7 @@ import {
     File,
     FileAudio,
     FileVideo,
+    Video,
     Image,
     Infinity as InfinityIcon,
     Keyboard as KeyboardIcon,
@@ -46,7 +49,7 @@ import type {
     ThreadMode,
     TurnPermissionMode,
 } from '@/client';
-import type { ComposerPreparingSend } from '@/client/generated/composer_publication';
+import type { ArtifactRef, ComposerPreparingSend } from '@/client/generated/composer_publication';
 import { McpIcon } from '@/components/icons/mcp-icon';
 import { ComposerMentionSheet } from '@/components/overlays/composer-mentions';
 import { Box } from '@/components/primitives/box';
@@ -92,6 +95,7 @@ type ThreadComposerProps = {
     selectedMentions: ComposerMentionSelection[];
     mentionCandidates: ComposerMentionCandidate[];
     attachments: ComposerAttachment[];
+    onPreviewImage?: (image: ArtifactRef) => void;
     capabilities: ComposerCapability[];
     skillChips: ComposerSkillChip[];
     attachmentsEnabled: boolean;
@@ -182,6 +186,7 @@ export const ThreadComposer = ({
     editTarget,
     mentionCandidates,
     attachments,
+    onPreviewImage,
     capabilities,
     skillChips,
     attachmentsEnabled,
@@ -588,6 +593,7 @@ export const ThreadComposer = ({
                         {hasAttachmentChips ? (
                             <ComposerChipRail
                                 attachments={attachments}
+                                onPreviewImage={onPreviewImage}
                                 capabilities={allowsTools ? capabilities : []}
                                 skillChips={allowsTools ? skillChips : []}
                                 disabled={disabled || sending}
@@ -909,6 +915,8 @@ const ComposerModeIcon = ({
             return <InfinityIcon size={size} color={color} />;
         case 'Chat':
             return <MessageCircle size={size} color={color} />;
+        case 'Video':
+            return <Video size={size} color={color} />;
         case 'Image':
             return <Image size={size} color={color} />;
         case 'Message':
@@ -918,6 +926,7 @@ const ComposerModeIcon = ({
 
 type ComposerChipRailProps = {
     attachments: ComposerAttachment[];
+    onPreviewImage?: ThreadComposerProps['onPreviewImage'];
     capabilities: ComposerCapability[];
     skillChips: ComposerSkillChip[];
     disabled: boolean;
@@ -928,6 +937,7 @@ type ComposerChipRailProps = {
 
 const ComposerChipRail = ({
     attachments,
+    onPreviewImage,
     capabilities,
     skillChips,
     disabled,
@@ -947,6 +957,7 @@ const ComposerChipRail = ({
                 <ComposerAttachmentChip
                     key={attachment.path}
                     attachment={attachment}
+                    onPreviewImage={onPreviewImage}
                     disabled={disabled}
                     onRemove={() => onRemoveAttachment(attachment.path)}
                 />
@@ -973,10 +984,12 @@ const ComposerChipRail = ({
 
 const ComposerAttachmentChip = ({
     attachment,
+    onPreviewImage,
     disabled,
     onRemove,
 }: {
     attachment: ComposerAttachment;
+    onPreviewImage?: ThreadComposerProps['onPreviewImage'];
     disabled: boolean;
     onRemove: () => void;
 }) => {
@@ -985,7 +998,9 @@ const ComposerAttachmentChip = ({
     const failed =
         typeof attachment.upload_state === 'object' && 'Failed' in attachment.upload_state;
     const uploaded =
-        typeof attachment.upload_state === 'object' && 'Uploaded' in attachment.upload_state;
+        typeof attachment.upload_state === 'object' && 'Uploaded' in attachment.upload_state
+            ? attachment.upload_state.Uploaded.artifact
+            : null;
     const Icon = uploading
         ? Loader
         : failed
@@ -1002,10 +1017,27 @@ const ComposerAttachmentChip = ({
     const iconColor = failed ? theme.colors.dangerText : theme.colors.typography;
     const label = attachment.file_name.trim() || attachment.path;
 
-    return (
-        <HStack style={styles.chip}>
+    const [preview, setPreview] = useState(false);
+    const [thumbnailFailed, setThumbnailFailed] = useState(false);
+    const image = attachment.kind === 'Image';
+    const localUri =
+        image && /^(?:file:\/\/|content:\/\/|\/)/.test(attachment.path)
+            ? attachment.path.startsWith('/')
+                ? 'file://' + attachment.path
+                : attachment.path
+            : null;
+    const remote = image && attachment.path.startsWith('artifact://') ? uploaded : null;
+    const content = (
+        <>
             <Box style={styles.chipIconWrap}>
-                {uploading ? (
+                {localUri && attachment.upload_state === 'Local' && !thumbnailFailed ? (
+                    <Thumbnail
+                        source={{ uri: localUri }}
+                        contentFit="cover"
+                        style={styles.chipThumbnail}
+                        onError={() => setThumbnailFailed(true)}
+                    />
+                ) : uploading ? (
                     <Spinner size={theme.space(3)} color={theme.colors.textMuted} />
                 ) : (
                     <Icon size={theme.space(3.5)} color={iconColor} />
@@ -1014,6 +1046,38 @@ const ComposerAttachmentChip = ({
             <Text numberOfLines={1} style={styles.chipText}>
                 {label}
             </Text>
+        </>
+    );
+
+    return (
+        <HStack style={styles.chip}>
+            {localUri || (remote && onPreviewImage) ? (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    style={styles.imageChipContent}
+                    onPress={() => {
+                        if (KeyboardController.isVisible()) void KeyboardController.dismiss();
+                        if (remote) onPreviewImage?.(remote);
+                        else setPreview(true);
+                    }}
+                >
+                    {content}
+                </Pressable>
+            ) : (
+                content
+            )}
+            {preview && localUri && (
+                <MediaViewer
+                    visible
+                    imageUri={localUri}
+                    onClose={() => setPreview(false)}
+                    onError={() => {
+                        setThumbnailFailed(true);
+                        setPreview(false);
+                    }}
+                />
+            )}
             <Pressable
                 accessibilityRole="button"
                 disabled={disabled}
@@ -1037,7 +1101,11 @@ const ComposerCapabilityChip = ({
 }) => {
     const { theme } = useUnistyles();
     const Icon =
-        'App' in capability.kind || 'Plugin' in capability.kind ? PluginIcon : 'Skill' in capability.kind ? Zap : McpIcon;
+        'App' in capability.kind || 'Plugin' in capability.kind
+            ? PluginIcon
+            : 'Skill' in capability.kind
+              ? Zap
+              : McpIcon;
 
     return (
         <HStack style={styles.chip}>
@@ -1445,6 +1513,19 @@ const styles = StyleSheet.create((theme, rt) => ({
         borderWidth: 1,
         borderColor: theme.colors.border,
         backgroundColor: theme.colors.background,
+    },
+    imageChipContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 1,
+        minWidth: 0,
+        gap: theme.space(1),
+        height: '100%',
+    },
+    chipThumbnail: {
+        width: theme.space(5),
+        height: theme.space(5),
+        borderRadius: theme.radius.full,
     },
     chipIconWrap: {
         width: theme.space(5),

@@ -89,7 +89,8 @@ export const ModelSelectorHomeScreen = () => {
         selectedReasoningEffortRow?.label ??
         input?.selected_reasoning_effort ??
         t('modelSelectorReasoningDefault');
-    const showReasoningEffortRow = reasoningRows.length > 0 || input?.default_reasoning_only === true;
+    const showReasoningEffortRow =
+        reasoningRows.length > 0 || input?.default_reasoning_only === true;
 
     return (
         <ScreenScroll>
@@ -339,7 +340,7 @@ export const ModelSelectorModelScreen = () => {
             >
                 <ModelRow
                     model={item}
-                    imageMode={input?.purpose === 'image'}
+                    mediaMode={input?.purpose === 'image' || input?.purpose === 'video'}
                     selected={composerSelectedModel === item.id}
                     onPress={() => selectModel(item)}
                 />
@@ -368,9 +369,11 @@ export const ModelSelectorModelScreen = () => {
                     emptyLabel={
                         !composerSelectedProvider
                             ? t('modelSelectorProviderRequired')
-                            : input?.purpose === 'image' && !query.trim()
-                              ? t('modelSelectorNoImageModels')
-                              : t('modelSelectorNoModels')
+                            : input?.purpose === 'video' && !query.trim()
+                              ? t('modelSelectorNoVideoModels')
+                              : input?.purpose === 'image' && !query.trim()
+                                ? t('modelSelectorNoImageModels')
+                                : t('modelSelectorNoModels')
                     }
                 />
             }
@@ -619,18 +622,18 @@ const Check = () => <Box style={styles.checkContainer}></Box>;
 
 const ModelRow = ({
     model,
-    imageMode,
+    mediaMode,
     selected,
     onPress,
 }: {
     model: ProviderModelInfo;
-    imageMode: boolean;
+    mediaMode: boolean;
     selected: boolean;
     onPress: () => void;
 }) => {
     const { t } = useTranslation('threads');
     const inputs: string[] = [];
-    if (imageMode) {
+    if (mediaMode) {
         const caps = model.capabilities;
         const types = caps.input_modalities?.map((type) => type.toLowerCase());
         const acceptsText = !types?.length || types.includes('text');
@@ -639,7 +642,13 @@ const ModelRow = ({
             const min = caps.min_input_images ?? (acceptsText ? 0 : 1);
             const max = caps.max_input_images;
             const count = max == null ? min + '+' : min === max ? String(min) : min + '–' + max;
-            inputs.push(t('modelInputImages') + ' × ' + count);
+            let label: string = t('modelInputImages');
+            if (caps.video_first_frame === true) {
+                label = max === 1 ? t('modelInputFirstFrame') : t('modelInputFrameOrReferences');
+            } else if (caps.video_first_frame === false) {
+                label = t('modelInputReferences');
+            }
+            inputs.push(label + ' × ' + count);
         }
     }
     const displayName = modelRowDisplayName(model);

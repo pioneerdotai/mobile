@@ -654,7 +654,7 @@ export type AuthSessionTerminationReason =
 export type AuthSessionId = string;
 export type WorkspaceId = string;
 export type WorkspaceChangeKind = 'created' | 'updated' | 'current_changed';
-export type ThreadMode = ('Message' | 'Agent' | 'Image') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
 export type PersistedActorRef =
   | {
       id: PrincipalId;
@@ -2171,7 +2171,7 @@ export interface Turn {
   mentions?: TurnMention[];
   message_deleted?: boolean;
   message_revision?: number;
-  mode?: ('Message' | 'Agent' | 'Image') | 'Chat';
+  mode?: ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
   origin?: 'user' | 'scheduled_task' | 'detached_task' | 'attached_task' | 'task_delivery';
   permission_profile: TurnPermissionProfileSnapshot;
   prompt_manifest?: PromptManifest | null;

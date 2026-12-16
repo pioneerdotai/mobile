@@ -11,7 +11,11 @@ import {
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type { TimelineRow, TimelineUserAttachment } from '@/services/threads/conversation/timeline';
+import type {
+    OpenTimelineArtifact,
+    TimelineRow,
+    TimelineUserAttachment,
+} from '@/services/threads/conversation/timeline';
 import {
     mobileArtifactActionKey,
     type MobileArtifactActionState,
@@ -39,7 +43,7 @@ import {
 type UserMessageRowProps = {
     row: Extract<TimelineRow, { type: 'user-message' }>;
     artifactWorkspaceId?: string | null;
-    onOpenArtifact?: (artifactId: string, versionId: string | null) => void;
+    onOpenArtifact?: OpenTimelineArtifact;
     onShareArtifact?: (artifactId: string, versionId: string | null) => void;
     onCancelArtifactDownload?: (
         artifactId: string,
@@ -170,7 +174,9 @@ export const UserMessageRow = ({
                         );
                         const actionLabel = artifactActionLabel(actionState, t);
                         const canOpenArtifact =
-                            attachment.kind === 'artifact' && !!artifactId && !!onOpenArtifact;
+                            (attachment.kind === 'artifact' || attachment.kind === 'image') &&
+                            !!artifactId &&
+                            !!onOpenArtifact;
                         const chipContent = (
                             <>
                                 <UserAttachmentIcon
@@ -190,7 +196,9 @@ export const UserMessageRow = ({
                                     accessibilityRole="button"
                                     accessibilityLabel={t('artifacts:open')}
                                     disabled={busy}
-                                    onPress={() => onOpenArtifact?.(artifactId, versionId)}
+                                    onPress={() =>
+                                        onOpenArtifact?.(artifactId, versionId, attachment.artifact)
+                                    }
                                     style={({ pressed }) => [
                                         styles.attachmentChip,
                                         styles.attachmentChipInteractive,

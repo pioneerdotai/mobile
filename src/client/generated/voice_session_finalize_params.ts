@@ -52,7 +52,7 @@ export type AgentExecutionBackend =
       [k: string]: unknown;
     };
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
-export type ThreadMode = ('Message' | 'Agent' | 'Image') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
 export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervised';
 export type UserInput =
   | {

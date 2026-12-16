@@ -2666,6 +2666,7 @@
       "enum": [
         "chat",
         "image",
+        "video",
         "embeddings",
         "transcription"
       ]
@@ -3691,7 +3692,8 @@
           "enum": [
             "Message",
             "Agent",
-            "Image"
+            "Image",
+            "Video"
           ]
         },
         {

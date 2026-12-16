@@ -3971,6 +3971,9 @@
             },
             "transcription": {
               "$ref": "#/$defs/ComposerModelSelectionState"
+            },
+            "video": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
             }
           },
           "additionalProperties": false
@@ -6629,6 +6632,7 @@
       "enum": [
         "chat",
         "image",
+        "video",
         "embeddings",
         "transcription"
       ]
@@ -8273,6 +8277,7 @@
           "enum": [
             "Chat",
             "Image",
+            "Video",
             "Compaction",
             "SelfImprovement",
             "Embeddings",
@@ -9925,7 +9930,8 @@
           "enum": [
             "Message",
             "Agent",
-            "Image"
+            "Image",
+            "Video"
           ]
         },
         {

@@ -30,6 +30,8 @@ const theme = {
     space: (value: number) => value * 4,
 };
 
+jest.mock('expo-image', () => ({ Image: 'Thumbnail' }));
+jest.mock('../media-viewer', () => ({ MediaViewer: 'MediaViewer' }));
 jest.mock('expo-haptics', () => ({
     ImpactFeedbackStyle: { Medium: 'medium' },
     impactAsync: jest.fn(),
@@ -52,6 +54,7 @@ jest.mock('lucide-react-native', () => ({
     File: () => null,
     FileAudio: () => null,
     FileVideo: () => null,
+    Video: () => null,
     Image: () => null,
     Infinity: () => null,
     Keyboard: () => null,
@@ -225,7 +228,8 @@ describe('mobile Composer interactions', () => {
             mountedTrees.push(tree);
         });
         const texts = () =>
-            tree.root.findAll((node) => (node.type as unknown) === 'Text')
+            tree.root
+                .findAll((node) => (node.type as unknown) === 'Text')
                 .map((node) => node.props.children);
         expect(texts()).toEqual(
             expect.arrayContaining(['Preparing message', 'Captured message', 'captured.txt']),
@@ -236,7 +240,9 @@ describe('mobile Composer interactions', () => {
             tree.update(
                 <ThreadComposer
                     {...composerProps({
-                        value: 'Current input', preparingSend: null, sending: true,
+                        value: 'Current input',
+                        preparingSend: null,
+                        sending: true,
                     })}
                 />,
             );
@@ -347,6 +353,40 @@ describe('mobile Composer interactions', () => {
         });
         expect(onRemoveSkillChip).toHaveBeenCalledTimes(1);
         expect(onRemoveSkillChip).toHaveBeenCalledWith(skillChips[1]);
+    });
+
+    it('previews a local photo separately from its remove action in Video mode', async () => {
+        const onRemoveAttachment = jest.fn();
+        const photo = {
+            file_name: 'frame.png',
+            path: 'file:///local/frame.png',
+            kind: 'Image' as const,
+            upload_state: 'Local' as const,
+        };
+        let tree!: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(
+                <ThreadComposer
+                    {...composerProps({
+                        composerMode: 'Video',
+                        attachments: [photo],
+                        onRemoveAttachment,
+                    })}
+                />,
+            );
+            mountedTrees.push(tree);
+        });
+        const thumbnail = tree.root.find((node) => (node.type as unknown) === 'Thumbnail');
+        expect(thumbnail.props.source.uri).toBe(photo.path);
+        const open = tree.root.find((node) => node.props.accessibilityLabel === photo.file_name);
+        act(() => open.props.onPress());
+        const viewer = tree.root.find((node) => (node.type as unknown) === 'MediaViewer');
+        expect(viewer.props.imageUri).toBe(photo.path);
+        act(() => viewer.props.onClose());
+        expect(tree.root.findAll((node) => (node.type as unknown) === 'MediaViewer')).toHaveLength(
+            0,
+        );
+        expect(onRemoveAttachment).not.toHaveBeenCalled();
     });
 
     it('keeps ordered source images and Send available in Image mode without agent controls', async () => {

@@ -270,7 +270,7 @@ export type ProviderCollection =
       purpose: ModelPurpose;
       [k: string]: unknown;
     };
-export type ModelPurpose = 'chat' | 'image' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'embeddings' | 'transcription';
 export type SkillId = string;
 export type SettingsPage = 'general' | 'remote_access' | 'voice' | 'memory' | 'self_improvement';
 export type ArtifactKind =
@@ -1002,7 +1002,7 @@ export type TimelineRowKind =
   | {
       RunningTurn: RunningTurnDisplay;
     };
-export type ThreadMode = ('Message' | 'Agent' | 'Image') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
 export type TimelineReplyState = 'available' | 'deleted' | 'unavailable';
 export type TurnWorkState =
   'starting' | 'running' | 'waiting_for_approval' | 'stalled' | 'completed' | 'blocked' | 'failed' | 'interrupted';

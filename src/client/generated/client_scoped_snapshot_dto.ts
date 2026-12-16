@@ -270,7 +270,7 @@ export type ProviderCollection =
       purpose: ModelPurpose;
       [k: string]: unknown;
     };
-export type ModelPurpose = 'chat' | 'image' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'embeddings' | 'transcription';
 export type SkillId = string;
 export type SettingsPage = 'general' | 'remote_access' | 'voice' | 'memory' | 'self_improvement';
 

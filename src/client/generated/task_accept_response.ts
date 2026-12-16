@@ -297,7 +297,7 @@ export type UserInput =
       type: 'mention';
       [k: string]: unknown;
     };
-export type ThreadMode = ('Message' | 'Agent' | 'Image') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
 export type SandboxMode = 'FullAccess';
 export type TaskOwnerKind = 'user' | 'thread' | 'workspace' | 'system';
 export type TaskRetryBackoffKind = 'none' | 'fixed' | 'exponential';

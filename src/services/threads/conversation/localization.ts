@@ -76,6 +76,7 @@ export const localizeTimelineRow = (snapshot: TimelineRowSnapshot): TimelineRow 
         return {
             ...meta,
             type: 'work-group',
+            state: group.state ?? null,
             turnId: snapshot.turn_id ?? '',
             anchorItemId: snapshot.anchor_item_id ?? '',
             anchorEntryId: group.anchor_entry_id,
@@ -259,6 +260,9 @@ const localizeItem = (item: ItemView, content: TimelineItemPresentation): Timeli
                 type: 'assistant-message',
                 generatedImages: content.attachments?.flatMap((part) =>
                     part.kind === 'image' && part.artifact ? [part.artifact] : [],
+                ),
+                generatedVideos: content.attachments?.flatMap((part) =>
+                    part.kind === 'video' && part.artifact ? [part.artifact] : [],
                 ),
                 htmlPublications: content.html_publications ?? [],
                 key: rowKey('assistant-message', item.id),

@@ -903,7 +903,8 @@
           "enum": [
             "Message",
             "Agent",
-            "Image"
+            "Image",
+            "Video"
           ]
         },
         {

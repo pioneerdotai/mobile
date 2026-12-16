@@ -39,5 +39,6 @@ export interface ProviderSummaryCapabilities {
    */
   self_improvement?: boolean;
   transcription?: boolean;
+  video_generation?: boolean;
   [k: string]: unknown;
 }

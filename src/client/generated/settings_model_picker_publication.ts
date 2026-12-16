@@ -46,7 +46,7 @@ export type RuntimeStatus =
       [k: string]: unknown;
     };
 export type ProviderModelSelectorMode =
-  ('Chat' | 'Image' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
+  ('Chat' | 'Image' | 'Video' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
 export type ReasoningCapabilitySource = 'provider_metadata' | 'cli_metadata' | 'config_override' | 'unknown';
 /**
  * Authority-scoped, normalized context choices. Absence on a discovery DTO
@@ -265,6 +265,10 @@ export interface ProviderModelCapabilities {
   thinking?: boolean | null;
   tool_calling?: boolean | null;
   transcription?: boolean | null;
+  /**
+   * A single source photo can anchor the opening frame of a video.
+   */
+  video_first_frame?: boolean | null;
   vision?: boolean | null;
   [k: string]: unknown;
 }
@@ -338,6 +342,7 @@ export interface ProviderSummaryCapabilities {
    */
   self_improvement?: boolean;
   transcription?: boolean;
+  video_generation?: boolean;
   [k: string]: unknown;
 }
 /**

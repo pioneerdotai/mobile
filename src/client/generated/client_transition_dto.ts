@@ -193,7 +193,7 @@ export type AgentExecutionId = string;
 export type AgentIdentityId = string;
 export type AgentIdentitySourceKind = 'native_agent' | 'cli_runtime_instance' | 'ephemeral';
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
-export type ThreadMode = ('Message' | 'Agent' | 'Image') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
 export type TimelineReplyState = 'available' | 'deleted' | 'unavailable';
 export type AgentRouteAction =
   'send_message' | 'start_agent' | 'create_task' | 'schedule_task' | 'review_task_result' | 'deliver_result';
@@ -335,6 +335,7 @@ export interface ComposerDomainState {
     embeddings?: ComposerModelSelectionState;
     image?: ComposerModelSelectionState;
     transcription?: ComposerModelSelectionState;
+    video?: ComposerModelSelectionState;
   };
   attachments?: ComposerAttachment[];
   capabilities?: ComposerCapability[];
@@ -345,7 +346,7 @@ export interface ComposerDomainState {
   selected_context_authority?: string | null;
   selected_context_window?: number | null;
   selected_mentions?: ComposerMentionSelection[];
-  selected_mode?: ('Message' | 'Agent' | 'Image') | 'Chat';
+  selected_mode?: ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
   selected_model?: string | null;
   selected_permission_mode?: 'full_access' | 'auto_accept_edits' | 'supervised';
   selected_provider?: string | null;

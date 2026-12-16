@@ -97,7 +97,7 @@ export type AgentExecutionBackend =
     };
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervised';
-export type ThreadMode = ('Message' | 'Agent' | 'Image') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
 export type SkillPackId = string;
 export type SkillCapabilityUnavailableReason =
   | 'DisabledByPolicy'

@@ -10,7 +10,7 @@ export type TimelineBlockKind =
       itemId?: string | null;
       kind: 'user_message';
       mentions?: TurnMention[];
-      mode?: ('Message' | 'Agent' | 'Image') | 'Chat';
+      mode?: ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
       reply?: TimelineReplySummary | null;
       revision?: number;
       route?: SafeRouteProvenance | null;

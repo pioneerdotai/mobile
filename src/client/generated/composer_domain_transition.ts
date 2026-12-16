@@ -116,6 +116,7 @@ export interface ComposerDomainState {
     embeddings?: ComposerModelSelectionState;
     image?: ComposerModelSelectionState;
     transcription?: ComposerModelSelectionState;
+    video?: ComposerModelSelectionState;
   };
   attachments?: ComposerAttachment[];
   capabilities?: ComposerCapability[];
@@ -126,7 +127,7 @@ export interface ComposerDomainState {
   selected_context_authority?: string | null;
   selected_context_window?: number | null;
   selected_mentions?: ComposerMentionSelection[];
-  selected_mode?: ('Message' | 'Agent' | 'Image') | 'Chat';
+  selected_mode?: ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
   selected_model?: string | null;
   selected_permission_mode?: 'full_access' | 'auto_accept_edits' | 'supervised';
   selected_provider?: string | null;

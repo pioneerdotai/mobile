@@ -15,7 +15,8 @@ import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
 import Spinner from '@/components/feedback/spinner';
 
-import { GeneratedImageRow } from './generated-image-row';
+import { isStandaloneMedia } from '../timeline-media';
+import { ArtifactMedia } from './generated-media-row';
 import { MarkdownContent } from './markdown-content';
 import { TimelineCopyButton } from './timeline-copy-button';
 import {
@@ -47,14 +48,14 @@ export const AssistantMessageRow = ({
     const [htmlViewable, setHtmlViewable] = useState(true);
     useViewabilityAmount((token) => setHtmlViewable(rendererIntersects(token.sizeVisible)));
 
-    const hasImages = !!row.generatedImages?.length;
-    const isImageLabel =
-        row.generatedImages?.length === 1 && row.text === row.generatedImages[0]?.display_name;
+    const media = [...(row.generatedImages ?? []), ...(row.generatedVideos ?? [])];
+    const hasMedia = media.length > 0;
+    const isMediaLabel = media.length === 1 && row.text === media[0]?.display_name;
     const hasText =
-        !isImageLabel && (row.text.trim().length > 0 || (row.markdown?.nodes?.length ?? 0) > 0);
+        !isMediaLabel && (row.text.trim().length > 0 || (row.markdown?.nodes?.length ?? 0) > 0);
     useEffect(() => {
-        if (hasText || hasImages) observeTurnStartupPresentation(row.turnId, true);
-    }, [hasText, hasImages, row.turnId]);
+        if (hasText || hasMedia) observeTurnStartupPresentation(row.turnId, true);
+    }, [hasText, hasMedia, row.turnId]);
     const htmlContent = (row.htmlPublications ?? []).map((publication) => (
         <HtmlRow
             key={`${publication.artifact.artifact_id}:${publication.artifact.version_id}`}
@@ -63,17 +64,29 @@ export const AssistantMessageRow = ({
             viewable={htmlViewable}
         />
     ));
-    const hasContent = hasText || hasImages || htmlContent.length > 0;
+    const hasContent = hasText || hasMedia || htmlContent.length > 0;
     const iconSize = theme.space(4);
     const activityColor = theme.colors.textMuted;
-    const images = (row.generatedImages ?? []).map((artifact) => (
-        <GeneratedImageRow
+    const mediaRows = media.map((artifact) => (
+        <ArtifactMedia
             key={JSON.stringify([threadId, artifact.artifact_id, artifact.version_id])}
             artifact={artifact}
             threadId={threadId}
             viewable={htmlViewable}
         />
     ));
+    if (isStandaloneMedia(row)) {
+        return (
+            <Pressable
+                accessible={false}
+                delayLongPress={300}
+                onLongPress={onLongPress ? () => onLongPress(row) : undefined}
+                style={styles.mediaContainer}
+            >
+                {mediaRows}
+            </Pressable>
+        );
+    }
     if (row.taskTimeline) {
         return (
             <VStack style={styles.taskContainer}>
@@ -107,7 +120,7 @@ export const AssistantMessageRow = ({
                 {expanded && hasContent && (
                     <Box style={styles.taskBody}>
                         {htmlContent}
-                        {images}
+                        {mediaRows}
                         {hasText && (
                             <MarkdownContent
                                 text={row.text}
@@ -129,7 +142,7 @@ export const AssistantMessageRow = ({
             style={[styles.container, row.streaming && styles.streamingContainer]}
         >
             {htmlContent}
-            {images}
+            {mediaRows}
             {hasText ? (
                 <MarkdownContent
                     text={row.text}
@@ -137,7 +150,7 @@ export const AssistantMessageRow = ({
                     streaming={row.streaming}
                     onOpenLocalFile={onOpenLocalFile}
                 />
-            ) : row.streaming && !hasImages ? (
+            ) : row.streaming && !hasMedia ? (
                 <Spinner color={activityColor} />
             ) : null}
         </Pressable>
@@ -145,6 +158,10 @@ export const AssistantMessageRow = ({
 };
 
 const styles = StyleSheet.create((theme) => ({
+    mediaContainer: {
+        width: '100%',
+        paddingVertical: theme.space(TIMELINE_AGENT_MESSAGE_VERTICAL_PADDING_UNITS),
+    },
     container: {
         width: '100%',
         maxWidth: '100%',

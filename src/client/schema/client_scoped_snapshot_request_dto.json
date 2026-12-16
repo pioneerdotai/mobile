@@ -873,6 +873,7 @@
       "enum": [
         "chat",
         "image",
+        "video",
         "embeddings",
         "transcription"
       ]

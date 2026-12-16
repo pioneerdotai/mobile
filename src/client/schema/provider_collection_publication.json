@@ -53,6 +53,7 @@
       "enum": [
         "chat",
         "image",
+        "video",
         "embeddings",
         "transcription"
       ]
@@ -326,6 +327,13 @@
           ]
         },
         "transcription": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "video_first_frame": {
+          "description": "A single source photo can anchor the opening frame of a video.",
           "type": [
             "boolean",
             "null"
@@ -637,6 +645,10 @@
           "default": false
         },
         "transcription": {
+          "type": "boolean",
+          "default": false
+        },
+        "video_generation": {
           "type": "boolean",
           "default": false
         }

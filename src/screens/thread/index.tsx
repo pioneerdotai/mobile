@@ -47,6 +47,8 @@ import {
     ThreadComposer,
     THREAD_COMPOSER_MIN_INPUT_HEIGHT,
 } from '@/components/thread/composer/thread-composer';
+import type { ArtifactRef } from '@/client/generated/timeline_snapshot';
+import { ArtifactMedia } from '@/components/thread/timeline/rows/generated-media-row';
 import { ThreadTimeline } from '@/components/thread/timeline/thread-timeline';
 import {
     DEFAULT_TIMELINE_PRESENTATION_CONTEXT,
@@ -207,17 +209,12 @@ const ThreadScreen = ({
     const allowsAttachments = policy?.allows_attachments ?? true;
     const showsPermissions = policy?.shows_permissions ?? agentMode;
     const askMode = composerSelectedMode === 'Chat';
+    const videoMode = composerSelectedMode === 'Video';
     const imageMode = composerSelectedMode === 'Image';
     const invalidImageAttachment =
-        imageMode && composerAttachments.some((attachment) => attachment.kind !== 'Image');
-    const composerModeLabel =
-        composerSelectedMode === 'Agent'
-            ? t('modeAgentLabel')
-            : composerSelectedMode === 'Chat'
-              ? t('modeChatLabel')
-              : imageMode
-                ? t('modeImageLabel')
-                : t('modeMessageLabel');
+        (imageMode || videoMode) &&
+        composerAttachments.some((attachment) => attachment.kind !== 'Image');
+    const composerModeLabel = t(`mode${composerSelectedMode ?? 'Message'}Label` as const);
     const renderedComposerSubmissionPlan = useMemo(
         () =>
             composerSubmissionPlanForProvider(
@@ -313,7 +310,8 @@ const ThreadScreen = ({
                   : 'timelineMessageEditFailed',
           )
         : null;
-    const personal = (thread ?? visibleSnapshot?.thread ?? initialThread)?.origin_kind === 'pioneer';
+    const personal =
+        (thread ?? visibleSnapshot?.thread ?? initialThread)?.origin_kind === 'pioneer';
     const rootThreadId = visibleSnapshot?.root_thread_id;
     const pioneerChild =
         rootThreadId && treeSnapshot?.threads_by_id[rootThreadId]?.origin_kind === 'pioneer';
@@ -430,9 +428,36 @@ const ThreadScreen = ({
         [artifactInput],
     );
     const artifactWorkspaceId = visibleSnapshot?.workspace_id ?? activeWorkspaceId;
+    const [preview, setPreview] = useState<{
+        threadId: string;
+        workspaceId: string;
+        artifact: ArtifactRef;
+    } | null>(null);
+    const previewImage = useCallback(
+        (artifact: ArtifactRef) => {
+            if (visibleThreadId && artifactWorkspaceId && artifactPresentationPolicy.can_open) {
+                setPreview({
+                    threadId: visibleThreadId,
+                    workspaceId: artifactWorkspaceId,
+                    artifact,
+                });
+            }
+        },
+        [visibleThreadId, artifactWorkspaceId, artifactPresentationPolicy.can_open],
+    );
+    useEffect(() => {
+        setPreview(null);
+    }, [visibleThreadId, artifactWorkspaceId, focused, artifactPresentationPolicy.can_open]);
     const handleOpenArtifact = useCallback(
-        (artifactId: string, versionId: string | null = null) => {
+        (artifactId: string, versionId: string | null = null, artifact?: ArtifactRef | null) => {
             if (!artifactWorkspaceId || !artifactPresentationPolicy.can_open) return;
+            if (
+                artifact?.version_id &&
+                (artifact.kind === 'image' || artifact.kind === 'generated_image')
+            ) {
+                previewImage(artifact);
+                return;
+            }
             void openMobileArtifact({
                 workspaceId: artifactWorkspaceId,
                 artifactId,
@@ -440,7 +465,7 @@ const ThreadScreen = ({
                 threadId: visibleThreadId,
             });
         },
-        [artifactPresentationPolicy.can_open, artifactWorkspaceId, visibleThreadId],
+        [artifactPresentationPolicy.can_open, artifactWorkspaceId, visibleThreadId, previewImage],
     );
     const handleShareArtifact = useCallback(
         (artifactId: string, versionId: string | null = null) => {
@@ -1403,18 +1428,25 @@ const ThreadScreen = ({
                                 preparingSend={composerPublication?.preparing_send ?? null}
                                 preparingSendLabel={t('composerPreparingSend')}
                                 placeholder={
-                                    imageMode
-                                        ? t('imagePlaceholder')
-                                        : askMode
-                                          ? t('askPlaceholder')
-                                          : t('inputPlaceholder')
+                                    videoMode
+                                        ? t('videoPlaceholder')
+                                        : imageMode
+                                          ? t('imagePlaceholder')
+                                          : askMode
+                                            ? t('askPlaceholder')
+                                            : t('inputPlaceholder')
                                 }
                                 sendLabel={t('sendMessage')}
                                 stopLabel={t('stopTurn')}
                                 steerLabel={t('steerTurn')}
                                 disabled={composerDisabled}
                                 sending={sending || messageEditPending}
-                                canSend={canSend && !askRuntimeUnavailable && !invalidImageAttachment}
+                                canSend={
+                                    canSend &&
+                                    !askRuntimeUnavailable &&
+                                    !invalidImageAttachment &&
+                                    (!videoMode || !!composerText.trim())
+                                }
                                 canSteerTurn={canSteerCliRuntimeTurn}
                                 steering={steering}
                                 hasInFlightTurn={hasInFlightTurn}
@@ -1449,10 +1481,15 @@ const ThreadScreen = ({
                                 selectedMentions={composerSelectedMentions}
                                 mentionCandidates={mentionCandidates}
                                 attachments={composerAttachments}
+                                onPreviewImage={
+                                    artifactPresentationPolicy.can_open ? previewImage : undefined
+                                }
                                 capabilities={renderedComposerSubmissionPlan.capabilities}
                                 skillChips={composerSkillChips}
                                 attachmentsEnabled={
-                                    allowsAttachments && canWriteInActiveThread && artifactPresentationPolicy.can_attach
+                                    allowsAttachments &&
+                                    canWriteInActiveThread &&
+                                    artifactPresentationPolicy.can_attach
                                 }
                                 attachmentMenuAccessibilityLabel={t('composerAttachmentMenuTitle')}
                                 dismissLabel={t('dismiss')}
@@ -1507,6 +1544,17 @@ const ThreadScreen = ({
                     </KeyboardStickyView>
                 ) : null}
             </KeyboardGestureArea>
+            {preview &&
+                focused &&
+                artifactPresentationPolicy.can_open &&
+                preview.threadId === visibleThreadId &&
+                preview.workspaceId === artifactWorkspaceId && (
+                    <ArtifactMedia
+                        threadId={preview.threadId}
+                        artifact={preview.artifact}
+                        onDismiss={() => setPreview(null)}
+                    />
+                )}
             {messageMutationTarget &&
             messageMutationTarget.plan.identity.thread_id === visibleThreadId ? (
                 <MessageMutationModal
