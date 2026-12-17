@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Questionnaire } from '@/components/questionnaire';
+import { Questionnaire, type Question } from '@/components/questionnaire';
 import { StyleSheet } from 'react-native-unistyles';
 import { dispatchApprovalAction, useApprovalAction } from '@/client/approval-actions';
 
@@ -24,6 +24,36 @@ import {
     pendingRequestQuestionInputSecurity,
 } from '@/components/thread/pending-request-actions';
 
+const isWorkflow = (request: TimelinePendingRequest['request']) =>
+    request.origin.origin === 'cli_runtime' && request.origin.runtime_id === '__workflow__';
+
+type WorkflowQuestion = Question & {
+    actionHash?: string;
+    action?: { toolId: string; arguments: unknown };
+    resumeSchema?: { minLength?: number };
+};
+const actionText = (action: NonNullable<WorkflowQuestion['action']>) => {
+    const args = action.arguments;
+    if (
+        action.toolId === 'apply_patch' &&
+        args &&
+        typeof args === 'object' &&
+        'patch' in args &&
+        typeof args.patch === 'string'
+    ) {
+        return args.patch;
+    }
+    return JSON.stringify(args, null, 2);
+};
+const workflowQuestions = (request: TimelinePendingRequest['request']): WorkflowQuestion[] => {
+    if (request.payload.source !== 'cli_runtime') return [];
+    const data = request.payload.request.payload as { questions?: WorkflowQuestion[] } | null;
+    if (!Array.isArray(data?.questions)) return [];
+    return data.questions.filter(
+        (q) => q && typeof q.id === 'string' && typeof q.question === 'string',
+    );
+};
+
 type PendingRequestCardProps = {
     threadId: string;
     entry: TimelinePendingRequest;
@@ -35,8 +65,14 @@ export const PendingRequestCard = ({ entry, canRespond, threadId }: PendingReque
     const requestGeneration = action?.request_generation ?? null;
     const request = action?.request ?? entry.request;
     const permitted = canRespond && action?.can_respond === true && requestGeneration != null;
-    // A new request or a change to response access must discard every local draft.
-    const formKey = JSON.stringify([threadId, request.request_id, requestGeneration, permitted]);
+    // Sibling arrivals update the generation of the same workflow card.
+    // Request replacement and loss of access still discard all drafts.
+    const formKey = JSON.stringify([
+        threadId,
+        request.request_id,
+        isWorkflow(request) ? null : requestGeneration,
+        permitted,
+    ]);
     return (
         <PendingRequestContent
             key={formKey}
@@ -139,6 +175,46 @@ const PendingRequestContent = ({
 
     const native = request.origin.origin === 'native_permission_gate';
     const failure = dispatchError || (action?.state.kind === 'failed' ? action.generation : null);
+    if (isWorkflow(request)) {
+        const fields = workflowQuestions(request).map((q) => ({
+            ...q,
+            required: (q.resumeSchema?.minLength ?? 0) > 0,
+            description: q.action
+                ? [q.description, q.action.toolId, actionText(q.action)].filter(Boolean).join('\n')
+                : q.description,
+            options:
+                q.control === 'approval'
+                    ? [
+                          { id: 'approve', label: t('allow_once') },
+                          { id: 'decline', label: t('deny') },
+                      ]
+                    : q.options?.map(({ label }, i) => ({ id: String(i), label })),
+        }));
+        const send = (id: string, reply: Record<string, unknown>) =>
+            respond({ resolution: 'answered', response: { suspensionId: id, ...reply } });
+        return (
+            <Questionnaire
+                kind="questions"
+                fields={fields}
+                busy={submitting}
+                disabled={!permitted}
+                failure={failure}
+                onDecline={({ id }) => send(id, { decision: 'decline' })}
+                onSend={({ id, control }, value) => {
+                    if (control === 'approval') {
+                        send(id, {
+                            decision: value,
+                            actionHash: fields.find((q) => q.id === id)?.actionHash,
+                        });
+                    } else if (control === 'select') {
+                        send(id, { decision: 'choose', optionIndex: Number(value) });
+                    } else {
+                        send(id, { decision: 'answer', text: value });
+                    }
+                }}
+            />
+        );
+    }
     if (native && request.kind === 'user_input') {
         return (
             <Questionnaire

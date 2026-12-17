@@ -7,11 +7,23 @@ import { Pressable } from '@/components/primitives/pressable';
 import { Text } from '@/components/primitives/text';
 
 type Prompt = { question: string; description?: string | null };
+export type Question = Prompt & {
+    id: string;
+    control: 'input' | 'textarea' | 'select' | 'approval';
+    options?: readonly { id: string; label: string }[];
+    required?: boolean;
+};
 type QuestionnaireProps = {
     busy: boolean;
     failure: number | null;
     disabled?: boolean;
 } & (
+    | {
+          kind: 'questions';
+          fields: readonly Question[];
+          onSend: (question: Question, value: string) => void;
+          onDecline: (question: Question) => void;
+      }
     | {
           kind: 'secret';
           fields: readonly (Prompt & { id: string })[];
@@ -28,7 +40,9 @@ type QuestionnaireProps = {
 export const Questionnaire = (props: QuestionnaireProps) => {
     const { t } = useTranslation('threads', { keyPrefix: 'questionnaire' });
     const { theme } = useUnistyles();
-    const [index, setIndex] = useState(0);
+    const [secretIndex, setIndex] = useState(0);
+    const [activeId, setActiveId] = useState<string>();
+    const [drafts, setDrafts] = useState<Record<string, string>>({});
     const [values, setValues] = useState<string[]>([]);
     const [selected, setSelected] = useState<string>();
     const [invalid, setInvalid] = useState(false);
@@ -36,8 +50,26 @@ export const Questionnaire = (props: QuestionnaireProps) => {
     const [dismissed, setDismissed] = useState<number | null>(null);
     const { busy, disabled, failure } = props;
     const secrets = props.kind === 'secret';
-    const total = secrets ? props.fields.length : 1;
-    const prompt = secrets ? props.fields[index] : props;
+    const questions = props.kind === 'questions';
+    const total = props.kind === 'decision' ? 1 : props.fields.length;
+    const index = questions
+        ? Math.max(
+              0,
+              props.fields.findIndex((q) => q.id === activeId),
+          )
+        : secretIndex;
+    const prompt = props.kind === 'decision' ? props : props.fields[index];
+    const current = questions ? props.fields[index] : undefined;
+    const draft = current ? drafts[current.id] : undefined;
+    const textField = secrets || current?.control === 'input' || current?.control === 'textarea';
+    const multiline = current?.control === 'textarea';
+    const options = props.kind === 'decision' ? props.options : (current?.options ?? []);
+    const navigate = (position: number) => {
+        if (!questions || !props.fields[position]) return;
+        clearError();
+        setFocused(false);
+        setActiveId(props.fields[position].id);
+    };
     const last = index === total - 1;
     const failed = !busy && failure !== null && failure !== dismissed;
     const locked = busy || disabled;
@@ -50,6 +82,12 @@ export const Questionnaire = (props: QuestionnaireProps) => {
         if (props.kind === 'decision') {
             if (!selected) return setInvalid(true);
             props.onSubmit(selected);
+            return;
+        }
+        if (props.kind === 'questions') {
+            if (!current) return;
+            if ((!textField || current.required) && !draft?.trim()) return setInvalid(true);
+            props.onSend(current, draft ?? '');
             return;
         }
         if (!values[index]?.trim()) return setInvalid(true);
@@ -71,41 +109,48 @@ export const Questionnaire = (props: QuestionnaireProps) => {
     if (!prompt) return null;
     return (
         <Box style={styles.card}>
-            {(!secrets || total > 1) && (
+            {(props.kind === 'decision' || total > 1) && (
                 <Text style={styles.progress}>{t('progress', { current: index + 1, total })}</Text>
             )}
             <Text accessibilityRole="header" style={styles.title}>
                 {prompt.question}
             </Text>
             {!!prompt.description && <Text style={styles.description}>{prompt.description}</Text>}
-            {props.kind === 'secret' ? (
+            {textField ? (
                 <Input
-                    key={index}
+                    key={current?.id ?? index}
                     accessibilityLabel={prompt.question}
-                    value={values[index] ?? ''}
+                    value={(current ? draft : values[index]) ?? ''}
                     editable={!locked}
-                    secureTextEntry
-                    autoCorrect={false}
-                    spellCheck={false}
+                    secureTextEntry={secrets}
+                    multiline={multiline}
+                    submitBehavior={multiline ? 'newline' : 'submit'}
+                    autoCorrect={!secrets}
+                    spellCheck={!secrets}
                     autoCapitalize="none"
                     autoComplete="off"
                     importantForAutofill="noExcludeDescendants"
-                    placeholder={t('placeholder')}
+                    placeholder={secrets ? t('placeholder') : undefined}
                     placeholderTextColor={theme.colors.textMuted}
-                    returnKeyType={last ? 'done' : 'next'}
+                    returnKeyType={multiline ? 'default' : secrets && !last ? 'next' : 'done'}
                     onFocus={() => setFocused(true)}
                     onBlur={() => setFocused(false)}
                     onChangeText={(text) => {
                         clearError();
+                        if (current) {
+                            setDrafts((old) => ({ ...old, [current.id]: text }));
+                            return;
+                        }
                         setValues((old) => {
                             const next = old.slice();
                             next[index] = text;
                             return next;
                         });
                     }}
-                    onSubmitEditing={advance}
+                    onSubmitEditing={multiline ? undefined : advance}
                     style={[
                         styles.input,
+                        multiline && styles.textarea,
                         locked && styles.disabledInput,
                         !locked && focused && styles.focus,
                         (invalid || failed) && styles.invalid,
@@ -113,8 +158,8 @@ export const Questionnaire = (props: QuestionnaireProps) => {
                 />
             ) : (
                 <Box accessibilityRole="radiogroup" style={styles.options}>
-                    {props.options.map(({ id, label }) => {
-                        const checked = selected === id;
+                    {options.map(({ id, label }) => {
+                        const checked = (current ? draft : selected) === id;
                         return (
                             <Pressable
                                 key={id}
@@ -123,7 +168,8 @@ export const Questionnaire = (props: QuestionnaireProps) => {
                                 disabled={locked}
                                 onPress={() => {
                                     clearError();
-                                    setSelected(id);
+                                    if (current) setDrafts((old) => ({ ...old, [current.id]: id }));
+                                    else setSelected(id);
                                 }}
                                 style={[
                                     styles.option,
@@ -147,7 +193,7 @@ export const Questionnaire = (props: QuestionnaireProps) => {
                     style={styles.error}
                 >
                     {invalid
-                        ? t(secrets ? 'required' : 'select')
+                        ? t(textField ? 'required' : 'select')
                         : t(secrets ? 'save_error' : 'send_error')}
                 </Text>
             )}
@@ -164,6 +210,42 @@ export const Questionnaire = (props: QuestionnaireProps) => {
                             {primaryLabel()}
                         </Text>
                     </Pressable>
+                    {props.kind === 'questions' &&
+                        current &&
+                        (total > 1 || current.control !== 'approval') && (
+                            <Box style={[styles.secondary, busy && styles.busySecondary]}>
+                                {index > 0 && (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        disabled={busy}
+                                        style={styles.ghost}
+                                        onPress={() => navigate(index - 1)}
+                                    >
+                                        <Text style={styles.label}>{t('back')}</Text>
+                                    </Pressable>
+                                )}
+                                {!last && (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        disabled={busy}
+                                        style={styles.ghost}
+                                        onPress={() => navigate(index + 1)}
+                                    >
+                                        <Text style={styles.label}>{t('next')}</Text>
+                                    </Pressable>
+                                )}
+                                {current.control !== 'approval' && (
+                                    <Pressable
+                                        accessibilityRole="button"
+                                        disabled={busy}
+                                        style={styles.ghost}
+                                        onPress={() => props.onDecline(current)}
+                                    >
+                                        <Text style={styles.label}>{t('deny')}</Text>
+                                    </Pressable>
+                                )}
+                            </Box>
+                        )}
                     {props.kind === 'secret' && (
                         <Box style={[styles.secondary, busy && styles.busySecondary]}>
                             {index > 0 && (
@@ -238,6 +320,7 @@ const styles = StyleSheet.create((theme) => {
             lineHeight: 24,
             fontWeight: '400',
         },
+        textarea: { height: 120, paddingVertical: 11, textAlignVertical: 'top' },
         disabledInput: {
             backgroundColor: dark ? n[900] : n[100],
             color: muted,

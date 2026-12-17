@@ -256,6 +256,7 @@
     "timelineRepeatedTaskWaitCalls": "{{count}} appels task_wait répétés",
     "timelineCancelled": "Annulé",
     "timelineTurnCancelled": "Exécution annulée",
+    "timelineWorkflowDeclined": "Refusé",
     "timelineTurnFailed": "Échec de l’exécution",
     "timelineTurnBlocked": "Exécution bloquée",
     "timelineChangesNotApplied": "Modifications non appliquées",

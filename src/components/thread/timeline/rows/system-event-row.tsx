@@ -139,6 +139,17 @@ const presentationMessage = (
             return t('timelineToolCallLimitReached');
         case 'turn_permission_audit':
             return permissionAuditMessage(row, t);
+        case 'workflow_run': {
+            const details = asRecord(row.details);
+            if (details.status !== 'declined') return row.message;
+            const progress =
+                typeof details.completed === 'number' && typeof details.total === 'number'
+                    ? `${details.completed}/${details.total}`
+                    : null;
+            return [t('timelineWorkflowDeclined'), detailString(row.details, 'title'), progress]
+                .filter(Boolean)
+                .join(' · ');
+        }
         case 'turn_blocked_resumable':
             return row.message;
         case 'turn_cancelled':

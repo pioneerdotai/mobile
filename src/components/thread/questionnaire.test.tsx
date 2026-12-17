@@ -83,6 +83,55 @@ afterEach(() => {
     tree = undefined;
 });
 describe('timeline questionnaire', () => {
+    it('appends a sibling to the open workflow and preserves multiline drafts by suspension', () => {
+        const notes = { id: 'notes', control: 'textarea', question: 'What else?' };
+        const title = { id: 'title', control: 'input', question: 'Title?' };
+        const open = (generation: number, questions: (typeof notes)[]) => {
+            mockAction.request_generation = generation;
+            const entry = {
+                request: {
+                    kind: 'user_input',
+                    request_id: 'card',
+                    origin: { origin: 'cli_runtime', runtime_id: '__workflow__' },
+                    payload: {
+                        source: 'cli_runtime',
+                        request: { kind: 'user_input', payload: { questions } },
+                    },
+                },
+            } as TimelinePendingRequest;
+            const element = <PendingRequestCard threadId="parent" entry={entry} canRespond />;
+            act(() => {
+                if (tree) tree.update(element);
+                else tree = create(element);
+            });
+        };
+        const input = () => tree!.root.findByProps({ secureTextEntry: false });
+        open(7, [notes]);
+        expect(input().props.multiline).toBe(true);
+        expect(input().props.submitBehavior).toBe('newline');
+        act(() => input().props.onChangeText('one\ntwo'));
+        open(8, [notes, title]);
+        expect(input().props.value).toBe('one\ntwo');
+        press('next');
+        expect(input().props.multiline).toBe(false);
+        act(() => input().props.onChangeText('demo'));
+        press('back');
+        expect(input().props.value).toBe('one\ntwo');
+        expect(dispatchApprovalAction).not.toHaveBeenCalled();
+        press('submit');
+        expect(dispatchApprovalAction).toHaveBeenCalledWith({
+            kind: 'respond',
+            request_id: 'card',
+            thread_id: 'parent',
+            request_generation: 8,
+            resolution: {
+                resolution: 'answered',
+                response: { suspensionId: 'notes', decision: 'answer', text: 'one\ntwo' },
+            },
+        });
+        open(9, [title]);
+        expect(input().props.value).toBe('demo');
+    });
     it('keeps both credentials private until the last step and submits in the visible ancestor', () => {
         render();
         expect(field().props.style[0]).toMatchObject({ fontSize: 14, height: 44, lineHeight: 24 });
