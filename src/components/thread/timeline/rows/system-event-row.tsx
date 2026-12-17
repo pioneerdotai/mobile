@@ -26,6 +26,9 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
 
     const [shownSource, setShownSource] = useState<string | null>(null);
     const run = asRecord(row.code === 'workflow_run' ? row.details : null);
+    const definition = asRecord(row.code === 'workflow_created' ? row.details : null);
+    const schedules = asRecord(definition.schedules).items;
+    const wake = workflowTime(run.wakeAtMs);
     const fork = asRecord(run.fork);
     const calls = Array.isArray(run.calls) ? run.calls.map(asRecord) : [];
     const repetitions = Array.isArray(run.repetitions) ? run.repetitions.map(asRecord) : [];
@@ -75,6 +78,67 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
             {run.stopReason === 'quota_exhausted' && (
                 <Text style={styles.codeLabel}>{t('timelineWorkflowQuota')}</Text>
             )}
+            {wake && (
+                <Text style={styles.codeLabel}>
+                    {t('timelineWorkflowTriggerWake', { time: wake })}
+                </Text>
+            )}
+            {Array.isArray(schedules) && schedules.map((entry) => {
+                const item = asRecord(entry);
+                const trigger = item.kind === 'external'
+                    ? t('timelineWorkflowTriggerWebhook')
+                    : item.kind === 'dependency'
+                      ? t('timelineWorkflowTriggerTaskEvent')
+                      : item.kind === 'workflow_events'
+                        ? t('timelineWorkflowTriggerWorkflowEvent')
+                        : t('timelineWorkflowTriggerSchedule');
+                const parts = [
+                    trigger,
+                    'v' + String(item.revision),
+                    t('timelineWorkflowTriggerRuns', { n: Number(item.runCount) }),
+                ];
+                if (item.state === 'paused') parts.push(t('timelineWorkflowTriggerPaused'));
+                if (item.state === 'finished') parts.push(t('timelineWorkflowTriggerFinished'));
+                const outcome = asRecord(item.lastOccurrence).outcome;
+                if (outcome === 'skipped') parts.push(t('timelineWorkflowTriggerSkipped'));
+                else if (outcome === 'published') {
+                    switch (item.lastStatus) {
+                        case 'succeeded':
+                            parts.push(t('timelineWorkflowTriggerSucceeded'));
+                            break;
+                        case 'queued':
+                        case 'running':
+                            parts.push(t('timelineWorkflowTriggerRunning'));
+                            break;
+                        case 'cancelled':
+                        case 'declined':
+                            parts.push(t('timelineWorkflowTriggerCancelled'));
+                            break;
+                        case 'suspended':
+                            parts.push(t('timelineWorkflowTriggerWaiting'));
+                            break;
+                        case 'paused':
+                        case 'pausing':
+                            parts.push(t('timelineWorkflowTriggerPaused'));
+                            break;
+                        case 'blocked':
+                        case 'failed':
+                        case 'timed_out':
+                            parts.push(t('timelineWorkflowTriggerFailed'));
+                            break;
+                    }
+                } else if (outcome) parts.push(t('timelineWorkflowTriggerRejected'));
+                const next = workflowTime(item.nextFireAt, 1000);
+                const resume = workflowTime(item.wakeAtMs);
+                const lines = [parts.join(' · ')];
+                if (resume) lines.push(t('timelineWorkflowTriggerWake', { time: resume }));
+                if (next) lines.push(t('timelineWorkflowTriggerNext', { time: next }));
+                return (
+                    <Text key={String(item.scheduleId)} style={styles.codeLabel}>
+                        {lines.join('\n')}
+                    </Text>
+                );
+            })}
             {calls.map((call) => {
                 const stepId = detailString(call, 'stepId');
                 if (!stepId) return null;
@@ -459,6 +523,16 @@ const isRecoveryFailureMessage = (message: string): boolean => {
 const detailString = (value: unknown, key: string): string | null => {
     const field = asRecord(value)[key];
     return typeof field === 'string' && field.trim() ? field : null;
+};
+
+const workflowTime = (value: unknown, scale = 1): string | undefined => {
+    if (typeof value !== 'number') return undefined;
+    const date = new Date(value * scale);
+    if (!Number.isFinite(date.getTime())) return undefined;
+    return date.toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit',
+        minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+    });
 };
 
 const asRecord = (value: unknown): Record<string, unknown> => {
