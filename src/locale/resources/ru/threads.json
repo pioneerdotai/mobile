@@ -256,6 +256,8 @@
     "timelineRepeatedTaskWaitCalls": "Повторных вызовов task_wait: {{count}}",
     "timelineCancelled": "Отменено",
     "timelineTurnCancelled": "Запуск отменен",
+    "timelineWorkflowContinued": "Продолжен с шага {{step}}",
+    "timelineWorkflowSource": "Исходный запуск",
     "timelineWorkflowDeclined": "Отклонено",
     "timelineTurnFailed": "Запуск завершился с ошибкой",
     "timelineTurnBlocked": "Запуск заблокирован",

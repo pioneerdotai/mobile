@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ChevronDown, ChevronUp, Info, TriangleAlert } from 'lucide-react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
@@ -14,14 +15,20 @@ type SystemEventRowProps = {
     row: Extract<TimelineRow, { type: 'system-event' }>;
     expanded: boolean;
     onToggle: () => void;
+    onOpenSource?: (itemId: string) => boolean;
 };
 
 const MAX_DETAILS_TEXT_LENGTH = 3_000;
 
-export const SystemEventRow = ({ row, expanded, onToggle }: SystemEventRowProps) => {
+export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: SystemEventRowProps) => {
     const { theme } = useUnistyles();
     const { t } = useTranslation('threads');
 
+    const [shownSource, setShownSource] = useState<string | null>(null);
+    const fork = asRecord(row.code === 'workflow_run' ? asRecord(row.details).fork : null);
+    const source = asRecord(fork.sourceCard);
+    const sourceId = detailString(fork, 'sourceItemId');
+    const step = detailString(fork, 'targetPath');
     const iconColor = colorFromLevel(row.level, theme.colors);
     const Icon = row.level === 'info' ? Info : TriangleAlert;
     const detailsText = prettyDetails(row.details);
@@ -61,6 +68,34 @@ export const SystemEventRow = ({ row, expanded, onToggle }: SystemEventRowProps)
                         {presentationMessage(row, t)}
                     </Text>
                 </HStack>
+            )}
+            {sourceId && step && (
+                <VStack style={styles.details}>
+                    <Pressable
+                        accessibilityRole="link"
+                        onPress={() => {
+                            if (!onOpenSource?.(sourceId))
+                                setShownSource((current) => (current === row.key ? null : row.key));
+                        }}
+                    >
+                        <Text style={styles.sourceLink}>
+                            {t('timelineWorkflowContinued', { step })} ·{' '}
+                            {t('timelineWorkflowSource')}
+                        </Text>
+                    </Pressable>
+                    {shownSource === row.key && (
+                        <Text selectable style={styles.codeLabel}>
+                            {[
+                                source.title,
+                                'v' + String(fork.sourceRevision),
+                                source.status,
+                                String(source.completed) + '/' + String(source.total),
+                            ].join(' · ')}
+                            {'\n'}
+                            {detailString(fork, 'sourceRunId')}
+                        </Text>
+                    )}
+                </VStack>
             )}
             {hasDetails && expanded && (
                 <VStack style={styles.details}>
@@ -266,6 +301,12 @@ const styles = StyleSheet.create((theme) => ({
     details: {
         gap: theme.space(2),
         paddingTop: theme.space(0.5),
+    },
+    sourceLink: {
+        color: theme.colors.text,
+        fontSize: theme.fontSize.sm.fontSize,
+        lineHeight: theme.fontSize.sm.lineHeight,
+        textDecorationLine: 'underline',
     },
     codeRow: {
         alignItems: 'center',

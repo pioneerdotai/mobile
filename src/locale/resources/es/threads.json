@@ -256,6 +256,8 @@
     "timelineRepeatedTaskWaitCalls": "{{count}} llamadas task_wait repetidas",
     "timelineCancelled": "Cancelado",
     "timelineTurnCancelled": "Ejecución cancelada",
+    "timelineWorkflowContinued": "Continuación desde el paso {{step}}",
+    "timelineWorkflowSource": "Ejecución original",
     "timelineWorkflowDeclined": "Rechazado",
     "timelineTurnFailed": "La ejecución falló",
     "timelineTurnBlocked": "Ejecución bloqueada",

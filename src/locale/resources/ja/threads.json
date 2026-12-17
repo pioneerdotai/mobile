@@ -256,6 +256,8 @@
     "timelineRepeatedTaskWaitCalls": "{{count}} 件の task_wait 呼び出しを繰り返し",
     "timelineCancelled": "キャンセル済み",
     "timelineTurnCancelled": "ターンはキャンセルされました",
+    "timelineWorkflowContinued": "ステップ {{step}} から続行",
+    "timelineWorkflowSource": "元の実行",
     "timelineWorkflowDeclined": "却下済み",
     "timelineTurnFailed": "ターンが失敗しました",
     "timelineTurnBlocked": "ターンがブロックされました",

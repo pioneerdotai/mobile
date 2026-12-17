@@ -256,6 +256,8 @@
     "timelineRepeatedTaskWaitCalls": "{{count}} दोहराए गए task_wait कॉल",
     "timelineCancelled": "रद्द किया गया",
     "timelineTurnCancelled": "टर्न रद्द किया गया",
+    "timelineWorkflowContinued": "चरण {{step}} से जारी",
+    "timelineWorkflowSource": "मूल रन",
     "timelineWorkflowDeclined": "अस्वीकृत",
     "timelineTurnFailed": "टर्न विफल हुआ",
     "timelineTurnBlocked": "टर्न अवरुद्ध हुआ",
