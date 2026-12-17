@@ -390,5 +390,27 @@
         "needAttention": "À traiter",
         "working": "En cours",
         "recent": "Récents"
+    },
+    "questionnaire": {
+        "cancel": "Annuler",
+        "back": "Retour",
+        "next": "Suivant",
+        "save": "Enregistrer",
+        "saving": "Enregistrement…",
+        "retry": "Réessayer",
+        "placeholder": "Saisissez le jeton",
+        "required": "Saisissez une valeur pour continuer.",
+        "select": "Sélectionnez une réponse pour continuer.",
+        "save_error": "Impossible d’enregistrer le jeton. Réessayez.",
+        "send_error": "Impossible d’envoyer la réponse. Réessayez.",
+        "permission": "Autoriser {{action}} ?",
+        "progress": "Question {{current}} sur {{total}}",
+        "sending": "Envoi…",
+        "submit": "Envoyer",
+        "allow_once": "Autoriser une fois",
+        "allow_turn": "Autoriser pour ce tour",
+        "allow_session": "Autoriser pour cette session",
+        "deny": "Refuser",
+        "cancel_turn": "Arrêter le tour"
     }
 }

@@ -390,5 +390,27 @@
         "needAttention": "要確認",
         "working": "処理中",
         "recent": "最近"
+    },
+    "questionnaire": {
+        "cancel": "キャンセル",
+        "back": "戻る",
+        "next": "次へ",
+        "save": "保存",
+        "saving": "保存中…",
+        "retry": "再試行",
+        "placeholder": "トークンを入力",
+        "required": "値を入力してください。",
+        "select": "回答を選択してください。",
+        "save_error": "トークンを保存できませんでした。もう一度お試しください。",
+        "send_error": "回答を送信できませんでした。もう一度お試しください。",
+        "permission": "{{action}} を許可しますか？",
+        "progress": "質問 {{current}} / {{total}}",
+        "sending": "送信中…",
+        "submit": "送信",
+        "allow_once": "一度だけ許可",
+        "allow_turn": "このターン中は許可",
+        "allow_session": "このセッション中は許可",
+        "deny": "拒否",
+        "cancel_turn": "ターンを停止"
     }
 }

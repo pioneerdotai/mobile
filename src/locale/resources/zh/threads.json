@@ -390,5 +390,27 @@
         "needAttention": "需要关注",
         "working": "进行中",
         "recent": "最近"
+    },
+    "questionnaire": {
+        "cancel": "取消",
+        "back": "返回",
+        "next": "下一步",
+        "save": "保存",
+        "saving": "正在保存…",
+        "retry": "重试",
+        "placeholder": "输入令牌",
+        "required": "请输入内容以继续。",
+        "select": "请选择答案以继续。",
+        "save_error": "无法保存令牌，请重试。",
+        "send_error": "无法发送回答，请重试。",
+        "permission": "允许{{action}}吗？",
+        "progress": "第 {{current}} 题，共 {{total}} 题",
+        "sending": "正在发送…",
+        "submit": "提交",
+        "allow_once": "仅允许一次",
+        "allow_turn": "本轮允许",
+        "allow_session": "本次会话允许",
+        "deny": "拒绝",
+        "cancel_turn": "停止此轮"
     }
 }

@@ -396,5 +396,27 @@
         "needAttention": "Need attention",
         "working": "Working",
         "recent": "Recent"
+    },
+    "questionnaire": {
+        "cancel": "Cancel",
+        "back": "Back",
+        "next": "Next",
+        "save": "Save",
+        "saving": "Saving…",
+        "retry": "Retry",
+        "placeholder": "Enter token",
+        "required": "Enter a value to continue.",
+        "select": "Choose an answer to continue.",
+        "save_error": "Couldn’t save the token. Try again.",
+        "send_error": "Couldn’t send your answer. Try again.",
+        "permission": "Allow {{action}}?",
+        "progress": "Question {{current}} of {{total}}",
+        "sending": "Sending…",
+        "submit": "Submit",
+        "allow_once": "Allow once",
+        "allow_turn": "Allow for this turn",
+        "allow_session": "Allow for this session",
+        "deny": "Deny",
+        "cancel_turn": "Stop turn"
     }
 }

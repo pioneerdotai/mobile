@@ -390,5 +390,27 @@
         "needAttention": "Requieren atención",
         "working": "En curso",
         "recent": "Recientes"
+    },
+    "questionnaire": {
+        "cancel": "Cancelar",
+        "back": "Atrás",
+        "next": "Siguiente",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "retry": "Reintentar",
+        "placeholder": "Introduce el token",
+        "required": "Introduce un valor para continuar.",
+        "select": "Elige una respuesta para continuar.",
+        "save_error": "No se pudo guardar el token. Inténtalo de nuevo.",
+        "send_error": "No se pudo enviar la respuesta. Inténtalo de nuevo.",
+        "permission": "¿Permitir {{action}}?",
+        "progress": "Pregunta {{current}} de {{total}}",
+        "sending": "Enviando…",
+        "submit": "Enviar",
+        "allow_once": "Permitir una vez",
+        "allow_turn": "Permitir durante este turno",
+        "allow_session": "Permitir durante esta sesión",
+        "deny": "Denegar",
+        "cancel_turn": "Detener turno"
     }
 }

@@ -2,6 +2,7 @@
 
 export interface PendingRequestUserInputQuestion {
   allow_custom?: boolean;
+  description?: string | null;
   header?: string | null;
   id: string;
   is_secret: boolean;

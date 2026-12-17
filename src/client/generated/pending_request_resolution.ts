@@ -2,6 +2,11 @@
 
 export type PendingRequestResolution =
   | {
+      resolution: 'save_secrets';
+      values: SecretValues;
+      [k: string]: unknown;
+    }
+  | {
       resolution: 'allow';
       [k: string]: unknown;
     }
@@ -31,3 +36,10 @@ export type PendingRequestResolution =
       resolution: 'expired';
       [k: string]: unknown;
     };
+
+/**
+ * Sent only in a single response RPC. Never part of a stored resolution.
+ */
+export interface SecretValues {
+  [k: string]: string;
+}
