@@ -25,7 +25,9 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
     const { t } = useTranslation('threads');
 
     const [shownSource, setShownSource] = useState<string | null>(null);
-    const fork = asRecord(row.code === 'workflow_run' ? asRecord(row.details).fork : null);
+    const run = asRecord(row.code === 'workflow_run' ? row.details : null);
+    const fork = asRecord(run.fork);
+    const repetitions = Array.isArray(run.repetitions) ? run.repetitions.map(asRecord) : [];
     const source = asRecord(fork.sourceCard);
     const sourceId = detailString(fork, 'sourceItemId');
     const step = detailString(fork, 'targetPath');
@@ -69,6 +71,34 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
                     </Text>
                 </HStack>
             )}
+            {run.stopReason === 'quota_exhausted' && (
+                <Text style={styles.codeLabel}>{t('timelineWorkflowQuota')}</Text>
+            )}
+            {repetitions.map((item) => {
+                const stepId = detailString(item, 'stepId');
+                if (!stepId) return null;
+                const parts = [stepId];
+                if (typeof item.iteration === 'number') {
+                    parts.push(t('timelineWorkflowIteration', { n: item.iteration }));
+                }
+                const waiting = typeof item.retryAt === 'number';
+                if (typeof item.attemptNo === 'number' && (item.attemptNo > 1 || waiting)) {
+                    parts.push(t('timelineWorkflowAttempt', { n: item.attemptNo }));
+                }
+                if (waiting) {
+                    parts.push(t('timelineWorkflowRetryScheduled'));
+                } else if (item.exitReason === 'author_condition') {
+                    if (item.checkPassed !== true) parts.push(t('timelineWorkflowExitCondition'));
+                    if (item.checkPassed === true) parts.push(t('timelineWorkflowCheckPassed'));
+                    if (item.checkPassed === false) parts.push(t('timelineWorkflowCheckFailed'));
+                }
+                if (parts.length === 1) return null;
+                return (
+                    <Text key={stepId} style={styles.codeLabel}>
+                        {parts.join(' · ')}
+                    </Text>
+                );
+            })}
             {sourceId && step && (
                 <VStack style={styles.details}>
                     <Pressable
