@@ -27,6 +27,7 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
     const [shownSource, setShownSource] = useState<string | null>(null);
     const run = asRecord(row.code === 'workflow_run' ? row.details : null);
     const fork = asRecord(run.fork);
+    const calls = Array.isArray(run.calls) ? run.calls.map(asRecord) : [];
     const repetitions = Array.isArray(run.repetitions) ? run.repetitions.map(asRecord) : [];
     const source = asRecord(fork.sourceCard);
     const sourceId = detailString(fork, 'sourceItemId');
@@ -74,6 +75,29 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
             {run.stopReason === 'quota_exhausted' && (
                 <Text style={styles.codeLabel}>{t('timelineWorkflowQuota')}</Text>
             )}
+            {calls.map((call) => {
+                const stepId = detailString(call, 'stepId');
+                if (!stepId) return null;
+                const parts = [stepId];
+                if (call.type === 'foreach') {
+                    const done = Number(call.completed);
+                    const total = Number(call.total);
+                    const n = Number(call.concurrency);
+                    parts.push(t('timelineWorkflowItems', { done, total }));
+                    parts.push(t('timelineWorkflowConcurrency', { n }));
+                    if (Array.isArray(call.failedIndices) && call.failedIndices.length) {
+                        const items = call.failedIndices.map((i) => '#' + (Number(i) + 1)).join(', ');
+                        parts.push(t('timelineWorkflowFailedItems', { items }));
+                    }
+                }
+                if (typeof call.revision === 'number') parts.push('v' + call.revision);
+                if (parts.length === 1) return null;
+                return (
+                    <Text key={'call-' + stepId} style={styles.codeLabel}>
+                        {parts.join(' · ')}
+                    </Text>
+                );
+            })}
             {repetitions.map((item) => {
                 const stepId = detailString(item, 'stepId');
                 if (!stepId) return null;
