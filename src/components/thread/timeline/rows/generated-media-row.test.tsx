@@ -153,6 +153,16 @@ it('waits for another action on the same pin before downloading', async () => {
     expect(tree.root.findByType(Modal)).toBeDefined();
 });
 
+it('reserves a compact row for speech while waiting for a recording', () => {
+    act(() => {
+        tree = create(<MediaSkeleton speech />);
+    });
+    const frame = tree.root.findAllByType(View).find((node) => node.props.style?.height === 72);
+    expect(frame?.props.style).toMatchObject({ width: '75%', borderRadius: 16 });
+    expect(frame?.props.style.aspectRatio).toBeUndefined();
+    expect(tree.root.findAllByType(Pressable)).toHaveLength(0);
+});
+
 it('uses one 4:3 frame and keeps the play label accessible without a caption', () => {
     const frame = () =>
         tree.root.findAllByType(View).find((node) => node.props.style?.aspectRatio)?.props.style;

@@ -44,7 +44,7 @@ export type TimelineRowMeta = {
     /** Ready-to-render immutable author supplied by the shared timeline row. */
     author?: TurnAuthorSnapshot | null;
     semanticWorkItem?: boolean;
-    mediaPlaceholder?: boolean;
+    mediaPlaceholder?: boolean | 'speech';
     startedAtUnixMs?: number | null;
     presentationRevision?: number;
     presentationLocale?: string;
@@ -61,7 +61,7 @@ export type TimelineRow = TimelineRowMeta &
               attachments: TimelineUserAttachment[];
               timestampLabel: string;
               lastEditedTimestampLabel?: string;
-              mode: 'Message' | 'Chat' | 'Agent' | 'Image' | 'Video' | null;
+              mode: 'Message' | 'Chat' | 'Agent' | 'Image' | 'Video' | 'Speech' | null;
               author: TurnAuthorSnapshot | null;
               reply: TimelineReplySummary | null;
               replyState: 'available' | 'deleted' | 'unavailable' | null;
@@ -73,6 +73,7 @@ export type TimelineRow = TimelineRowMeta &
         | {
               type: 'assistant-message';
               generatedImages?: import('@/client/generated/timeline_snapshot').ArtifactRef[];
+              generatedAudio?: import('@/client/generated/timeline_snapshot').ArtifactRef[];
               generatedVideos?: import('@/client/generated/timeline_snapshot').ArtifactRef[];
               htmlPublications?: import('@/client/generated/timeline_snapshot').HtmlPublication[];
               key: string;

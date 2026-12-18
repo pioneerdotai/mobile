@@ -37,7 +37,9 @@ export const withMediaPlaceholders = (
         }
         if (
             row.type === 'assistant-message' &&
-            (row.generatedImages?.length || row.generatedVideos?.length)
+            (row.generatedImages?.length ||
+                row.generatedVideos?.length ||
+                row.generatedAudio?.length)
         ) {
             pending.delete(row.turnId);
         }
@@ -45,15 +47,19 @@ export const withMediaPlaceholders = (
     let result = rows;
     for (const [turnId, index] of pending) {
         const mode = modes.get(turnId);
-        if (mode !== 'Image' && mode !== 'Video') continue;
+        if (mode !== 'Image' && mode !== 'Video' && mode !== 'Speech') continue;
         if (result === rows) result = rows.slice();
-        result[index] = { ...rows[index], mediaPlaceholder: true };
+        result[index] = { ...rows[index], mediaPlaceholder: mode === 'Speech' ? 'speech' : true };
     }
     return result;
 };
 
 export const isStandaloneMedia = (row: Extract<TimelineRow, { type: 'assistant-message' }>) => {
-    const media = [...(row.generatedImages ?? []), ...(row.generatedVideos ?? [])];
+    const media = [
+        ...(row.generatedImages ?? []),
+        ...(row.generatedVideos ?? []),
+        ...(row.generatedAudio ?? []),
+    ];
     return (
         media.length === 1 &&
         !row.htmlPublications?.length &&

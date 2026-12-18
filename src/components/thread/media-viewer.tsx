@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet as NativeStyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
-import { Play, X } from 'lucide-react-native';
+import { Pause, Play, X } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
-export const MediaControl = ({ icon }: { icon: 'play' | 'close' }) => {
+export const MediaControl = ({ icon }: { icon: 'play' | 'pause' | 'close' }) => {
     const { theme } = useUnistyles();
-    const Icon = icon === 'play' ? Play : X;
+    const Icon = icon === 'play' ? Play : icon === 'pause' ? Pause : X;
     return (
         <View style={styles.control} pointerEvents="none">
             <Icon size={theme.space(4)} color={theme.colors.background} />

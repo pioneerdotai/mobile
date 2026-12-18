@@ -46,7 +46,8 @@ export type RuntimeStatus =
       [k: string]: unknown;
     };
 export type ProviderModelSelectorMode =
-  ('Chat' | 'Image' | 'Video' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
+  | ('Chat' | 'Image' | 'Video' | 'Speech' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription')
+  | 'AuxiliaryChat';
 export type ReasoningCapabilitySource = 'provider_metadata' | 'cli_metadata' | 'config_override' | 'unknown';
 /**
  * Authority-scoped, normalized context choices. Absence on a discovery DTO
@@ -261,6 +262,8 @@ export interface ProviderModelCapabilities {
   min_input_images?: number | null;
   output_modalities?: string[] | null;
   reasoning?: ProviderModelReasoningCapabilities | null;
+  speech_format?: string | null;
+  speech_voices?: string[];
   streaming?: boolean | null;
   thinking?: boolean | null;
   tool_calling?: boolean | null;
@@ -341,6 +344,7 @@ export interface ProviderSummaryCapabilities {
    * model selectors.
    */
   self_improvement?: boolean;
+  speech_generation?: boolean;
   transcription?: boolean;
   video_generation?: boolean;
   [k: string]: unknown;

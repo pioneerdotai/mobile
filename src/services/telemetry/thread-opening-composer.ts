@@ -47,7 +47,8 @@ export const threadOpeningPolicyApplied = (
         composer.reconciliation?.draft.policy_fingerprint !== fingerprint
     )
         return false;
-    if (['Chat', 'Image', 'Video'].includes(composer.draft.domain.selected_mode ?? '')) return true;
+    if (['Chat', 'Image', 'Video', 'Speech'].includes(composer.draft.domain.selected_mode ?? ''))
+        return true;
     const expected = workspace.capabilities.agent_permission_options;
     if (
         composer.permission_options.length !== expected.length ||

@@ -203,6 +203,11 @@ export type AgentExecutionBackend =
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type UserInput =
   | {
+      type: 'speechVoice';
+      voice: string;
+      [k: string]: unknown;
+    }
+  | {
       attachment: AppContextAttachment;
       type: 'appContext';
       [k: string]: unknown;
@@ -266,7 +271,7 @@ export type UserInput =
       [k: string]: unknown;
     };
 export type PrincipalId = string;
-export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
 export type SandboxMode = 'FullAccess';
 export type TaskOwnerKind = 'user' | 'thread' | 'workspace' | 'system';
 export type TaskRetryBackoffKind = 'none' | 'fixed' | 'exponential';

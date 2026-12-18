@@ -48,7 +48,11 @@ export const AssistantMessageRow = ({
     const [htmlViewable, setHtmlViewable] = useState(true);
     useViewabilityAmount((token) => setHtmlViewable(rendererIntersects(token.sizeVisible)));
 
-    const media = [...(row.generatedImages ?? []), ...(row.generatedVideos ?? [])];
+    const media = [
+        ...(row.generatedImages ?? []),
+        ...(row.generatedVideos ?? []),
+        ...(row.generatedAudio ?? []),
+    ];
     const hasMedia = media.length > 0;
     const isMediaLabel = media.length === 1 && row.text === media[0]?.display_name;
     const hasText =

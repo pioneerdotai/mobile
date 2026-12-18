@@ -54,6 +54,7 @@
         "chat",
         "image",
         "video",
+        "speech",
         "embeddings",
         "transcription"
       ]
@@ -307,6 +308,18 @@
               "type": "null"
             }
           ]
+        },
+        "speech_format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "speech_voices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "streaming": {
           "type": [
@@ -641,6 +654,10 @@
         },
         "self_improvement": {
           "description": "Gateway-authoritative eligibility for the API-only self-improvement\nmodel selectors.",
+          "type": "boolean",
+          "default": false
+        },
+        "speech_generation": {
           "type": "boolean",
           "default": false
         },

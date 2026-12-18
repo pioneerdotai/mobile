@@ -261,6 +261,9 @@ const localizeItem = (item: ItemView, content: TimelineItemPresentation): Timeli
                 generatedImages: content.attachments?.flatMap((part) =>
                     part.kind === 'image' && part.artifact ? [part.artifact] : [],
                 ),
+                generatedAudio: content.attachments?.flatMap((part) =>
+                    part.kind === 'audio' && part.artifact ? [part.artifact] : [],
+                ),
                 generatedVideos: content.attachments?.flatMap((part) =>
                     part.kind === 'video' && part.artifact ? [part.artifact] : [],
                 ),

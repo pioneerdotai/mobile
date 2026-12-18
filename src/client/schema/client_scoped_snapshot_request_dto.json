@@ -874,6 +874,7 @@
         "chat",
         "image",
         "video",
+        "speech",
         "embeddings",
         "transcription"
       ]

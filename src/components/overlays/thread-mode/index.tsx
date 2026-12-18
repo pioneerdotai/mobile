@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { BottomSheetModal, BottomSheetScrollView } from '@gorhom/bottom-sheet';
 import {
+    AudioLines,
     Image as ImageIcon,
     Infinity as InfinityIcon,
     MessageCircle,
@@ -102,6 +103,7 @@ const ThreadModeSwitcherSheet = () => {
                             Chat: MessageCircle,
                             Image: ImageIcon,
                             Video,
+                            Speech: AudioLines,
                         }[mode];
                         const label = t(`mode${mode}Label` as const);
                         const description = t(`mode${mode}Description` as const);

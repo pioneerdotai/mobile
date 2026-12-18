@@ -16,9 +16,15 @@ import {
     TIMELINE_AVATAR_RAIL_WIDTH_UNITS,
 } from '../timeline-grouping';
 
-const MediaFrame = ({ children }: { children: ReactNode }) => (
+export const MediaFrame = ({
+    children,
+    speech = false,
+}: {
+    children: ReactNode;
+    speech?: boolean;
+}) => (
     <View style={styles.column}>
-        <View style={styles.frame}>{children}</View>
+        <View style={speech ? styles.speech : styles.video}>{children}</View>
     </View>
 );
 
@@ -38,7 +44,7 @@ export const VideoTile = ({ onPlay }: { onPlay: () => void }) => {
     );
 };
 
-export const MediaSkeleton = () => {
+export const MediaSkeleton = ({ speech = false }: { speech?: boolean }) => {
     const { t } = useTranslation('threads');
     const reducedMotion = useReducedMotion();
     const opacity = useSharedValue(1);
@@ -56,33 +62,36 @@ export const MediaSkeleton = () => {
             accessibilityLabel={t('timelineRunning')}
             style={styles.pending}
         >
-            <MediaFrame>
+            <MediaFrame speech={speech}>
                 <Animated.View style={[styles.surface, { opacity }]} />
             </MediaFrame>
         </View>
     );
 };
 
-const styles = StyleSheet.create((theme) => ({
-    pending: { paddingVertical: theme.space(TIMELINE_AGENT_MESSAGE_VERTICAL_PADDING_UNITS) },
-    // Measure 75% before the avatar rail, then shrink to the message body on narrow screens.
-    column: {
-        flexDirection: 'row',
-        marginLeft: -theme.space(TIMELINE_AVATAR_RAIL_WIDTH_UNITS),
-    },
-    frame: {
+const styles = StyleSheet.create((theme) => {
+    const frame = {
         marginLeft: theme.space(TIMELINE_AVATAR_RAIL_WIDTH_UNITS),
         width: '75%',
         flexShrink: 1,
-        aspectRatio: 4 / 3,
         borderRadius: theme.radius['2xl'],
         overflow: 'hidden',
-    },
-    surface: { flex: 1, backgroundColor: theme.colors.muted },
-    play: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: theme.colors.muted,
-    },
-}));
+    } as const;
+    return {
+        pending: { paddingVertical: theme.space(TIMELINE_AGENT_MESSAGE_VERTICAL_PADDING_UNITS) },
+        // Measure 75% before the avatar rail, then shrink to the message body on narrow screens.
+        column: {
+            flexDirection: 'row',
+            marginLeft: -theme.space(TIMELINE_AVATAR_RAIL_WIDTH_UNITS),
+        },
+        video: { ...frame, aspectRatio: 4 / 3 },
+        speech: { ...frame, height: 72 },
+        surface: { flex: 1, backgroundColor: theme.colors.muted },
+        play: {
+            flex: 1,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: theme.colors.muted,
+        },
+    };
+});

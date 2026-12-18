@@ -11,6 +11,7 @@ import {
 import { KeyboardController } from 'react-native-keyboard-controller';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import {
+    AudioLines,
     ArrowUp,
     Box as PluginIcon,
     AtSign,
@@ -83,6 +84,7 @@ type ThreadComposerProps = {
     canStopTurn: boolean;
     turnCancelling: boolean;
     composerMode: ThreadMode;
+    speechSettings?: { voice: string; accessibilityLabel: string; onOpen: () => void };
     modePolicy?: import('@/client/generated/composer_publication').ComposerModePolicy;
     modeLabel: string;
     modeAccessibilityLabel: string;
@@ -159,6 +161,57 @@ const VOICE_CANCEL_COLOR = '#DC2626';
 
 type VoiceGestureState = 'idle' | 'recording' | 'cancel';
 
+const ComposerPickerButton = ({
+    label,
+    accessibilityLabel,
+    effort,
+    loading = false,
+    disabled,
+    onPress,
+}: {
+    label: string;
+    accessibilityLabel: string;
+    effort?: string | null;
+    loading?: boolean;
+    disabled: boolean;
+    onPress: () => void;
+}) => {
+    const { theme } = useUnistyles();
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            disabled={disabled}
+            onPress={onPress}
+            style={({ pressed }) => [
+                styles.modelButton,
+                disabled ? styles.modelButtonDisabled : null,
+                pressed && !disabled ? styles.modelButtonPressed : null,
+            ]}
+        >
+            {loading ? (
+                <Spinner size={theme.space(3.5)} color={theme.colors.textMuted} />
+            ) : (
+                <HStack style={styles.modelButtonLabelWrap}>
+                    <Text numberOfLines={1} style={styles.modelButtonText}>
+                        {label}
+                    </Text>
+                    {effort ? (
+                        <Text numberOfLines={1} style={styles.modelButtonEffortText}>
+                            {effort}
+                        </Text>
+                    ) : null}
+                    <ChevronDown
+                        size={theme.space(4.5)}
+                        opacity={0.6}
+                        color={theme.colors.typography}
+                    />
+                </HStack>
+            )}
+        </Pressable>
+    );
+};
+
 export const ThreadComposer = ({
     value,
     placeholder,
@@ -176,6 +229,7 @@ export const ThreadComposer = ({
     canStopTurn,
     turnCancelling,
     composerMode,
+    speechSettings,
     modePolicy,
     modeLabel,
     modeAccessibilityLabel,
@@ -238,7 +292,7 @@ export const ThreadComposer = ({
 }: ThreadComposerProps) => {
     const allowsTools = modePolicy?.allows_tools ?? composerMode === 'Agent';
     const showsPermissions = modePolicy?.shows_permissions ?? allowsTools;
-    const allowsAttachments = modePolicy?.allows_attachments ?? true;
+    const allowsAttachments = modePolicy?.allows_attachments ?? composerMode !== 'Speech';
     const allowsSteering = modePolicy?.allows_steering ?? (allowsTools || messageMode);
     const { theme, rt } = useUnistyles();
     const [voiceMode, setVoiceMode] = useState(false);
@@ -724,52 +778,26 @@ export const ThreadComposer = ({
                                                     </HStack>
                                                 </Pressable>
                                             ) : null}
-                                            <Pressable
-                                                accessibilityRole="button"
+                                            <ComposerPickerButton
                                                 accessibilityLabel={
                                                     modelSelectionAccessibilityLabel
                                                 }
-                                                disabled={modelSelectionDisabled}
+                                                label={modelSelectionLabel}
+                                                effort={modelSelectionEffortLabel}
+                                                loading={modelSelectionLoading}
                                                 onPress={onOpenModelSelector}
-                                                style={({ pressed }) => [
-                                                    styles.modelButton,
-                                                    modelSelectionDisabled
-                                                        ? styles.modelButtonDisabled
-                                                        : null,
-                                                    pressed && !modelSelectionDisabled
-                                                        ? styles.modelButtonPressed
-                                                        : null,
-                                                ]}
-                                            >
-                                                {modelSelectionLoading ? (
-                                                    <Spinner
-                                                        size={theme.space(3.5)}
-                                                        color={theme.colors.textMuted}
-                                                    />
-                                                ) : (
-                                                    <HStack style={styles.modelButtonLabelWrap}>
-                                                        <Text
-                                                            numberOfLines={1}
-                                                            style={styles.modelButtonText}
-                                                        >
-                                                            {modelSelectionLabel}
-                                                        </Text>
-                                                        {modelSelectionEffortLabel ? (
-                                                            <Text
-                                                                numberOfLines={1}
-                                                                style={styles.modelButtonEffortText}
-                                                            >
-                                                                {modelSelectionEffortLabel}
-                                                            </Text>
-                                                        ) : null}
-                                                        <ChevronDown
-                                                            size={theme.space(4.5)}
-                                                            opacity={0.6}
-                                                            color={theme.colors.typography}
-                                                        />
-                                                    </HStack>
-                                                )}
-                                            </Pressable>
+                                                disabled={modelSelectionDisabled}
+                                            />
+                                            {composerMode === 'Speech' && speechSettings ? (
+                                                <ComposerPickerButton
+                                                    accessibilityLabel={
+                                                        speechSettings.accessibilityLabel
+                                                    }
+                                                    label={speechSettings.voice}
+                                                    onPress={speechSettings.onOpen}
+                                                    disabled={modelSelectionDisabled}
+                                                />
+                                            ) : null}
                                         </>
                                     ) : null}
                                 </HStack>
@@ -915,6 +943,8 @@ const ComposerModeIcon = ({
             return <InfinityIcon size={size} color={color} />;
         case 'Chat':
             return <MessageCircle size={size} color={color} />;
+        case 'Speech':
+            return <AudioLines size={size} color={color} />;
         case 'Video':
             return <Video size={size} color={color} />;
         case 'Image':
@@ -1381,6 +1411,7 @@ const styles = StyleSheet.create((theme, rt) => ({
         gap: theme.space(1),
     },
     modelButtonText: {
+        opacity: 0.6,
         minWidth: 0,
         flexShrink: 1,
         color: theme.colors.typography,

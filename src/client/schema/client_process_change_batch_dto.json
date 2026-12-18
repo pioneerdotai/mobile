@@ -2667,6 +2667,7 @@
         "chat",
         "image",
         "video",
+        "speech",
         "embeddings",
         "transcription"
       ]
@@ -3693,7 +3694,8 @@
             "Message",
             "Agent",
             "Image",
-            "Video"
+            "Video",
+            "Speech"
           ]
         },
         {

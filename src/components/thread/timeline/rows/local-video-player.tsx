@@ -2,12 +2,16 @@ import { useEffect } from 'react';
 import { StyleSheet, useWindowDimensions } from 'react-native';
 import { useEvent } from 'expo';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { interruptSpeech } from '@/services/voice/speech-playback';
 
 // The parent unmounts this view on dismissal or when artifact access changes.
 export function LocalVideoPlayer({ uri, onError }: { uri: string; onError: () => void }) {
     const player = useVideoPlayer(uri, (instance) => {
         instance.play();
     });
+    useEffect(() => {
+        interruptSpeech();
+    }, []);
     const { width, height } = useWindowDimensions();
     const status = useEvent(player, 'statusChange')?.status ?? player.status;
     const track = useEvent(player, 'videoTrackChange')?.videoTrack ?? player.videoTrack;

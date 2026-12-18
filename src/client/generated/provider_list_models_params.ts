@@ -1,6 +1,6 @@
 /* eslint-disable */
 
-export type ModelPurpose = 'chat' | 'image' | 'video' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
 
 export interface ProviderListModelsParams {
   provider: string;

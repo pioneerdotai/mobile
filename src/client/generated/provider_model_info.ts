@@ -111,6 +111,8 @@ export interface ProviderModelCapabilities {
   min_input_images?: number | null;
   output_modalities?: string[] | null;
   reasoning?: ProviderModelReasoningCapabilities | null;
+  speech_format?: string | null;
+  speech_voices?: string[];
   streaming?: boolean | null;
   thinking?: boolean | null;
   tool_calling?: boolean | null;

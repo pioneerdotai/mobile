@@ -4,7 +4,8 @@ import { StyleSheet } from 'react-native-unistyles';
 import { Image } from 'expo-image';
 import { File } from 'expo-file-system';
 import { MediaViewer } from '../../media-viewer';
-import { VideoTile } from './media-frame';
+import { SpeechPlayer } from './speech-player';
+import { VideoTile, MediaFrame } from './media-frame';
 import { LocalVideoPlayer } from './local-video-player';
 import { nanoid } from 'nanoid';
 import { useTranslation } from 'react-i18next';
@@ -42,7 +43,15 @@ export const ArtifactMedia = (props: Props) => {
         const pending =
             capability?.request.kind !== 'failed' && capability?.request.kind !== 'ready';
         const status = pending ? (
-            <MediaLoading />
+            artifact.kind === 'audio' ? (
+                <MediaFrame speech>
+                    <View style={styles.audioLoading}>
+                        <Spinner />
+                    </View>
+                </MediaFrame>
+            ) : (
+                <MediaLoading />
+            )
         ) : (
             <BodyText>{t('artifacts:actionErrors.revoked_or_unavailable')}</BodyText>
         );
@@ -99,6 +108,7 @@ const PinnedMedia = ({
     const [open, setOpen] = useState(false);
     const [aspectRatio, setAspectRatio] = useState(1);
     const video = artifact.kind === 'video';
+    const audio = artifact.kind === 'audio';
     const shouldDownload = !!onDismiss || (video ? open : viewable);
     const { artifact_id, version_id, sha256, size_bytes } = artifact;
     const [ownedGeneration, setOwnedGeneration] = useState<number | null>(null);
@@ -108,6 +118,10 @@ const PinnedMedia = ({
 
     useEffect(() => {
         if (!shouldDownload || !version_id || uri || failed || busy) return;
+        if (audio && (!size_bytes || size_bytes > 32 * 1024 * 1024)) {
+            setFailed(true);
+            return;
+        }
         const identity = beginArtifactAction(threadId, artifact_id, version_id, 'share');
         if (!identity) {
             setFailed(true);
@@ -118,7 +132,7 @@ const PinnedMedia = ({
         const load = async () => {
             const file = await pioneerClient.artifactDownload({
                 identity,
-                operation_id: (video ? 'video-' : 'image-') + nanoid(),
+                operation_id: (video ? 'video-' : audio ? 'speech-' : 'image-') + nanoid(),
                 thread_id: threadId,
                 workspace_id: workspace,
                 artifact_id,
@@ -153,6 +167,7 @@ const PinnedMedia = ({
     }, [
         shouldDownload,
         video,
+        audio,
         busy,
         workspace,
         threadId,
@@ -199,6 +214,18 @@ const PinnedMedia = ({
     );
     if (onDismiss) return viewer;
     if (retry) return retry;
+    if (audio)
+        return (
+            <MediaFrame speech>
+                {uri && viewable ? (
+                    <SpeechPlayer uri={uri} />
+                ) : (
+                    <View style={styles.audioLoading}>
+                        <Spinner />
+                    </View>
+                )}
+            </MediaFrame>
+        );
     if (!video && !uri) return <MediaLoading />;
     return (
         <>
@@ -234,6 +261,12 @@ const PinnedMedia = ({
 };
 
 const styles = StyleSheet.create((theme) => ({
+    audioLoading: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.colors.muted,
+    },
     loading: { height: 220, alignItems: 'center', justifyContent: 'center' },
     thumbnail: {
         width: '100%',

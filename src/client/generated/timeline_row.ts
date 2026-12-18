@@ -145,7 +145,7 @@ export type ArtifactStatus = 'ready' | 'pending' | 'quarantined' | 'deleted' | '
 export type SkillPackId = string;
 export type SkillId = string;
 export type McpScopeKind = 'workspace' | 'user';
-export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
 export type TimelineReplyState = 'available' | 'deleted' | 'unavailable';
 export type AgentRouteAction =
   'send_message' | 'start_agent' | 'create_task' | 'schedule_task' | 'review_task_result' | 'deliver_result';

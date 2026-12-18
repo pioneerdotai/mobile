@@ -17,7 +17,7 @@ import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
 import {
     filterModelRows,
-    filterProviderRows,
+    filterSelectorOptions,
     modelRowDisplayName,
     modelRowSecondaryText,
     type ModelSelectorProvider,
@@ -50,7 +50,8 @@ const goBackToModelSelector = () => {
     }
 };
 
-const providerKeyExtractor = (provider: ModelSelectorProvider): string => provider.id;
+type SelectorOption = { id: string; label: string };
+const optionKeyExtractor = (option: SelectorOption): string => option.id;
 
 const modelKeyExtractor = (model: ProviderModelInfo): string => model.id;
 
@@ -94,7 +95,7 @@ export const ModelSelectorHomeScreen = () => {
 
     return (
         <ScreenScroll>
-            <VStack style={styles.card}>
+            <SelectorCard>
                 <SelectorRow
                     label={t('modelSelectorProviderLabel')}
                     value={selectedLabel(
@@ -197,7 +198,7 @@ export const ModelSelectorHomeScreen = () => {
                         />
                     </>
                 ) : null}
-            </VStack>
+            </SelectorCard>
         </ScreenScroll>
     );
 };
@@ -208,7 +209,6 @@ export const ModelSelectorProviderScreen = () => {
     const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
     const input = useComposerModelPicker();
     const composerSelectedProvider = input?.selector.selected_provider;
-    const [query, setQuery] = useState('');
     const providers = useMemo<ModelSelectorProvider[]>(
         () =>
             (input?.provider_rows ?? []).map((row) => ({
@@ -228,21 +228,55 @@ export const ModelSelectorProviderScreen = () => {
               ? t('modelSelectorProvidersFailed')
               : null,
     };
-    const rows = useMemo(() => filterProviderRows(providers, query), [providers, query]);
     const selectProvider = useCallback(
-        (provider: ModelSelectorProvider) => {
+        (provider: string) => {
             if (!input) return;
             dispatchComposerModelPicker({
                 kind: 'select_provider',
                 identity: input.identity,
-                provider: provider.id,
+                provider,
             });
             goBackToModelSelector();
         },
         [input],
     );
 
-    const renderProvider = useCallback<ListRenderItem<ModelSelectorProvider>>(
+    return (
+        <SearchableOptionList
+            options={providers}
+            selected={composerSelectedProvider}
+            onSelect={selectProvider}
+            loading={state.loading}
+            loadingLabel={t('modelSelectorLoadingProviders')}
+            error={state.error}
+            emptyLabel={t('modelSelectorNoProviders')}
+            placeholder={t('modelSelectorSearchProviders')}
+        />
+    );
+};
+
+export const SearchableOptionList = ({
+    options,
+    selected,
+    onSelect,
+    placeholder,
+    emptyLabel,
+    loading = false,
+    loadingLabel = '',
+    error = null,
+}: {
+    options: SelectorOption[];
+    selected?: string | null;
+    onSelect: (id: string) => void;
+    placeholder: string;
+    emptyLabel: string;
+    loading?: boolean;
+    loadingLabel?: string;
+    error?: string | null;
+}) => {
+    const [query, setQuery] = useState('');
+    const rows = useMemo(() => filterSelectorOptions(options, query), [options, query]);
+    const renderOption = useCallback<ListRenderItem<SelectorOption>>(
         ({ item, index }) => (
             <Box
                 style={[
@@ -251,15 +285,15 @@ export const ModelSelectorProviderScreen = () => {
                     index === rows.length - 1 ? styles.listRowCardLast : null,
                 ]}
             >
-                <ProviderRow
-                    provider={item}
-                    selected={composerSelectedProvider === item.id}
-                    onPress={() => selectProvider(item)}
+                <SelectorOptionRow
+                    label={item.label}
+                    selected={selected === item.id}
+                    onPress={() => onSelect(item.id)}
                 />
                 {index < rows.length - 1 ? <Box style={styles.listRowSeparator} /> : null}
             </Box>
         ),
-        [composerSelectedProvider, rows.length, selectProvider],
+        [selected, rows.length, onSelect],
     );
 
     return (
@@ -267,30 +301,26 @@ export const ModelSelectorProviderScreen = () => {
             alwaysBounceVertical={false}
             contentContainerStyle={styles.listContent}
             data={rows}
-            keyExtractor={providerKeyExtractor}
+            keyExtractor={optionKeyExtractor}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
                 <ListState
-                    loading={state.loading}
-                    loadingLabel={t('modelSelectorLoadingProviders')}
-                    error={state.error}
-                    empty={!state.loading && !state.error && rows.length === 0}
-                    emptyLabel={t('modelSelectorNoProviders')}
+                    loading={loading}
+                    loadingLabel={loadingLabel}
+                    error={error}
+                    empty={!loading && !error && rows.length === 0}
+                    emptyLabel={emptyLabel}
                 />
             }
             ListHeaderComponent={
                 <ListHeader>
-                    <SearchInput
-                        value={query}
-                        placeholder={t('modelSelectorSearchProviders')}
-                        onChangeText={setQuery}
-                    />
+                    <SearchInput value={query} placeholder={placeholder} onChangeText={setQuery} />
                 </ListHeader>
             }
             maintainVisibleContentPosition={{
                 disabled: true,
             }}
-            renderItem={renderProvider}
+            renderItem={renderOption}
             showsVerticalScrollIndicator={false}
             style={styles.screen}
         />
@@ -340,7 +370,11 @@ export const ModelSelectorModelScreen = () => {
             >
                 <ModelRow
                     model={item}
-                    mediaMode={input?.purpose === 'image' || input?.purpose === 'video'}
+                    mediaMode={
+                        input?.purpose === 'image' ||
+                        input?.purpose === 'video' ||
+                        input?.purpose === 'speech'
+                    }
                     selected={composerSelectedModel === item.id}
                     onPress={() => selectModel(item)}
                 />
@@ -369,11 +403,13 @@ export const ModelSelectorModelScreen = () => {
                     emptyLabel={
                         !composerSelectedProvider
                             ? t('modelSelectorProviderRequired')
-                            : input?.purpose === 'video' && !query.trim()
-                              ? t('modelSelectorNoVideoModels')
-                              : input?.purpose === 'image' && !query.trim()
-                                ? t('modelSelectorNoImageModels')
-                                : t('modelSelectorNoModels')
+                            : input?.purpose === 'speech' && !query.trim()
+                              ? t('modelSelectorNoSpeechModels')
+                              : input?.purpose === 'video' && !query.trim()
+                                ? t('modelSelectorNoVideoModels')
+                                : input?.purpose === 'image' && !query.trim()
+                                  ? t('modelSelectorNoImageModels')
+                                  : t('modelSelectorNoModels')
                     }
                 />
             }
@@ -484,7 +520,11 @@ export const ModelSelectorReasoningEffortScreen = () => {
     );
 };
 
-const ScreenScroll = ({ children }: { children: ReactNode }) => {
+export const SelectorCard = ({ children }: { children: ReactNode }) => (
+    <VStack style={styles.card}>{children}</VStack>
+);
+
+export const ScreenScroll = ({ children }: { children: ReactNode }) => {
     return (
         <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
             {children}
@@ -497,6 +537,7 @@ const ListHeader = ({ children }: { children: ReactNode }) => {
 };
 
 type SelectorRowProps = {
+    disabled?: boolean;
     label: string;
     value: string;
     loading?: boolean;
@@ -504,11 +545,18 @@ type SelectorRowProps = {
     onPress: () => void;
 };
 
-const SelectorRow = ({ label, value, loading = false, selected, onPress }: SelectorRowProps) => {
+export const SelectorRow = ({
+    disabled,
+    label,
+    value,
+    loading = false,
+    selected,
+    onPress,
+}: SelectorRowProps) => {
     const { theme } = useUnistyles();
 
     return (
-        <Pressable accessibilityRole="button" onPress={onPress}>
+        <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}>
             <HStack style={styles.selectorRow}>
                 <Text style={styles.selectorLabel}>{label}</Text>
                 <HStack style={styles.selectorValueWrap}>
@@ -588,21 +636,21 @@ const ListState = ({
     return null;
 };
 
-const ProviderRow = ({
-    provider,
+const SelectorOptionRow = ({
+    label,
     selected,
     onPress,
 }: {
-    provider: ModelSelectorProvider;
+    label: string;
     selected: boolean;
     onPress: () => void;
 }) => {
     return (
-        <Pressable accessibilityRole="button" onPress={onPress}>
+        <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress}>
             <HStack style={styles.listRow}>
                 <VStack style={styles.modelLabelWrap}>
                     <Text numberOfLines={1} style={styles.listRowTitle}>
-                        {provider.label}
+                        {label}
                     </Text>
                 </VStack>
                 {selected ? <Check /> : null}

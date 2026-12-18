@@ -6,4 +6,5 @@ export const THREAD_MODE_OPTIONS: readonly ThreadMode[] = [
     'Chat',
     'Image',
     'Video',
+    'Speech',
 ];

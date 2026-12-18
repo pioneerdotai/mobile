@@ -815,7 +815,7 @@ const TimelineRowRenderer = ({
     onOpenTaskThread?: (row: Extract<TimelineRow, { type: 'task-anchor' }>) => void;
     onToggleExpanded: () => void;
 }) => {
-    if (row.mediaPlaceholder) return <MediaSkeleton />;
+    if (row.mediaPlaceholder) return <MediaSkeleton speech={row.mediaPlaceholder === 'speech'} />;
     switch (row.type) {
         case 'user-message':
             return (

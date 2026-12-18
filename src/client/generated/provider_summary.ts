@@ -20,6 +20,7 @@ export interface ProviderSummaryCapabilities {
    * model selectors.
    */
   self_improvement?: boolean;
+  speech_generation?: boolean;
   transcription?: boolean;
   video_generation?: boolean;
   [k: string]: unknown;

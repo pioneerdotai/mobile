@@ -1,3 +1,4 @@
+import { interruptSpeech } from './speech-playback';
 import { composerOperationPlan } from '@/client/composer';
 import type { ComposerOperationIdentity } from '@/client/generated/composer_publication';
 import { AudioManager, AudioRecorder, type AudioEventSubscription } from 'react-native-audio-api';
@@ -188,6 +189,7 @@ export class MobileVoiceCaptureSession {
     }
 
     async start(): Promise<void> {
+        interruptSpeech();
         await this.startRecorder();
         if (this.ending) return;
         this.currentInputRouteKey = await getCurrentInputRouteKey();

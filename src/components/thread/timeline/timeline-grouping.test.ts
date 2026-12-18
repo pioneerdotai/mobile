@@ -444,6 +444,23 @@ describe('child media generation', () => {
         }
     });
 
+    it('shows the compact skeleton only until the speech artifact arrives', () => {
+        const input = prompt('Speech');
+        const running = work('running', 'running');
+        const audio = timelineRow({
+            type: 'assistant-message',
+            key: 'result',
+            turnId: 'clip',
+            taskTimeline: true,
+            text: 'speech.mp3',
+            generatedAudio: [{ display_name: 'speech.mp3' }],
+        });
+        expect(withMediaPlaceholders([input, running], null, true)[1].mediaPlaceholder).toBe(
+            'speech',
+        );
+        expect(withMediaPlaceholders([input, running, audio], null, true)[1]).toBe(running);
+    });
+
     it('keeps the avatar aligned when the video replaces the skeleton', () => {
         const input = prompt('Video');
         const running = work('running', 'running');

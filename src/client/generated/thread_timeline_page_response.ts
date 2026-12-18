@@ -10,7 +10,7 @@ export type TimelineBlockKind =
       itemId?: string | null;
       kind: 'user_message';
       mentions?: TurnMention[];
-      mode?: ('Message' | 'Agent' | 'Image' | 'Video') | 'Chat';
+      mode?: ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
       reply?: TimelineReplySummary | null;
       revision?: number;
       route?: SafeRouteProvenance | null;
@@ -37,8 +37,11 @@ export type TimelineBlockKind =
       htmlPublications?: HtmlPublication[];
       itemId: string;
       kind: 'assistant_message';
-      outputs?: ArtifactRef[];
       markdown?: MarkdownDocument | null;
+      /**
+       * Ordered, version-pinned outputs of this exact final answer.
+       */
+      outputs?: ArtifactRef[];
       route?: SafeRouteProvenance | null;
       status?: 'running' | 'completed' | 'blocked' | 'failed' | 'cancelled';
       text: string;
@@ -188,6 +191,11 @@ export type AgentIdentityId = string;
 export type AgentIdentitySourceKind = 'native_agent' | 'cli_runtime_instance' | 'ephemeral';
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type UserInput =
+  | {
+      type: 'speechVoice';
+      voice: string;
+      [k: string]: unknown;
+    }
   | {
       attachment: AppContextAttachment;
       type: 'appContext';

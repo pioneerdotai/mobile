@@ -58,6 +58,7 @@ import { useActiveThread } from '@/hooks/use-active-thread';
 import { useGateway } from '@/hooks/use-gateway';
 import { useThreadTimelineBlocksQuery } from '@/hooks/use-thread-timeline-blocks-query';
 import { composerSubmissionPlanForProvider } from '@/services/providers/cli-runtime';
+import { speechSelection } from '@/services/providers/model-selector';
 import { useThreadPresentation } from '@/hooks/use-thread-presentation';
 import { projectAgentActionCapabilities } from '@/services/threads/agent-capabilities';
 import type { TimelineRow } from '@/services/threads/conversation/timeline';
@@ -206,14 +207,17 @@ const ThreadScreen = ({
     const messageMode = policy ? !policy.uses_model : composerSelectedMode === 'Message';
     const agentMode = policy?.allows_tools ?? composerSelectedMode === 'Agent';
     const allowsSteering = policy?.allows_steering ?? (agentMode || messageMode);
-    const allowsAttachments = policy?.allows_attachments ?? true;
+    const speechMode = composerSelectedMode === 'Speech';
+    const allowsAttachments = policy?.allows_attachments ?? !speechMode;
+    const speech = speechMode ? speechSelection(composerPublication) : null;
     const showsPermissions = policy?.shows_permissions ?? agentMode;
     const askMode = composerSelectedMode === 'Chat';
     const videoMode = composerSelectedMode === 'Video';
     const imageMode = composerSelectedMode === 'Image';
     const invalidImageAttachment =
-        (imageMode || videoMode) &&
-        composerAttachments.some((attachment) => attachment.kind !== 'Image');
+        (speechMode && composerAttachments.length > 0) ||
+        ((imageMode || videoMode) &&
+            composerAttachments.some((attachment) => attachment.kind !== 'Image'));
     const composerModeLabel = t(`mode${composerSelectedMode ?? 'Message'}Label` as const);
     const renderedComposerSubmissionPlan = useMemo(
         () =>
@@ -749,7 +753,7 @@ const ThreadScreen = ({
         voiceStatus,
     });
     const voiceReady = voiceAvailability.kind === 'ready';
-    const voiceVisible = voiceReady;
+    const voiceVisible = voiceReady && !speechMode;
     const voiceEnabled = Boolean(
         !askRuntimeUnavailable &&
         !invalidImageAttachment &&
@@ -759,7 +763,7 @@ const ThreadScreen = ({
         (messageMode || modelSelectionComplete) &&
         activeWorkspaceId &&
         visibleThreadId &&
-        voiceReady,
+        voiceVisible,
     );
 
     const activeRuntimeSelection = composerPublication?.runtime_selection;
@@ -1428,13 +1432,15 @@ const ThreadScreen = ({
                                 preparingSend={composerPublication?.preparing_send ?? null}
                                 preparingSendLabel={t('composerPreparingSend')}
                                 placeholder={
-                                    videoMode
-                                        ? t('videoPlaceholder')
-                                        : imageMode
-                                          ? t('imagePlaceholder')
-                                          : askMode
-                                            ? t('askPlaceholder')
-                                            : t('inputPlaceholder')
+                                    speechMode
+                                        ? t('speechPlaceholder')
+                                        : videoMode
+                                          ? t('videoPlaceholder')
+                                          : imageMode
+                                            ? t('imagePlaceholder')
+                                            : askMode
+                                              ? t('askPlaceholder')
+                                              : t('inputPlaceholder')
                                 }
                                 sendLabel={t('sendMessage')}
                                 stopLabel={t('stopTurn')}
@@ -1445,7 +1451,7 @@ const ThreadScreen = ({
                                     canSend &&
                                     !askRuntimeUnavailable &&
                                     !invalidImageAttachment &&
-                                    (!videoMode || !!composerText.trim())
+                                    (!(videoMode || speechMode) || !!composerText.trim())
                                 }
                                 canSteerTurn={canSteerCliRuntimeTurn}
                                 steering={steering}
@@ -1454,6 +1460,17 @@ const ThreadScreen = ({
                                 turnCancelling={turnCancelling}
                                 composerMode={composerSelectedMode}
                                 modePolicy={policy}
+                                speechSettings={
+                                    speech
+                                        ? {
+                                              voice: speech.voice,
+                                              accessibilityLabel:
+                                                  t('speechSettings') + ', ' + speech.voice,
+                                              onOpen: () =>
+                                                  router.push({ pathname: '/speech-settings' }),
+                                          }
+                                        : undefined
+                                }
                                 modeLabel={composerModeLabel}
                                 modeAccessibilityLabel={composerModeLabel}
                                 modeSwitcherDisabled={composerDisabled}
@@ -1463,7 +1480,9 @@ const ThreadScreen = ({
                                     voiceResultError ??
                                     steerError ??
                                     (invalidImageAttachment
-                                        ? t('imageFilesOnly')
+                                        ? speechMode
+                                            ? t('speechTextOnly')
+                                            : t('imageFilesOnly')
                                         : askRuntimeUnavailable
                                           ? t('askRuntimeUnavailable')
                                           : composerError)
