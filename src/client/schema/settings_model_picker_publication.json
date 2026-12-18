@@ -230,6 +230,22 @@
             "null"
           ]
         },
+        "max_input_images": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "min_input_images": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
         "output_modalities": {
           "type": [
             "array",
@@ -248,6 +264,18 @@
               "type": "null"
             }
           ]
+        },
+        "speech_format": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "speech_voices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "streaming": {
           "type": [
@@ -268,6 +296,13 @@
           ]
         },
         "transcription": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "video_first_frame": {
+          "description": "A single source photo can anchor the opening frame of a video.",
           "type": [
             "boolean",
             "null"
@@ -506,6 +541,9 @@
           "type": "string",
           "enum": [
             "Chat",
+            "Image",
+            "Video",
+            "Speech",
             "Compaction",
             "SelfImprovement",
             "Embeddings",
@@ -629,12 +667,24 @@
           "type": "boolean",
           "default": false
         },
+        "image_generation": {
+          "type": "boolean",
+          "default": false
+        },
         "self_improvement": {
           "description": "Gateway-authoritative eligibility for the API-only self-improvement\nmodel selectors.",
           "type": "boolean",
           "default": false
         },
+        "speech_generation": {
+          "type": "boolean",
+          "default": false
+        },
         "transcription": {
+          "type": "boolean",
+          "default": false
+        },
+        "video_generation": {
           "type": "boolean",
           "default": false
         }

@@ -1,3 +1,4 @@
+import { isStandaloneMedia } from './timeline-media';
 import type { TimelineGroup } from '@/client/generated/timeline_snapshot';
 import type { TimelineRow } from '@/services/threads/conversation/timeline';
 import type { TurnAuthorSnapshot } from '@/client/generated/timeline_row';
@@ -193,6 +194,9 @@ export const isCurrentPrincipalUserMessage = (
 };
 
 const timelineAvatarGroupBottomInsetUnits = (row: TimelineRow): number => {
+    if (row.mediaPlaceholder || (row.type === 'assistant-message' && isStandaloneMedia(row))) {
+        return TIMELINE_AGENT_MESSAGE_VERTICAL_PADDING_UNITS;
+    }
     switch (row.type) {
         case 'user-message':
             return TIMELINE_GROUP_VERTICAL_PADDING_UNITS;

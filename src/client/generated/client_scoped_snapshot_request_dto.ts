@@ -267,10 +267,10 @@ export type ProviderCollection =
   | {
       kind: 'models';
       provider: string;
-      purpose: ProviderModelKind;
+      purpose: ModelPurpose;
       [k: string]: unknown;
     };
-export type ProviderModelKind = 'chat' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
 export type SkillId = string;
 export type SettingsPage = 'general' | 'remote_access' | 'voice' | 'memory' | 'self_improvement';
 

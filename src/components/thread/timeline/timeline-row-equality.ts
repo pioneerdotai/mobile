@@ -19,6 +19,7 @@ export const timelineRowsAreEqual = (previous: TimelineRow, next: TimelineRow): 
     }
 
     return (
+        previous.mediaPlaceholder === next.mediaPlaceholder &&
         rowDisplayedIdentity(previous) === rowDisplayedIdentity(next) &&
         rowTurnId(previous) === rowTurnId(next) &&
         rowElapsedLabel(previous) === rowElapsedLabel(next) &&

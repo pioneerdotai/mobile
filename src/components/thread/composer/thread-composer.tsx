@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image as Thumbnail } from 'expo-image';
+import { MediaViewer } from '../media-viewer';
 import * as Haptics from 'expo-haptics';
 import {
     Platform,
@@ -9,6 +11,7 @@ import {
 import { KeyboardController } from 'react-native-keyboard-controller';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import {
+    AudioLines,
     ArrowUp,
     Box as PluginIcon,
     AtSign,
@@ -17,6 +20,7 @@ import {
     File,
     FileAudio,
     FileVideo,
+    Video,
     Image,
     Infinity as InfinityIcon,
     Keyboard as KeyboardIcon,
@@ -46,7 +50,7 @@ import type {
     ThreadMode,
     TurnPermissionMode,
 } from '@/client';
-import type { ComposerPreparingSend } from '@/client/generated/composer_publication';
+import type { ArtifactRef, ComposerPreparingSend } from '@/client/generated/composer_publication';
 import { McpIcon } from '@/components/icons/mcp-icon';
 import { ComposerMentionSheet } from '@/components/overlays/composer-mentions';
 import { Box } from '@/components/primitives/box';
@@ -80,6 +84,8 @@ type ThreadComposerProps = {
     canStopTurn: boolean;
     turnCancelling: boolean;
     composerMode: ThreadMode;
+    speechSettings?: { voice: string; accessibilityLabel: string; onOpen: () => void };
+    modePolicy?: import('@/client/generated/composer_publication').ComposerModePolicy;
     modeLabel: string;
     modeAccessibilityLabel: string;
     modeSwitcherDisabled: boolean;
@@ -91,6 +97,7 @@ type ThreadComposerProps = {
     selectedMentions: ComposerMentionSelection[];
     mentionCandidates: ComposerMentionCandidate[];
     attachments: ComposerAttachment[];
+    onPreviewImage?: (image: ArtifactRef) => void;
     capabilities: ComposerCapability[];
     skillChips: ComposerSkillChip[];
     attachmentsEnabled: boolean;
@@ -154,6 +161,57 @@ const VOICE_CANCEL_COLOR = '#DC2626';
 
 type VoiceGestureState = 'idle' | 'recording' | 'cancel';
 
+const ComposerPickerButton = ({
+    label,
+    accessibilityLabel,
+    effort,
+    loading = false,
+    disabled,
+    onPress,
+}: {
+    label: string;
+    accessibilityLabel: string;
+    effort?: string | null;
+    loading?: boolean;
+    disabled: boolean;
+    onPress: () => void;
+}) => {
+    const { theme } = useUnistyles();
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            disabled={disabled}
+            onPress={onPress}
+            style={({ pressed }) => [
+                styles.modelButton,
+                disabled ? styles.modelButtonDisabled : null,
+                pressed && !disabled ? styles.modelButtonPressed : null,
+            ]}
+        >
+            {loading ? (
+                <Spinner size={theme.space(3.5)} color={theme.colors.textMuted} />
+            ) : (
+                <HStack style={styles.modelButtonLabelWrap}>
+                    <Text numberOfLines={1} style={styles.modelButtonText}>
+                        {label}
+                    </Text>
+                    {effort ? (
+                        <Text numberOfLines={1} style={styles.modelButtonEffortText}>
+                            {effort}
+                        </Text>
+                    ) : null}
+                    <ChevronDown
+                        size={theme.space(4.5)}
+                        opacity={0.6}
+                        color={theme.colors.typography}
+                    />
+                </HStack>
+            )}
+        </Pressable>
+    );
+};
+
 export const ThreadComposer = ({
     value,
     placeholder,
@@ -171,6 +229,8 @@ export const ThreadComposer = ({
     canStopTurn,
     turnCancelling,
     composerMode,
+    speechSettings,
+    modePolicy,
     modeLabel,
     modeAccessibilityLabel,
     modeSwitcherDisabled,
@@ -180,6 +240,7 @@ export const ThreadComposer = ({
     editTarget,
     mentionCandidates,
     attachments,
+    onPreviewImage,
     capabilities,
     skillChips,
     attachmentsEnabled,
@@ -229,6 +290,10 @@ export const ThreadComposer = ({
     onVoiceCommit,
     onVoiceCancel,
 }: ThreadComposerProps) => {
+    const allowsTools = modePolicy?.allows_tools ?? composerMode === 'Agent';
+    const showsPermissions = modePolicy?.shows_permissions ?? allowsTools;
+    const allowsAttachments = modePolicy?.allows_attachments ?? composerMode !== 'Speech';
+    const allowsSteering = modePolicy?.allows_steering ?? (allowsTools || messageMode);
     const { theme, rt } = useUnistyles();
     const [voiceMode, setVoiceMode] = useState(false);
     const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
@@ -258,15 +323,16 @@ export const ThreadComposer = ({
     const { composerTextEmpty, hasComposerPayload } = resolveThreadComposerDraftPresence(
         value,
         attachments.length,
-        messageMode ? 0 : capabilities.length,
-        messageMode ? 0 : skillChips.length,
+        allowsTools ? capabilities.length : 0,
+        allowsTools ? skillChips.length : 0,
     );
     const canSubmit = hasComposerPayload && canSend && !disabled && !sending;
     const { primaryAction, actionDisabled, actionLoading, activeVoiceMode, voiceModeDisabled } =
         resolveThreadComposerActionState({
             voiceMode,
             messageMode,
-            composerTextEmpty,
+            composerTextEmpty:
+                composerTextEmpty && !(composerMode === 'Image' && attachments.length > 0),
             modelSelectionComplete,
             disabled,
             sending,
@@ -288,7 +354,7 @@ export const ThreadComposer = ({
     const hasAttachmentChips =
         attachmentsEnabled &&
         (attachments.length > 0 ||
-            (!messageMode && (capabilities.length > 0 || skillChips.length > 0)));
+            (allowsTools && (capabilities.length > 0 || skillChips.length > 0)));
     const steerDisabled = !canSteerTurn || disabled || steering;
     const permissionSelectionDisabled = disabled || sending || hasInFlightTurn;
     const voiceActive = voiceGesture !== 'idle';
@@ -581,8 +647,9 @@ export const ThreadComposer = ({
                         {hasAttachmentChips ? (
                             <ComposerChipRail
                                 attachments={attachments}
-                                capabilities={messageMode ? [] : capabilities}
-                                skillChips={messageMode ? [] : skillChips}
+                                onPreviewImage={onPreviewImage}
+                                capabilities={allowsTools ? capabilities : []}
+                                skillChips={allowsTools ? skillChips : []}
                                 disabled={disabled || sending}
                                 onRemoveAttachment={onRemoveAttachment}
                                 onRemoveCapability={onRemoveCapability}
@@ -640,7 +707,7 @@ export const ThreadComposer = ({
                             )}
                             <HStack style={styles.bottomContainer}>
                                 <HStack style={styles.leftActions}>
-                                    {attachmentsEnabled ? (
+                                    {attachmentsEnabled && allowsAttachments ? (
                                         <Pressable
                                             accessibilityRole="button"
                                             accessibilityLabel={attachmentMenuAccessibilityLabel}
@@ -679,82 +746,58 @@ export const ThreadComposer = ({
                                     ) : null}
                                     {!messageMode ? (
                                         <>
-                                            <Pressable
-                                                accessibilityRole="button"
-                                                accessibilityLabel={
-                                                    selectedPermissionOption.description
-                                                }
-                                                disabled={permissionSelectionDisabled}
-                                                onPress={openPermissionModeSelector}
-                                                style={({ pressed }) => [
-                                                    styles.permissionButton,
-                                                    permissionSelectionDisabled
-                                                        ? styles.modelButtonDisabled
-                                                        : null,
-                                                    pressed && !permissionSelectionDisabled
-                                                        ? styles.modelButtonPressed
-                                                        : null,
-                                                ]}
-                                            >
-                                                <HStack style={styles.permissionButtonContent}>
-                                                    <PermissionModeIcon
-                                                        mode={selectedPermissionOption.mode}
-                                                        size={theme.space(4.5)}
-                                                        color={theme.colors.typography}
-                                                    />
-                                                    <ChevronDown
-                                                        size={theme.space(4.5)}
-                                                        opacity={0.6}
-                                                        color={theme.colors.typography}
-                                                    />
-                                                </HStack>
-                                            </Pressable>
-                                            <Pressable
-                                                accessibilityRole="button"
-                                                accessibilityLabel={
-                                                    modelSelectionAccessibilityLabel
-                                                }
-                                                disabled={modelSelectionDisabled}
-                                                onPress={onOpenModelSelector}
-                                                style={({ pressed }) => [
-                                                    styles.modelButton,
-                                                    modelSelectionDisabled
-                                                        ? styles.modelButtonDisabled
-                                                        : null,
-                                                    pressed && !modelSelectionDisabled
-                                                        ? styles.modelButtonPressed
-                                                        : null,
-                                                ]}
-                                            >
-                                                {modelSelectionLoading ? (
-                                                    <Spinner
-                                                        size={theme.space(3.5)}
-                                                        color={theme.colors.textMuted}
-                                                    />
-                                                ) : (
-                                                    <HStack style={styles.modelButtonLabelWrap}>
-                                                        <Text
-                                                            numberOfLines={1}
-                                                            style={styles.modelButtonText}
-                                                        >
-                                                            {modelSelectionLabel}
-                                                        </Text>
-                                                        {modelSelectionEffortLabel ? (
-                                                            <Text
-                                                                numberOfLines={1}
-                                                                style={styles.modelButtonEffortText}
-                                                            >
-                                                                {modelSelectionEffortLabel}
-                                                            </Text>
-                                                        ) : null}
+                                            {showsPermissions ? (
+                                                <Pressable
+                                                    accessibilityRole="button"
+                                                    accessibilityLabel={
+                                                        selectedPermissionOption.description
+                                                    }
+                                                    disabled={permissionSelectionDisabled}
+                                                    onPress={openPermissionModeSelector}
+                                                    style={({ pressed }) => [
+                                                        styles.permissionButton,
+                                                        permissionSelectionDisabled
+                                                            ? styles.modelButtonDisabled
+                                                            : null,
+                                                        pressed && !permissionSelectionDisabled
+                                                            ? styles.modelButtonPressed
+                                                            : null,
+                                                    ]}
+                                                >
+                                                    <HStack style={styles.permissionButtonContent}>
+                                                        <PermissionModeIcon
+                                                            mode={selectedPermissionOption.mode}
+                                                            size={theme.space(4.5)}
+                                                            color={theme.colors.typography}
+                                                        />
                                                         <ChevronDown
                                                             size={theme.space(4.5)}
                                                             opacity={0.6}
                                                             color={theme.colors.typography}
                                                         />
                                                     </HStack>
-                                                )}
-                                            </Pressable>
+                                                </Pressable>
+                                            ) : null}
+                                            <ComposerPickerButton
+                                                accessibilityLabel={
+                                                    modelSelectionAccessibilityLabel
+                                                }
+                                                label={modelSelectionLabel}
+                                                effort={modelSelectionEffortLabel}
+                                                loading={modelSelectionLoading}
+                                                onPress={onOpenModelSelector}
+                                                disabled={modelSelectionDisabled}
+                                            />
+                                            {composerMode === 'Speech' && speechSettings ? (
+                                                <ComposerPickerButton
+                                                    accessibilityLabel={
+                                                        speechSettings.accessibilityLabel
+                                                    }
+                                                    label={speechSettings.voice}
+                                                    onPress={speechSettings.onOpen}
+                                                    disabled={modelSelectionDisabled}
+                                                />
+                                            ) : null}
                                         </>
                                     ) : null}
                                 </HStack>
@@ -780,7 +823,7 @@ export const ThreadComposer = ({
                                             )}
                                         </Pressable>
                                     ) : null}
-                                    {actionIsStop && canSteerTurn ? (
+                                    {actionIsStop && allowsSteering && canSteerTurn ? (
                                         <Pressable
                                             accessibilityRole="button"
                                             accessibilityLabel={steerLabel}
@@ -900,6 +943,12 @@ const ComposerModeIcon = ({
             return <InfinityIcon size={size} color={color} />;
         case 'Chat':
             return <MessageCircle size={size} color={color} />;
+        case 'Speech':
+            return <AudioLines size={size} color={color} />;
+        case 'Video':
+            return <Video size={size} color={color} />;
+        case 'Image':
+            return <Image size={size} color={color} />;
         case 'Message':
             return <Users size={size} color={color} />;
     }
@@ -907,6 +956,7 @@ const ComposerModeIcon = ({
 
 type ComposerChipRailProps = {
     attachments: ComposerAttachment[];
+    onPreviewImage?: ThreadComposerProps['onPreviewImage'];
     capabilities: ComposerCapability[];
     skillChips: ComposerSkillChip[];
     disabled: boolean;
@@ -917,6 +967,7 @@ type ComposerChipRailProps = {
 
 const ComposerChipRail = ({
     attachments,
+    onPreviewImage,
     capabilities,
     skillChips,
     disabled,
@@ -936,6 +987,7 @@ const ComposerChipRail = ({
                 <ComposerAttachmentChip
                     key={attachment.path}
                     attachment={attachment}
+                    onPreviewImage={onPreviewImage}
                     disabled={disabled}
                     onRemove={() => onRemoveAttachment(attachment.path)}
                 />
@@ -962,10 +1014,12 @@ const ComposerChipRail = ({
 
 const ComposerAttachmentChip = ({
     attachment,
+    onPreviewImage,
     disabled,
     onRemove,
 }: {
     attachment: ComposerAttachment;
+    onPreviewImage?: ThreadComposerProps['onPreviewImage'];
     disabled: boolean;
     onRemove: () => void;
 }) => {
@@ -974,7 +1028,9 @@ const ComposerAttachmentChip = ({
     const failed =
         typeof attachment.upload_state === 'object' && 'Failed' in attachment.upload_state;
     const uploaded =
-        typeof attachment.upload_state === 'object' && 'Uploaded' in attachment.upload_state;
+        typeof attachment.upload_state === 'object' && 'Uploaded' in attachment.upload_state
+            ? attachment.upload_state.Uploaded.artifact
+            : null;
     const Icon = uploading
         ? Loader
         : failed
@@ -991,10 +1047,27 @@ const ComposerAttachmentChip = ({
     const iconColor = failed ? theme.colors.dangerText : theme.colors.typography;
     const label = attachment.file_name.trim() || attachment.path;
 
-    return (
-        <HStack style={styles.chip}>
+    const [preview, setPreview] = useState(false);
+    const [thumbnailFailed, setThumbnailFailed] = useState(false);
+    const image = attachment.kind === 'Image';
+    const localUri =
+        image && /^(?:file:\/\/|content:\/\/|\/)/.test(attachment.path)
+            ? attachment.path.startsWith('/')
+                ? 'file://' + attachment.path
+                : attachment.path
+            : null;
+    const remote = image && attachment.path.startsWith('artifact://') ? uploaded : null;
+    const content = (
+        <>
             <Box style={styles.chipIconWrap}>
-                {uploading ? (
+                {localUri && attachment.upload_state === 'Local' && !thumbnailFailed ? (
+                    <Thumbnail
+                        source={{ uri: localUri }}
+                        contentFit="cover"
+                        style={styles.chipThumbnail}
+                        onError={() => setThumbnailFailed(true)}
+                    />
+                ) : uploading ? (
                     <Spinner size={theme.space(3)} color={theme.colors.textMuted} />
                 ) : (
                     <Icon size={theme.space(3.5)} color={iconColor} />
@@ -1003,6 +1076,38 @@ const ComposerAttachmentChip = ({
             <Text numberOfLines={1} style={styles.chipText}>
                 {label}
             </Text>
+        </>
+    );
+
+    return (
+        <HStack style={styles.chip}>
+            {localUri || (remote && onPreviewImage) ? (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={label}
+                    style={styles.imageChipContent}
+                    onPress={() => {
+                        if (KeyboardController.isVisible()) void KeyboardController.dismiss();
+                        if (remote) onPreviewImage?.(remote);
+                        else setPreview(true);
+                    }}
+                >
+                    {content}
+                </Pressable>
+            ) : (
+                content
+            )}
+            {preview && localUri && (
+                <MediaViewer
+                    visible
+                    imageUri={localUri}
+                    onClose={() => setPreview(false)}
+                    onError={() => {
+                        setThumbnailFailed(true);
+                        setPreview(false);
+                    }}
+                />
+            )}
             <Pressable
                 accessibilityRole="button"
                 disabled={disabled}
@@ -1026,7 +1131,11 @@ const ComposerCapabilityChip = ({
 }) => {
     const { theme } = useUnistyles();
     const Icon =
-        'App' in capability.kind || 'Plugin' in capability.kind ? PluginIcon : 'Skill' in capability.kind ? Zap : McpIcon;
+        'App' in capability.kind || 'Plugin' in capability.kind
+            ? PluginIcon
+            : 'Skill' in capability.kind
+              ? Zap
+              : McpIcon;
 
     return (
         <HStack style={styles.chip}>
@@ -1302,6 +1411,7 @@ const styles = StyleSheet.create((theme, rt) => ({
         gap: theme.space(1),
     },
     modelButtonText: {
+        opacity: 0.6,
         minWidth: 0,
         flexShrink: 1,
         color: theme.colors.typography,
@@ -1434,6 +1544,19 @@ const styles = StyleSheet.create((theme, rt) => ({
         borderWidth: 1,
         borderColor: theme.colors.border,
         backgroundColor: theme.colors.background,
+    },
+    imageChipContent: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        flexShrink: 1,
+        minWidth: 0,
+        gap: theme.space(1),
+        height: '100%',
+    },
+    chipThumbnail: {
+        width: theme.space(5),
+        height: theme.space(5),
+        borderRadius: theme.radius.full,
     },
     chipIconWrap: {
         width: theme.space(5),

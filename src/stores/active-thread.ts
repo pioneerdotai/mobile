@@ -62,6 +62,7 @@ type ActiveThreadStoreState = {
     setComposerAttachmentMenuOpen: (open: boolean) => void;
     setComposerModeSwitcherOpen: (open: boolean) => void;
     setComposerPermissionModeSwitcherOpen: (open: boolean) => void;
+    setSpeechVoice: (voice: string) => void;
     setComposerMode: (mode: ThreadMode, executionStateRemovedNotice?: string) => void;
     dismissComposerModeNotice: () => void;
     setComposerReplyTarget: (target: ComposerReplyTarget) => void;
@@ -267,6 +268,9 @@ const actions: Actions = {
         presentation.setState({ showComposerModeSwitcher }),
     setComposerPermissionModeSwitcherOpen: (showComposerPermissionModeSwitcher) =>
         presentation.setState({ showComposerPermissionModeSwitcher }),
+    setSpeechVoice: (voice) => {
+        domainIntent({ SetSpeechVoice: { voice } });
+    },
     setComposerMode: (mode, notice) => {
         const result = domainIntent({ SetModeFromUser: { mode } });
         presentation.setState({

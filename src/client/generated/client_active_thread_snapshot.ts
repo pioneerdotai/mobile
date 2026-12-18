@@ -699,7 +699,7 @@ export type TurnPermissionProfileSource =
   'composer' | 'defaulted' | 'inherited_from_parent_turn' | 'task_permission_cap' | 'system';
 export type PermissionBehavior = 'allow' | 'ask' | 'deny';
 export type TurnPhase = 'Starting' | 'Running' | 'Completing' | 'Completed' | 'Blocked' | 'Failed' | 'Cancelled';
-export type ThreadMode = ('Message' | 'Agent') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
 export type PersistedActorRef =
   | {
       id: PrincipalId;
@@ -850,6 +850,7 @@ export interface ItemView {
   item: TurnItem;
   item_type: string;
   opaque_meta?: unknown;
+  outputs?: ArtifactRef[];
   partial_markdown?: MarkdownDocument | null;
   partial_text: string;
   route?: SafeRouteProvenance | null;
@@ -1294,7 +1295,7 @@ export interface Turn {
   mentions?: TurnMention[];
   message_deleted?: boolean;
   message_revision?: number;
-  mode?: ('Message' | 'Agent') | 'Chat';
+  mode?: ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
   origin?: 'user' | 'scheduled_task' | 'detached_task' | 'attached_task' | 'task_delivery';
   permission_profile: TurnPermissionProfileSnapshot;
   prompt_manifest?: PromptManifest | null;

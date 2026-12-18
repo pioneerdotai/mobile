@@ -192,11 +192,12 @@ export type AgentExecutionId = string;
 export type AgentIdentityId = string;
 export type AgentIdentitySourceKind = 'native_agent' | 'cli_runtime_instance' | 'ephemeral';
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
-export type ThreadMode = ('Message' | 'Agent') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
 export type TimelineReplyState = 'available' | 'deleted' | 'unavailable';
 export type AgentRouteAction =
   'send_message' | 'start_agent' | 'create_task' | 'schedule_task' | 'review_task_result' | 'deliver_result';
 export type CrossThreadSourceVisibility = 'accessible' | 'inaccessible';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
 export type ComposerModelDisplayRequestState =
   | {
       kind: 'loading';
@@ -305,6 +306,11 @@ export type AgentExecutionBackend =
     };
 export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervised';
 export type UserInput =
+  | {
+      type: 'speechVoice';
+      voice: string;
+      [k: string]: unknown;
+    }
   | {
       attachment: AppContextAttachment;
       type: 'appContext';
@@ -431,6 +437,7 @@ export interface ComposerPublication {
   draft_id: number;
   execution_capabilities_removed: boolean;
   message_edit?: ComposerMessageEditTarget | null;
+  mode_policy?: ComposerModePolicy;
   model_display?: ComposerModelDisplayPublication | null;
   operation?: ComposerOperationPublication | null;
   permission_options: ComposerPermissionModeOption[];
@@ -461,16 +468,28 @@ export interface ComposerDomainState {
   capability_target: ComposerCapabilityTarget;
   mode_manually_selected?: boolean;
   model_manually_selected?: boolean;
+  /**
+   * Inactive selections are scoped to the draft and operation purpose.
+   */
+  model_selections?: {
+    chat?: ComposerModelSelectionState;
+    embeddings?: ComposerModelSelectionState;
+    image?: ComposerModelSelectionState;
+    speech?: ComposerModelSelectionState;
+    transcription?: ComposerModelSelectionState;
+    video?: ComposerModelSelectionState;
+  };
   reply_target?: ComposerReplyTarget | null;
   selected_context_authority?: string | null;
   selected_context_window?: number | null;
   selected_mentions?: ComposerMentionSelection[];
-  selected_mode?: ('Message' | 'Agent') | 'Chat';
+  selected_mode?: ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
   selected_model?: string | null;
   selected_permission_mode?: 'full_access' | 'auto_accept_edits' | 'supervised';
   selected_provider?: string | null;
   selected_reasoning_effort?: string | null;
   selected_service_mode?: NativeServiceModeSelection | null;
+  selected_speech_voice?: string | null;
   skill_selections?: ComposerSkillSelection[];
 }
 export interface ComposerAttachment {
@@ -529,6 +548,24 @@ export interface ComposerCapabilityTarget {
   supports_mcp_tools: boolean;
   supports_skills: boolean;
 }
+export interface ComposerModelSelectionState {
+  manually_selected: boolean;
+  selected_context_authority?: string | null;
+  selected_context_window?: number | null;
+  selected_model?: string | null;
+  selected_provider?: string | null;
+  selected_reasoning_effort?: string | null;
+  selected_service_mode?: NativeServiceModeSelection | null;
+  [k: string]: unknown;
+}
+/**
+ * Explicit choice uses the existing endpoint/credential/model authority proof.
+ * Absence means Standard; Inherit belongs to the enclosing model selection.
+ */
+export interface NativeServiceModeSelection {
+  authority: string;
+  id: string;
+}
 export interface ComposerReplyTarget {
   author_display_name?: string | null;
   preview?: string | null;
@@ -539,14 +576,6 @@ export interface ComposerMentionSelection {
   nickname: string;
   principal_id: PrincipalId;
   text_token: string;
-}
-/**
- * Explicit choice uses the existing endpoint/credential/model authority proof.
- * Absence means Standard; Inherit belongs to the enclosing model selection.
- */
-export interface NativeServiceModeSelection {
-  authority: string;
-  id: string;
 }
 export interface ComposerMessageEditTarget {
   artifacts: ArtifactRef[];
@@ -714,6 +743,18 @@ export interface AgentRouteDisclosurePolicy {
    */
   userInput?: boolean;
 }
+export interface ComposerModePolicy {
+  allows_attachments: boolean;
+  allows_reasoning: boolean;
+  allows_runtimes: boolean;
+  allows_steering: boolean;
+  allows_tools: boolean;
+  mode: ThreadMode;
+  purpose: ModelPurpose;
+  shows_permissions: boolean;
+  uses_model: boolean;
+  [k: string]: unknown;
+}
 export interface ComposerModelDisplayPublication {
   identity: ComposerOperationIdentity;
   key: ProviderModelDisplayKey;
@@ -721,6 +762,7 @@ export interface ComposerModelDisplayPublication {
   reasoning_effort?: string | null;
   reasoning_effort_label?: string | null;
   request: ComposerModelDisplayRequestState;
+  speech_voices?: string[];
   [k: string]: unknown;
 }
 export interface ComposerOperationIdentity {

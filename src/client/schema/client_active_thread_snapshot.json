@@ -824,6 +824,12 @@
           "type": "string"
         },
         "opaque_meta": true,
+        "outputs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ArtifactRef"
+          }
+        },
         "partial_markdown": {
           "anyOf": [
             {
@@ -2214,7 +2220,10 @@
           "type": "string",
           "enum": [
             "Message",
-            "Agent"
+            "Agent",
+            "Image",
+            "Video",
+            "Speech"
           ]
         },
         {

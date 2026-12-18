@@ -85,9 +85,14 @@ export type AgentExecutionBackend =
       [k: string]: unknown;
     };
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
-export type ThreadMode = ('Message' | 'Agent') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
 export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervised';
 export type UserInput =
+  | {
+      type: 'speechVoice';
+      voice: string;
+      [k: string]: unknown;
+    }
   | {
       attachment: AppContextAttachment;
       type: 'appContext';

@@ -1,5 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
+import { withMediaPlaceholders } from './timeline-media';
+import { timelineRowsAreEqual } from './timeline-row-equality';
 import type { TimelineRow } from '@/services/threads/conversation/timeline';
 
 import {
@@ -408,6 +410,79 @@ describe('TimelineGroupingIndex', () => {
 });
 
 // Baseline group fixtures describe shell layout inputs; Client grouping is tested in Rust.
+describe('child media generation', () => {
+    const work = (type: 'running' | 'work-group', state: string) =>
+        timelineRow({ type, state, key: 'work', turnId: 'clip', presentationRevision: 1 });
+    const prompt = (mode: string) =>
+        timelineRow({ type: 'user-message', key: 'input', turnId: 'clip', mode });
+
+    it('recognizes both live and collapsed work, including direct child navigation', () => {
+        const row = work('running', 'starting');
+        const thread = {
+            origin_kind: 'task_run' as const,
+            turns: [{ id: 'clip', mode: 'Video' as const }],
+        };
+        const [pending] = withMediaPlaceholders([row], thread, false);
+        expect(pending.mediaPlaceholder).toBe(true);
+        expect(timelineRowsAreEqual(row, pending)).toBe(false);
+        expect(row.mediaPlaceholder).toBeUndefined();
+
+        const collapsed = work('work-group', 'running');
+        const replay = withMediaPlaceholders([prompt('Image'), collapsed], null, true);
+        expect(replay[1].mediaPlaceholder).toBe(true);
+        expect(withMediaPlaceholders([prompt('Video'), collapsed], null, false)[1]).toBe(collapsed);
+    });
+
+    it('leaves unrelated work, paused turns and final status rows alone', () => {
+        const row = work('running', 'running');
+        const other = { turns: [{ id: 'other', mode: 'Video' as const }] };
+        expect(withMediaPlaceholders([row], other, true)[0]).toBe(row);
+        expect(withMediaPlaceholders([prompt('Agent'), row], null, true)[1]).toBe(row);
+        for (const state of ['stalled', 'blocked', 'failed', 'interrupted', 'completed']) {
+            const group = work('work-group', state);
+            expect(withMediaPlaceholders([prompt('Video'), group], null, true)[1]).toBe(group);
+        }
+    });
+
+    it('shows the compact skeleton only until the speech artifact arrives', () => {
+        const input = prompt('Speech');
+        const running = work('running', 'running');
+        const audio = timelineRow({
+            type: 'assistant-message',
+            key: 'result',
+            turnId: 'clip',
+            taskTimeline: true,
+            text: 'speech.mp3',
+            generatedAudio: [{ display_name: 'speech.mp3' }],
+        });
+        expect(withMediaPlaceholders([input, running], null, true)[1].mediaPlaceholder).toBe(
+            'speech',
+        );
+        expect(withMediaPlaceholders([input, running, audio], null, true)[1]).toBe(running);
+    });
+
+    it('keeps the avatar aligned when the video replaces the skeleton', () => {
+        const input = prompt('Video');
+        const running = work('running', 'running');
+        const video = timelineRow({
+            type: 'assistant-message',
+            key: 'result',
+            turnId: 'clip',
+            taskTimeline: true,
+            text: 'clip.mp4',
+            generatedVideos: [{ display_name: 'clip.mp4' }],
+        });
+        const pending = withMediaPlaceholders([input, running], null, true);
+        const ready = withMediaPlaceholders([input, running, video], null, true);
+        expect(ready[1].mediaPlaceholder).toBeUndefined();
+        for (const rows of [pending, ready]) {
+            expect(fixtureGrouping(rows).avatarGroupAt(1)?.bottomInsetUnits).toBe(
+                TIMELINE_AGENT_MESSAGE_VERTICAL_PADDING_UNITS,
+            );
+        }
+    });
+});
+
 function fixtureGrouping(
     rows: readonly TimelineRow[],
     principal?: string | null,
