@@ -20,6 +20,11 @@ export type PrincipalId = string;
 export type AgentExecutionId = string;
 export type UserInput =
   | {
+      type: 'speechVoice';
+      voice: string;
+      [k: string]: unknown;
+    }
+  | {
       attachment: AppContextAttachment;
       type: 'appContext';
       [k: string]: unknown;

@@ -13,6 +13,7 @@ const mockState = {
 let mockPublication = {
     thread_id: 'a',
     draft_id: 1,
+    draft: { domain: { selected_mode: 'Agent' } },
     permission_options: [{ mode: 'supervised', label: 'Supervised', description: 'Ask' }],
 };
 jest.mock('@/stores/active-thread', () => ({
@@ -54,8 +55,18 @@ afterEach(() => {
     jest.mocked(dispatchComposer).mockClear();
     mockClose.mockClear();
     mockState.activeComposerThreadId = 'a';
+    mockPublication = { ...mockPublication, draft_id: 1, draft: { domain: { selected_mode: 'Agent' } } };
 });
 describe('controlled permission sheet', () => {
+    it('hides all presets in Ask, including when an Agent sheet was open', () => {
+        act(() => { root = create(<ThreadPermissionModeSwitcherSheet />); });
+        const select = root!.root.findByProps({ accessibilityLabel: 'Supervised' }).props.onPress;
+        mockPublication = { ...mockPublication, draft: { domain: { selected_mode: 'Chat' } } };
+        act(() => root?.update(<ThreadPermissionModeSwitcherSheet />));
+        expect(root!.root.findAllByProps({ accessibilityLabel: 'Supervised' })).toHaveLength(0);
+        act(() => select());
+        expect(dispatchComposer).not.toHaveBeenCalled();
+    });
     it('does not reconcile a publication and sends one identity-scoped user intent', () => {
         act(() => {
             root = create(<ThreadPermissionModeSwitcherSheet />);

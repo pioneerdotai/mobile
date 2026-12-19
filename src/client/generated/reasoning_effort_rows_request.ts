@@ -111,12 +111,20 @@ export interface ProviderModelCapabilities {
   fine_tuning?: boolean | null;
   input_modalities?: string[] | null;
   json_output?: boolean | null;
+  max_input_images?: number | null;
+  min_input_images?: number | null;
   output_modalities?: string[] | null;
   reasoning?: ProviderModelReasoningCapabilities | null;
+  speech_format?: string | null;
+  speech_voices?: string[];
   streaming?: boolean | null;
   thinking?: boolean | null;
   tool_calling?: boolean | null;
   transcription?: boolean | null;
+  /**
+   * A single source photo can anchor the opening frame of a video.
+   */
+  video_first_frame?: boolean | null;
   vision?: boolean | null;
   [k: string]: unknown;
 }

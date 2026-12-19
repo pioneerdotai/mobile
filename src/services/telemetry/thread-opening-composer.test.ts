@@ -40,7 +40,7 @@ const composer: ComposerPublication = {
     draft: {
         text: '',
         domain: {
-            selected_mode: 'Chat',
+            selected_mode: 'Agent',
             selected_provider: 'cli_runtime:chosen',
             selected_model: 'model',
             selected_permission_mode: 'supervised',
@@ -147,6 +147,17 @@ describe('applied composer prerequisites', () => {
         expect(outcome({ ...composer, reconciliation: null })).toBeNull();
         expect(outcome(composer)).toBe('ready');
     });
+    it('allows Ask without a permission preset only after authorization is current', () => {
+        const ask: ComposerPublication = {
+            ...composer,
+            draft: { ...composer.draft, domain: { ...composer.draft.domain, selected_mode: 'Chat' } },
+            permission_options: [],
+            selected_permission_mode_allowed: false,
+        };
+        expect(outcome(ask)).toBe('ready');
+        expect(outcome({ ...ask, authorization_fingerprint: 'old' })).toBeNull();
+    });
+
     it('waits for permission options even if the fingerprint is already current', () => {
         expect(
             outcome(

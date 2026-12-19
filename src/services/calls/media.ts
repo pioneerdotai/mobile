@@ -3,12 +3,17 @@ import type * as LiveKit from 'livekit-client';
 import { Platform } from 'react-native';
 import type * as NativePermissions from 'react-native-permissions';
 
+import { interruptSpeech } from '@/services/voice/speech-playback';
+
 let registered = false;
 export const getCallSdk = (): typeof LiveKit => require('livekit-client');
 const nativeMedia = (): typeof LiveKitNative => require('@livekit/react-native');
 export const getCallVideoRenderer = () => nativeMedia().VideoTrack;
 
-export const startCallAudio = () => nativeMedia().AudioSession.startAudioSession();
+export const startCallAudio = () => {
+    interruptSpeech();
+    return nativeMedia().AudioSession.startAudioSession();
+};
 
 export const newCallRoom = () => {
     if (!registered) {

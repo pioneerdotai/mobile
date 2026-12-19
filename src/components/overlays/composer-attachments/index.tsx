@@ -103,7 +103,7 @@ const ComposerAttachmentMenuSheet = () => {
             nativeRequest.current = plan.identity;
             close();
             const picker = media ? pickComposerMediaAttachments : pickComposerFileAttachments;
-            void picker()
+            void picker(selectedMode === 'Image' || selectedMode === 'Video')
                 .then((attachments: ComposerAttachment[]) => {
                     const matched = completeComposerOperation(
                         plan.identity,
@@ -140,7 +140,7 @@ const ComposerAttachmentMenuSheet = () => {
                     if (nativeRequest.current === plan.identity) nativeRequest.current = null;
                 });
         },
-        [close, errorMessage, setComposerError, t],
+        [close, errorMessage, selectedMode, setComposerError, t],
     );
     const pickMedia = useCallback(() => pick(true), [pick]);
     const pickFiles = useCallback(() => pick(false), [pick]);
@@ -155,7 +155,10 @@ const ComposerAttachmentMenuSheet = () => {
         router.push({ pathname: '/composer-capabilities/mcp' });
     }, [close]);
 
-    const openApps = useCallback(() => { close(); router.push({ pathname: '/composer-capabilities/apps' }); }, [close]);
+    const openApps = useCallback(() => {
+        close();
+        router.push({ pathname: '/composer-capabilities/apps' });
+    }, [close]);
     const openPlugins = useCallback(() => {
         close();
         router.push({ pathname: '/composer-capabilities/plugins' });
@@ -192,7 +195,7 @@ const ComposerAttachmentMenuSheet = () => {
                             onPress={pickFiles}
                         />
                     </HStack>
-                    {selectedMode !== 'Message' && (canUseSkills || canUseMcp) ? (
+                    {selectedMode === 'Agent' && (canUseSkills || canUseMcp) ? (
                         <HStack style={styles.menuRow}>
                             {canUseSkills ? (
                                 <MenuItem
@@ -206,7 +209,18 @@ const ComposerAttachmentMenuSheet = () => {
                                     onPress={openSkills}
                                 />
                             ) : null}
-                            {canUseSkills ? <MenuItem icon={<PluginIcon size={theme.space(5)} color={theme.colors.typography} />} label={t('composerAddApps')} onPress={openApps} /> : null}
+                            {canUseSkills ? (
+                                <MenuItem
+                                    icon={
+                                        <PluginIcon
+                                            size={theme.space(5)}
+                                            color={theme.colors.typography}
+                                        />
+                                    }
+                                    label={t('composerAddApps')}
+                                    onPress={openApps}
+                                />
+                            ) : null}
                             {canUseSkills && canUseMcp ? (
                                 <MenuItem
                                     icon={

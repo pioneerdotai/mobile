@@ -414,15 +414,8 @@ const RootStack = () => {
                         animation: 'slide_from_bottom',
                     }}
                 />
-                <Stack.Screen
-                    name="model-selector"
-                    options={{
-                        presentation: 'card',
-                        animationTypeForReplace: 'pop',
-                        cardOverlayEnabled: false,
-                        animation: 'slide_from_bottom',
-                    }}
-                />
+                <Stack.Screen name="model-selector" options={threadModalOptions} />
+                <Stack.Screen name="speech-settings" options={threadModalOptions} />
                 <Stack.Screen name="app-view" options={{ presentation: 'card', animation: 'slide_from_bottom', cardOverlayEnabled: false, headerShown: true, gestureEnabled: true }} />
                 <Stack.Screen name="settings" />
                 <Stack.Screen

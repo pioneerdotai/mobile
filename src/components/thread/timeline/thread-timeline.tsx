@@ -30,7 +30,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { ClientActiveThreadSnapshot } from '@/client';
 import { formatElapsedMs } from '@/services/threads/conversation/localization';
-import type { TimelineRow } from '@/services/threads/conversation/timeline';
+import type { OpenTimelineArtifact, TimelineRow } from '@/services/threads/conversation/timeline';
 import { PendingRequestCard } from '@/components/thread/cli-runtime-pending-requests';
 import { Box } from '@/components/primitives/box';
 import { HStack } from '@/components/primitives/hstack';
@@ -55,6 +55,8 @@ import {
 } from './rows';
 import { defaultTimelineRowExpanded } from './row-expansion';
 import { TIMELINE_SCROLL_BEHAVIOR, useTimelineScroll } from './use-timeline-scroll';
+import { withMediaPlaceholders } from './timeline-media';
+import { MediaSkeleton } from './rows/media-frame';
 import { timelineRowsAreEqual } from './timeline-row-equality';
 import { viewedThroughLatestUserTurn, viewedTimelineRowIds } from './read-viewability';
 import { VStack } from '@/components/primitives/vstack';
@@ -94,7 +96,7 @@ type ThreadTimelineProps = {
     contentInsetEndAdjustment: SharedValue<number>;
     mcpServerIdByName: Readonly<Record<string, string>>;
     artifactWorkspaceId?: string | null;
-    onOpenArtifact?: (artifactId: string, versionId: string | null) => void;
+    onOpenArtifact?: OpenTimelineArtifact;
     onOpenThreadFile?: (turnId: string, itemId: string, href: string) => void;
     onShareArtifact?: (artifactId: string, versionId: string | null) => void;
     onCancelArtifactDownload?: (
@@ -274,16 +276,28 @@ const ThreadTimelineContent = ({
         publishedRows,
         internalTimelineRef,
     );
+    const displayRows = useMemo(
+        () =>
+            withMediaPlaceholders(
+                publishedRows,
+                conversation.thread,
+                !!presentationContext?.taskChildThread,
+            ),
+        [publishedRows, conversation.thread, presentationContext?.taskChildThread],
+    );
     const hasLiveTimelineItems = useMemo(
-        () => publishedRows.some((row) => row.type === 'running' || timelineRowIsStreaming(row)),
-        [publishedRows],
+        () =>
+            displayRows.some(
+                (row) =>
+                    !row.mediaPlaceholder &&
+                    (row.type === 'running' || timelineRowIsStreaming(row)),
+            ),
+        [displayRows],
     );
-
-    const projectedRows = useMemo(
-        () => hydrateRunningRowsElapsed(publishedRows, timelineNowMs),
-        [publishedRows, timelineNowMs],
+    const rows = useMemo(
+        () => hydrateRunningRowsElapsed(displayRows, timelineNowMs),
+        [displayRows, timelineNowMs],
     );
-    const rows = projectedRows;
     const timelineGrouping = useMemo(
         () =>
             TimelineGroupingIndex.fromSnapshot(
@@ -316,7 +330,6 @@ const ThreadTimelineContent = ({
     }, [avatarRailController, timelineGrouping]);
 
     const rowCount = rows.length;
-    const hasRunningTimelineRow = useMemo(() => rows.some((row) => row.type === 'running'), [rows]);
 
     useEffect(() => {
         onExpandedKeysChange(expandedKeys);
@@ -337,7 +350,7 @@ const ThreadTimelineContent = ({
     }, [conversation.thread_id, expandedKeys, expandedRows, presentationActive]);
 
     useEffect(() => {
-        if (!hasLiveTimelineItems && !hasRunningTimelineRow) {
+        if (!hasLiveTimelineItems) {
             return;
         }
 
@@ -348,7 +361,7 @@ const ThreadTimelineContent = ({
         return () => {
             clearInterval(timer);
         };
-    }, [hasLiveTimelineItems, hasRunningTimelineRow]);
+    }, [hasLiveTimelineItems]);
 
     const handleRefresh = useCallback(async () => {
         setRefreshing(true);
@@ -487,7 +500,8 @@ const ThreadTimelineContent = ({
                 : rowLayout.compactTopSpacing
                   ? 'continuation'
                   : 'single';
-            return `${row.type}:${rowLayout.groupKind}:${groupPosition}`;
+            const kind = row.mediaPlaceholder ? 'media-placeholder' : row.type;
+            return `${kind}:${rowLayout.groupKind}:${groupPosition}`;
         },
         [timelineGrouping],
     );
@@ -684,7 +698,7 @@ const TimelineRowContainer = ({
     expanded: boolean;
     mcpServerIdByName: Readonly<Record<string, string>>;
     artifactWorkspaceId?: string | null;
-    onOpenArtifact?: (artifactId: string, versionId: string | null) => void;
+    onOpenArtifact?: OpenTimelineArtifact;
     onOpenThreadFile?: (turnId: string, itemId: string, href: string) => void;
     onShareArtifact?: (artifactId: string, versionId: string | null) => void;
     onCancelArtifactDownload?: (
@@ -799,7 +813,7 @@ const TimelineRowRenderer = ({
     expanded: boolean;
     mcpServerIdByName: Readonly<Record<string, string>>;
     artifactWorkspaceId?: string | null;
-    onOpenArtifact?: (artifactId: string, versionId: string | null) => void;
+    onOpenArtifact?: OpenTimelineArtifact;
     onOpenThreadFile?: (turnId: string, itemId: string, href: string) => void;
     onShareArtifact?: (artifactId: string, versionId: string | null) => void;
     onCancelArtifactDownload?: (
@@ -821,6 +835,7 @@ const TimelineRowRenderer = ({
     onOpenWorkflowSource: (itemId: string) => boolean;
     onToggleExpanded: () => void;
 }) => {
+    if (row.mediaPlaceholder) return <MediaSkeleton speech={row.mediaPlaceholder === 'speech'} />;
     switch (row.type) {
         case 'user-message':
             return (
@@ -955,7 +970,7 @@ const timelineRowIsStreaming = (row: TimelineRow): row is StreamingTimelineRow =
 
 const hydrateRunningRowsElapsed = (rows: readonly TimelineRow[], nowMs: number): TimelineRow[] =>
     rows.map((row) => {
-        if (row.type !== 'running' && !timelineRowIsStreaming(row)) {
+        if (row.mediaPlaceholder || (row.type !== 'running' && !timelineRowIsStreaming(row))) {
             return row;
         }
 

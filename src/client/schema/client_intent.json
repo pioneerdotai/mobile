@@ -3630,6 +3630,26 @@
         {
           "type": "object",
           "properties": {
+            "SetSpeechVoice": {
+              "type": "object",
+              "properties": {
+                "voice": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "voice"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "SetSpeechVoice"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
             "SetModeFromUser": {
               "type": "object",
               "properties": {
@@ -3956,6 +3976,31 @@
           "type": "boolean",
           "default": false
         },
+        "model_selections": {
+          "description": "Inactive selections are scoped to the draft and operation purpose.",
+          "type": "object",
+          "properties": {
+            "chat": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
+            },
+            "embeddings": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
+            },
+            "image": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
+            },
+            "speech": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
+            },
+            "transcription": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
+            },
+            "video": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
+            }
+          },
+          "additionalProperties": false
+        },
         "reply_target": {
           "anyOf": [
             {
@@ -4020,6 +4065,12 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "selected_speech_voice": {
+          "type": [
+            "string",
+            "null"
           ]
         },
         "skill_selections": {
@@ -4786,6 +4837,59 @@
       "required": [
         "provider",
         "model"
+      ]
+    },
+    "ComposerModelSelectionState": {
+      "type": "object",
+      "properties": {
+        "manually_selected": {
+          "type": "boolean"
+        },
+        "selected_context_authority": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selected_context_window": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "selected_model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selected_provider": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selected_reasoning_effort": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "selected_service_mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NativeServiceModeSelection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "manually_selected"
       ]
     },
     "ComposerOperationCompletion": {
@@ -6552,6 +6656,17 @@
         }
       ]
     },
+    "ModelPurpose": {
+      "type": "string",
+      "enum": [
+        "chat",
+        "image",
+        "video",
+        "speech",
+        "embeddings",
+        "transcription"
+      ]
+    },
     "ModelSelectionTransport": {
       "type": "string",
       "enum": [
@@ -7915,7 +8030,7 @@
               "type": "string"
             },
             "purpose": {
-              "$ref": "#/$defs/ProviderModelKind"
+              "$ref": "#/$defs/ModelPurpose"
             }
           },
           "required": [
@@ -8201,20 +8316,15 @@
         "Cli"
       ]
     },
-    "ProviderModelKind": {
-      "type": "string",
-      "enum": [
-        "chat",
-        "embeddings",
-        "transcription"
-      ]
-    },
     "ProviderModelSelectorMode": {
       "oneOf": [
         {
           "type": "string",
           "enum": [
             "Chat",
+            "Image",
+            "Video",
+            "Speech",
             "Compaction",
             "SelfImprovement",
             "Embeddings",
@@ -9873,7 +9983,10 @@
           "type": "string",
           "enum": [
             "Message",
-            "Agent"
+            "Agent",
+            "Image",
+            "Video",
+            "Speech"
           ]
         },
         {
@@ -10394,6 +10507,22 @@
     },
     "UserInput": {
       "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "speechVoice"
+            },
+            "voice": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "voice"
+          ]
+        },
         {
           "type": "object",
           "properties": {

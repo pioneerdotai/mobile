@@ -868,6 +868,17 @@
         }
       ]
     },
+    "ModelPurpose": {
+      "type": "string",
+      "enum": [
+        "chat",
+        "image",
+        "video",
+        "speech",
+        "embeddings",
+        "transcription"
+      ]
+    },
     "ProviderCollection": {
       "oneOf": [
         {
@@ -893,7 +904,7 @@
               "type": "string"
             },
             "purpose": {
-              "$ref": "#/$defs/ProviderModelKind"
+              "$ref": "#/$defs/ModelPurpose"
             }
           },
           "required": [
@@ -917,14 +928,6 @@
       "required": [
         "workspace_id",
         "collection"
-      ]
-    },
-    "ProviderModelKind": {
-      "type": "string",
-      "enum": [
-        "chat",
-        "embeddings",
-        "transcription"
       ]
     },
     "SettingsPage": {

@@ -267,10 +267,10 @@ export type ProviderCollection =
   | {
       kind: 'models';
       provider: string;
-      purpose: ProviderModelKind;
+      purpose: ModelPurpose;
       [k: string]: unknown;
     };
-export type ProviderModelKind = 'chat' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
 export type SkillId = string;
 export type SettingsPage = 'general' | 'remote_access' | 'voice' | 'memory' | 'self_improvement';
 export type ArtifactKind =
@@ -1002,7 +1002,7 @@ export type TimelineRowKind =
   | {
       RunningTurn: RunningTurnDisplay;
     };
-export type ThreadMode = ('Message' | 'Agent') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
 export type TimelineReplyState = 'available' | 'deleted' | 'unavailable';
 export type TurnWorkState =
   'starting' | 'running' | 'waiting_for_approval' | 'stalled' | 'completed' | 'blocked' | 'failed' | 'interrupted';
@@ -1421,6 +1421,7 @@ export interface ItemView {
   item: TurnItem;
   item_type: string;
   opaque_meta?: unknown;
+  outputs?: ArtifactRef[];
   partial_markdown?: MarkdownDocument | null;
   partial_text: string;
   route?: SafeRouteProvenance | null;

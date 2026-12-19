@@ -47,6 +47,8 @@ import {
     ThreadComposer,
     THREAD_COMPOSER_MIN_INPUT_HEIGHT,
 } from '@/components/thread/composer/thread-composer';
+import type { ArtifactRef } from '@/client/generated/timeline_snapshot';
+import { ArtifactMedia } from '@/components/thread/timeline/rows/generated-media-row';
 import { ThreadTimeline } from '@/components/thread/timeline/thread-timeline';
 import {
     DEFAULT_TIMELINE_PRESENTATION_CONTEXT,
@@ -56,6 +58,7 @@ import { useActiveThread } from '@/hooks/use-active-thread';
 import { useGateway } from '@/hooks/use-gateway';
 import { useThreadTimelineBlocksQuery } from '@/hooks/use-thread-timeline-blocks-query';
 import { composerSubmissionPlanForProvider } from '@/services/providers/cli-runtime';
+import { speechSelection } from '@/services/providers/model-selector';
 import { useThreadPresentation } from '@/hooks/use-thread-presentation';
 import { projectAgentActionCapabilities } from '@/services/threads/agent-capabilities';
 import type { TimelineRow } from '@/services/threads/conversation/timeline';
@@ -194,34 +197,48 @@ const ThreadScreen = ({
     );
     const selectComposerMention = useActiveThreadStore((state) => state.selectComposerMention);
     const removeComposerMention = useActiveThreadStore((state) => state.removeComposerMention);
-    const messageMode = composerSelectedMode === 'Message';
-    const composerModeLabel =
-        composerSelectedMode === 'Agent'
-            ? t('modeAgentLabel')
-            : composerSelectedMode === 'Chat'
-              ? t('modeChatLabel')
-              : t('modeMessageLabel');
+    const visibleSnapshot = snapshot?.thread_id === threadId ? snapshot : null;
+    const visibleThreadId = visibleSnapshot?.thread_id ?? threadId;
+    const composerPublication = useComposerPublication(visibleThreadId);
+    const policy =
+        composerPublication?.mode_policy?.mode === composerSelectedMode
+            ? composerPublication.mode_policy
+            : undefined;
+    const messageMode = policy ? !policy.uses_model : composerSelectedMode === 'Message';
+    const agentMode = policy?.allows_tools ?? composerSelectedMode === 'Agent';
+    const allowsSteering = policy?.allows_steering ?? (agentMode || messageMode);
+    const speechMode = composerSelectedMode === 'Speech';
+    const allowsAttachments = policy?.allows_attachments ?? !speechMode;
+    const speech = speechMode ? speechSelection(composerPublication) : null;
+    const showsPermissions = policy?.shows_permissions ?? agentMode;
+    const askMode = composerSelectedMode === 'Chat';
+    const videoMode = composerSelectedMode === 'Video';
+    const imageMode = composerSelectedMode === 'Image';
+    const invalidImageAttachment =
+        (speechMode && composerAttachments.length > 0) ||
+        ((imageMode || videoMode) &&
+            composerAttachments.some((attachment) => attachment.kind !== 'Image'));
+    const composerModeLabel = t(`mode${composerSelectedMode ?? 'Message'}Label` as const);
     const renderedComposerSubmissionPlan = useMemo(
         () =>
             composerSubmissionPlanForProvider(
                 messageMode ? null : composerSelectedProvider,
                 composerText,
                 composerAttachments.length > 0,
-                messageMode ? [] : composerCapabilities,
+                agentMode ? composerCapabilities : [],
             ),
         [
             composerAttachments.length,
             composerCapabilities,
             composerSelectedProvider,
             composerText,
+            agentMode,
             messageMode,
         ],
     );
     const timelineRef = useRef<LegendListRef>(null);
     const composerRef = useRef<ViewInstance>(null);
     const [composerHeight, setComposerHeight] = useState(THREAD_COMPOSER_MIN_INPUT_HEIGHT);
-    const visibleSnapshot = snapshot?.thread_id === threadId ? snapshot : null;
-    const visibleThreadId = visibleSnapshot?.thread_id ?? threadId;
     const [voiceLevel, setVoiceLevel] = useState(0);
     const [voiceCaptureBusy, setVoiceCaptureBusy] = useState(false);
     const [voiceThreadId, setVoiceThreadId] = useState(visibleThreadId);
@@ -276,7 +293,6 @@ const ThreadScreen = ({
         }),
         [keyboardOffset],
     );
-    const composerPublication = useComposerPublication(visibleThreadId);
     const presentedPolicyNotice = useRef<string | null>(null);
     const steerOperation =
         composerPublication?.operation?.kind === 'steer' ? composerPublication.operation : null;
@@ -298,7 +314,8 @@ const ThreadScreen = ({
                   : 'timelineMessageEditFailed',
           )
         : null;
-    const personal = (thread ?? visibleSnapshot?.thread ?? initialThread)?.origin_kind === 'pioneer';
+    const personal =
+        (thread ?? visibleSnapshot?.thread ?? initialThread)?.origin_kind === 'pioneer';
     const rootThreadId = visibleSnapshot?.root_thread_id;
     const pioneerChild =
         rootThreadId && treeSnapshot?.threads_by_id[rootThreadId]?.origin_kind === 'pioneer';
@@ -320,7 +337,7 @@ const ThreadScreen = ({
         { kind: 'skills' },
         focused &&
             connected &&
-            !messageMode &&
+            agentMode &&
             threadAuthorization?.snapshot?.workspace?.capabilities.can_use_skills === true,
     );
     const activeComposerSkillPicker = useMemo(
@@ -337,10 +354,10 @@ const ThreadScreen = ({
     const composerSkillChips = useMemo(
         () =>
             pioneerClient.composerSkillChips({
-                selections: messageMode ? [] : composerSkillSelections,
+                selections: agentMode ? composerSkillSelections : [],
                 picker: activeComposerSkillPicker,
             }),
-        [activeComposerSkillPicker, composerSkillSelections, messageMode],
+        [activeComposerSkillPicker, composerSkillSelections, agentMode],
     );
     const isLiveDraftThread = Boolean(
         visibleSnapshot?.draft_thread_id && visibleSnapshot.draft_thread_id === visibleThreadId,
@@ -415,9 +432,36 @@ const ThreadScreen = ({
         [artifactInput],
     );
     const artifactWorkspaceId = visibleSnapshot?.workspace_id ?? activeWorkspaceId;
+    const [preview, setPreview] = useState<{
+        threadId: string;
+        workspaceId: string;
+        artifact: ArtifactRef;
+    } | null>(null);
+    const previewImage = useCallback(
+        (artifact: ArtifactRef) => {
+            if (visibleThreadId && artifactWorkspaceId && artifactPresentationPolicy.can_open) {
+                setPreview({
+                    threadId: visibleThreadId,
+                    workspaceId: artifactWorkspaceId,
+                    artifact,
+                });
+            }
+        },
+        [visibleThreadId, artifactWorkspaceId, artifactPresentationPolicy.can_open],
+    );
+    useEffect(() => {
+        setPreview(null);
+    }, [visibleThreadId, artifactWorkspaceId, focused, artifactPresentationPolicy.can_open]);
     const handleOpenArtifact = useCallback(
-        (artifactId: string, versionId: string | null = null) => {
+        (artifactId: string, versionId: string | null = null, artifact?: ArtifactRef | null) => {
             if (!artifactWorkspaceId || !artifactPresentationPolicy.can_open) return;
+            if (
+                artifact?.version_id &&
+                (artifact.kind === 'image' || artifact.kind === 'generated_image')
+            ) {
+                previewImage(artifact);
+                return;
+            }
             void openMobileArtifact({
                 workspaceId: artifactWorkspaceId,
                 artifactId,
@@ -425,7 +469,7 @@ const ThreadScreen = ({
                 threadId: visibleThreadId,
             });
         },
-        [artifactPresentationPolicy.can_open, artifactWorkspaceId, visibleThreadId],
+        [artifactPresentationPolicy.can_open, artifactWorkspaceId, visibleThreadId, previewImage],
     );
     const handleShareArtifact = useCallback(
         (artifactId: string, versionId: string | null = null) => {
@@ -537,7 +581,9 @@ const ThreadScreen = ({
         modelDisplay?.key.provider === selectedProvider && modelDisplay?.key.model === selectedModel
             ? modelDisplay
             : null;
-    const selectedModelDisplayName = matchingModelDisplay?.label ?? null;
+    const selectedModelDisplayName =
+        matchingModelDisplay?.label ??
+        (composerModelManuallySelected && selectedProvider ? selectedModel : null);
     const modelDisplayNameLoading = matchingModelDisplay?.request.kind === 'loading';
     const selectedReasoningEffortLabel =
         matchingModelDisplay?.reasoning_effort === selectedReasoningEffort
@@ -545,7 +591,7 @@ const ThreadScreen = ({
             : null;
     const reasoningEffortLabelLoading = modelDisplayNameLoading;
     const modelSelectionLoading =
-        modelDisplayNameLoading ||
+        (modelDisplayNameLoading && !selectedModelDisplayName) ||
         (shouldUseDraftComposerSelection &&
             defaultComposerSelectionLoading &&
             (!selectedProvider || !selectedModel));
@@ -558,7 +604,7 @@ const ThreadScreen = ({
     );
     const openingRuntimes = useThreadOpeningRuntime(
         activeWorkspaceId,
-        openingAttempt !== null &&
+        (openingAttempt !== null || askMode) &&
             focused &&
             !messageMode &&
             Boolean(composerSelectedProvider?.startsWith('cli_runtime:')),
@@ -577,6 +623,18 @@ const ThreadScreen = ({
             setComposerError(t('composerAuthorizationSelectionsUpdated'));
         }
     }, [composerPublication, setComposerError, t]);
+    const askRuntime =
+        askMode && openingRuntimes?.workspace_id === activeWorkspaceId
+            ? openingRuntimes?.runtimes.find(
+                  (row) => composerSelectedProvider === `cli_runtime:${row.runtime_id}`,
+              )
+            : undefined;
+    const askRuntimeUnavailable =
+        askRuntime?.kind === 'opencode' ||
+        (askRuntime?.kind === 'acp' &&
+            !(askRuntime.binary_path
+                ? /(^|[\\/])(grok|agy)(\.exe|\.cmd|\.bat)?$/.test(askRuntime.binary_path)
+                : ['grok', 'antigravity'].includes(askRuntime.runtime_id)));
     const selectedPermissionModeAllowed =
         composerPublication?.selected_permission_mode_allowed ?? false;
     const canWriteInActiveThread = Boolean(
@@ -585,7 +643,7 @@ const ThreadScreen = ({
             : threadAgentCapabilities?.can_write,
     );
     const canUseAgentModels = Boolean(
-        agentActionCapabilities.canStart && selectedPermissionModeAllowed,
+        agentActionCapabilities.canStart && (!showsPermissions || selectedPermissionModeAllowed),
     );
     const composerDisabled = Boolean(
         !connected ||
@@ -695,15 +753,17 @@ const ThreadScreen = ({
         voiceStatus,
     });
     const voiceReady = voiceAvailability.kind === 'ready';
-    const voiceVisible = voiceReady;
+    const voiceVisible = voiceReady && !speechMode;
     const voiceEnabled = Boolean(
+        !askRuntimeUnavailable &&
+        !invalidImageAttachment &&
         !composerDisabled &&
         !voiceCommitProcessing &&
         !hasInFlightTurn &&
         (messageMode || modelSelectionComplete) &&
         activeWorkspaceId &&
         visibleThreadId &&
-        voiceReady,
+        voiceVisible,
     );
 
     const activeRuntimeSelection = composerPublication?.runtime_selection;
@@ -715,6 +775,7 @@ const ThreadScreen = ({
             : null;
     const activeCliRuntimeCanSteer = activeCliRuntimeSupportsSteer ?? false;
     const canSteerCliRuntimeTurn = Boolean(
+        allowsSteering &&
         connected &&
         agentActionCapabilities.canSteer &&
         activeCliRuntimeCanSteer &&
@@ -895,6 +956,7 @@ const ThreadScreen = ({
     }, [visibleThreadId]);
 
     const handleSend = useCallback(() => {
+        if (askRuntimeUnavailable || invalidImageAttachment) return;
         if (messageEditTarget) {
             void submitMessageEdit();
             return;
@@ -910,6 +972,8 @@ const ThreadScreen = ({
 
         void sendText();
     }, [
+        askRuntimeUnavailable,
+        invalidImageAttachment,
         composerSkillSelections.length,
         messageEditTarget,
         messageMode,
@@ -1207,14 +1271,14 @@ const ThreadScreen = ({
     }, [stopTurn]);
 
     const handleSteerTurn = useCallback(() => {
-        if (!composerPublication) return;
+        if (!composerPublication || !allowsSteering) return;
         useActiveThreadStore.getState().setComposerError(null);
         dispatchComposer({
             kind: 'submit_steer',
             thread_id: composerPublication.thread_id,
             draft_id: composerPublication.draft_id,
         });
-    }, [composerPublication]);
+    }, [allowsSteering, composerPublication]);
 
     const openModelSelector = useCallback(() => {
         useActiveThreadStore.getState().syncComposerModelSelection();
@@ -1367,19 +1431,46 @@ const ThreadScreen = ({
                                 value={composerText}
                                 preparingSend={composerPublication?.preparing_send ?? null}
                                 preparingSendLabel={t('composerPreparingSend')}
-                                placeholder={t('inputPlaceholder')}
+                                placeholder={
+                                    speechMode
+                                        ? t('speechPlaceholder')
+                                        : videoMode
+                                          ? t('videoPlaceholder')
+                                          : imageMode
+                                            ? t('imagePlaceholder')
+                                            : askMode
+                                              ? t('askPlaceholder')
+                                              : t('inputPlaceholder')
+                                }
                                 sendLabel={t('sendMessage')}
                                 stopLabel={t('stopTurn')}
                                 steerLabel={t('steerTurn')}
                                 disabled={composerDisabled}
                                 sending={sending || messageEditPending}
-                                canSend={canSend}
+                                canSend={
+                                    canSend &&
+                                    !askRuntimeUnavailable &&
+                                    !invalidImageAttachment &&
+                                    (!(videoMode || speechMode) || !!composerText.trim())
+                                }
                                 canSteerTurn={canSteerCliRuntimeTurn}
                                 steering={steering}
                                 hasInFlightTurn={hasInFlightTurn}
                                 canStopTurn={canStopTurn && agentActionCapabilities.canCancel}
                                 turnCancelling={turnCancelling}
                                 composerMode={composerSelectedMode}
+                                modePolicy={policy}
+                                speechSettings={
+                                    speech
+                                        ? {
+                                              voice: speech.voice,
+                                              accessibilityLabel:
+                                                  t('speechSettings') + ', ' + speech.voice,
+                                              onOpen: () =>
+                                                  router.push({ pathname: '/speech-settings' }),
+                                          }
+                                        : undefined
+                                }
                                 modeLabel={composerModeLabel}
                                 modeAccessibilityLabel={composerModeLabel}
                                 modeSwitcherDisabled={composerDisabled}
@@ -1388,7 +1479,13 @@ const ThreadScreen = ({
                                     messageEditError ??
                                     voiceResultError ??
                                     steerError ??
-                                    composerError
+                                    (invalidImageAttachment
+                                        ? speechMode
+                                            ? t('speechTextOnly')
+                                            : t('imageFilesOnly')
+                                        : askRuntimeUnavailable
+                                          ? t('askRuntimeUnavailable')
+                                          : composerError)
                                 }
                                 modeNotice={composerModeNotice}
                                 replyTarget={composerReplyTarget}
@@ -1403,10 +1500,15 @@ const ThreadScreen = ({
                                 selectedMentions={composerSelectedMentions}
                                 mentionCandidates={mentionCandidates}
                                 attachments={composerAttachments}
+                                onPreviewImage={
+                                    artifactPresentationPolicy.can_open ? previewImage : undefined
+                                }
                                 capabilities={renderedComposerSubmissionPlan.capabilities}
                                 skillChips={composerSkillChips}
                                 attachmentsEnabled={
-                                    canWriteInActiveThread && artifactPresentationPolicy.can_attach
+                                    allowsAttachments &&
+                                    canWriteInActiveThread &&
+                                    artifactPresentationPolicy.can_attach
                                 }
                                 attachmentMenuAccessibilityLabel={t('composerAttachmentMenuTitle')}
                                 dismissLabel={t('dismiss')}
@@ -1461,6 +1563,17 @@ const ThreadScreen = ({
                     </KeyboardStickyView>
                 ) : null}
             </KeyboardGestureArea>
+            {preview &&
+                focused &&
+                artifactPresentationPolicy.can_open &&
+                preview.threadId === visibleThreadId &&
+                preview.workspaceId === artifactWorkspaceId && (
+                    <ArtifactMedia
+                        threadId={preview.threadId}
+                        artifact={preview.artifact}
+                        onDismiss={() => setPreview(null)}
+                    />
+                )}
             {messageMutationTarget &&
             messageMutationTarget.plan.identity.thread_id === visibleThreadId ? (
                 <MessageMutationModal

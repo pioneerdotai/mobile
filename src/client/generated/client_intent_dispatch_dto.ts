@@ -366,7 +366,8 @@ export type SettingsModelPickerIntent =
       [k: string]: unknown;
     };
 export type ProviderModelSelectorMode =
-  ('Chat' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription') | 'AuxiliaryChat';
+  | ('Chat' | 'Image' | 'Video' | 'Speech' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription')
+  | 'AuxiliaryChat';
 export type OnboardingIntent =
   | {
       kind: 'initialize';
@@ -1130,10 +1131,10 @@ export type ProviderCollection =
   | {
       kind: 'models';
       provider: string;
-      purpose: ProviderModelKind;
+      purpose: ModelPurpose;
       [k: string]: unknown;
     };
-export type ProviderModelKind = 'chat' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
 export type ProviderRuntimeIntent =
   | {
       kind: 'observe';
@@ -1769,9 +1770,14 @@ export type AgentExecutionBackend =
       type: 'acpAgentRuntime';
       [k: string]: unknown;
     };
-export type ThreadMode = ('Message' | 'Agent') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
 export type TurnPermissionMode = 'full_access' | 'auto_accept_edits' | 'supervised';
 export type UserInput =
+  | {
+      type: 'speechVoice';
+      voice: string;
+      [k: string]: unknown;
+    }
   | {
       attachment: AppContextAttachment;
       type: 'appContext';
@@ -1984,6 +1990,12 @@ export type ComposerDomainAction =
       ToggleSkillSelection: {
         picker: ComposerSkillPickerProjection;
         selection: ComposerSkillSelection;
+        [k: string]: unknown;
+      };
+    }
+  | {
+      SetSpeechVoice: {
+        voice: string;
         [k: string]: unknown;
       };
     }
@@ -3012,16 +3024,28 @@ export interface ComposerDomainState {
   capability_target: ComposerCapabilityTarget;
   mode_manually_selected?: boolean;
   model_manually_selected?: boolean;
+  /**
+   * Inactive selections are scoped to the draft and operation purpose.
+   */
+  model_selections?: {
+    chat?: ComposerModelSelectionState;
+    embeddings?: ComposerModelSelectionState;
+    image?: ComposerModelSelectionState;
+    speech?: ComposerModelSelectionState;
+    transcription?: ComposerModelSelectionState;
+    video?: ComposerModelSelectionState;
+  };
   reply_target?: ComposerReplyTarget | null;
   selected_context_authority?: string | null;
   selected_context_window?: number | null;
   selected_mentions?: ComposerMentionSelection[];
-  selected_mode?: ('Message' | 'Agent') | 'Chat';
+  selected_mode?: ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
   selected_model?: string | null;
   selected_permission_mode?: 'full_access' | 'auto_accept_edits' | 'supervised';
   selected_provider?: string | null;
   selected_reasoning_effort?: string | null;
   selected_service_mode?: NativeServiceModeSelection | null;
+  selected_speech_voice?: string | null;
   skill_selections?: ComposerSkillSelection[];
 }
 export interface ComposerCapability {
@@ -3049,6 +3073,16 @@ export interface ComposerCapabilityTarget {
   kind: ComposerCapabilityTargetKind;
   supports_mcp_tools: boolean;
   supports_skills: boolean;
+}
+export interface ComposerModelSelectionState {
+  manually_selected: boolean;
+  selected_context_authority?: string | null;
+  selected_context_window?: number | null;
+  selected_model?: string | null;
+  selected_provider?: string | null;
+  selected_reasoning_effort?: string | null;
+  selected_service_mode?: NativeServiceModeSelection | null;
+  [k: string]: unknown;
 }
 export interface ComposerReplyTarget {
   author_display_name?: string | null;

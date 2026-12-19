@@ -32,7 +32,8 @@ const ThreadPermissionModeSwitcherSheet = () => {
     const { theme, rt } = useUnistyles();
     const threadId = useActiveThreadStore((state) => state.activeComposerThreadId);
     const publication = useComposerPublication(threadId);
-    const options = publication?.permission_options ?? [];
+    const agentMode = publication?.draft.domain.selected_mode === 'Agent';
+    const options = agentMode ? (publication?.permission_options ?? []) : [];
 
     const { selectedMode, showPermissionModeSwitcher, setPermissionModeSwitcherOpen } =
         useActiveThreadStore(
@@ -45,13 +46,13 @@ const ThreadPermissionModeSwitcherSheet = () => {
 
     useEffect(() => {
         if (bottomSheetRef.current) {
-            if (showPermissionModeSwitcher) {
+            if (showPermissionModeSwitcher && agentMode) {
                 bottomSheetRef.current.present();
             } else {
                 bottomSheetRef.current.close();
             }
         }
-    }, [showPermissionModeSwitcher]);
+    }, [agentMode, showPermissionModeSwitcher]);
 
     const close = useCallback(() => {
         setPermissionModeSwitcherOpen(false);
@@ -68,10 +69,13 @@ const ThreadPermissionModeSwitcherSheet = () => {
 
     const selectMode = useCallback(
         (mode: TurnPermissionMode) => {
+            const current = publication && composerSnapshot(publication.thread_id);
             if (
                 !publication ||
+                current?.draft.domain.selected_mode !== 'Agent' ||
+                publication.draft.domain.selected_mode !== 'Agent' ||
                 useActiveThreadStore.getState().activeComposerThreadId !== publication.thread_id ||
-                composerSnapshot(publication.thread_id)?.draft_id !== publication.draft_id
+                current.draft_id !== publication.draft_id
             )
                 return;
             dispatchComposer({

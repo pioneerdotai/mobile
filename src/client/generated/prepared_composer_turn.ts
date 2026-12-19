@@ -69,6 +69,11 @@ export type SkillId = string;
 export type McpScopeKind = 'workspace' | 'user';
 export type UserInput =
   | {
+      type: 'speechVoice';
+      voice: string;
+      [k: string]: unknown;
+    }
+  | {
       attachment: AppContextAttachment;
       type: 'appContext';
       [k: string]: unknown;

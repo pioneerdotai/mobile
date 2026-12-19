@@ -30,6 +30,8 @@ const theme = {
     space: (value: number) => value * 4,
 };
 
+jest.mock('expo-image', () => ({ Image: 'Thumbnail' }));
+jest.mock('../media-viewer', () => ({ MediaViewer: 'MediaViewer' }));
 jest.mock('expo-haptics', () => ({
     ImpactFeedbackStyle: { Medium: 'medium' },
     impactAsync: jest.fn(),
@@ -52,6 +54,7 @@ jest.mock('lucide-react-native', () => ({
     File: () => null,
     FileAudio: () => null,
     FileVideo: () => null,
+    Video: () => null,
     Image: () => null,
     Infinity: () => null,
     Keyboard: () => null,
@@ -131,7 +134,7 @@ const composerProps = (
     hasInFlightTurn: false,
     canStopTurn: false,
     turnCancelling: false,
-    composerMode: 'Message',
+    composerMode: 'Agent',
     modeLabel: 'Chat',
     modeAccessibilityLabel: 'Chat',
     modeSwitcherDisabled: false,
@@ -225,7 +228,8 @@ describe('mobile Composer interactions', () => {
             mountedTrees.push(tree);
         });
         const texts = () =>
-            tree.root.findAll((node) => (node.type as unknown) === 'Text')
+            tree.root
+                .findAll((node) => (node.type as unknown) === 'Text')
                 .map((node) => node.props.children);
         expect(texts()).toEqual(
             expect.arrayContaining(['Preparing message', 'Captured message', 'captured.txt']),
@@ -236,7 +240,9 @@ describe('mobile Composer interactions', () => {
             tree.update(
                 <ThreadComposer
                     {...composerProps({
-                        value: 'Current input', preparingSend: null, sending: true,
+                        value: 'Current input',
+                        preparingSend: null,
+                        sending: true,
                     })}
                 />,
             );
@@ -311,6 +317,7 @@ describe('mobile Composer interactions', () => {
             tree = renderer.create(
                 <ThreadComposer
                     {...composerProps({
+                        composerMode: 'Message',
                         messageMode: true,
                         mentionCandidates: [],
                     })}
@@ -348,6 +355,103 @@ describe('mobile Composer interactions', () => {
         expect(onRemoveSkillChip).toHaveBeenCalledWith(skillChips[1]);
     });
 
+    it('previews a local photo separately from its remove action in Video mode', async () => {
+        const onRemoveAttachment = jest.fn();
+        const photo = {
+            file_name: 'frame.png',
+            path: 'file:///local/frame.png',
+            kind: 'Image' as const,
+            upload_state: 'Local' as const,
+        };
+        let tree!: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(
+                <ThreadComposer
+                    {...composerProps({
+                        composerMode: 'Video',
+                        attachments: [photo],
+                        onRemoveAttachment,
+                    })}
+                />,
+            );
+            mountedTrees.push(tree);
+        });
+        const thumbnail = tree.root.find((node) => (node.type as unknown) === 'Thumbnail');
+        expect(thumbnail.props.source.uri).toBe(photo.path);
+        const open = tree.root.find((node) => node.props.accessibilityLabel === photo.file_name);
+        act(() => open.props.onPress());
+        const viewer = tree.root.find((node) => (node.type as unknown) === 'MediaViewer');
+        expect(viewer.props.imageUri).toBe(photo.path);
+        act(() => viewer.props.onClose());
+        expect(tree.root.findAll((node) => (node.type as unknown) === 'MediaViewer')).toHaveLength(
+            0,
+        );
+        expect(onRemoveAttachment).not.toHaveBeenCalled();
+    });
+
+    it('keeps ordered source images and Send available in Image mode without agent controls', async () => {
+        let tree: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(
+                <ThreadComposer
+                    {...composerProps({
+                        composerMode: 'Image',
+                        skillChips,
+                        voiceVisible: true,
+                        voiceEnabled: true,
+                        attachments: ['first.png', 'second.jpg'].map((file_name) => ({
+                            file_name,
+                            path: '/local/' + file_name,
+                            kind: 'Image' as const,
+                            upload_state: 'Local' as const,
+                        })),
+                    })}
+                />,
+            );
+            mountedTrees.push(tree);
+        });
+        const labels = tree!.root
+            .findAll((node) => (node.type as unknown) === 'Pressable')
+            .map((button) => button.props.accessibilityLabel);
+        expect(labels).toContain('Select model');
+        expect(labels).toContain('Attachments');
+        expect(labels).toContain('Send');
+        const files = tree!.root
+            .findAll((node) => (node.type as unknown) === 'Text')
+            .map((node) => node.props.children)
+            .filter((name) => name === 'first.png' || name === 'second.jpg');
+        expect(files).toEqual(['first.png', 'second.jpg']);
+        expect(labels).not.toContain('Allow all actions');
+        expect(JSON.stringify(tree!.toJSON())).not.toContain('Research Pack');
+    });
+
+    it('keeps model selection and Stop but hides agent actions in Ask', async () => {
+        let tree: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(
+                <ThreadComposer
+                    {...composerProps({
+                        composerMode: 'Chat',
+                        hasInFlightTurn: true,
+                        canStopTurn: true,
+                        canSteerTurn: true,
+                        skillChips,
+                    })}
+                />,
+            );
+            mountedTrees.push(tree);
+        });
+
+        const labels = tree!.root
+            .findAll((node) => (node.type as unknown) === 'Pressable')
+            .map((button) => button.props.accessibilityLabel);
+        expect(labels).toContain('Stop');
+        expect(labels).toContain('Select model');
+        expect(labels).not.toContain('Steer');
+        expect(labels).not.toContain('Allow all actions');
+        expect(JSON.stringify(tree!.toJSON())).not.toContain('Research Pack');
+    });
+
     it('keeps Message send and Stop separate while hiding execution-only controls', async () => {
         let tree: ReactTestRenderer;
         await act(async () => {
@@ -355,6 +459,7 @@ describe('mobile Composer interactions', () => {
                 <ThreadComposer
                     {...composerProps({
                         value: 'ordinary message',
+                        composerMode: 'Message',
                         messageMode: true,
                         hasInFlightTurn: true,
                         canStopTurn: true,
@@ -387,6 +492,7 @@ describe('mobile Composer interactions', () => {
             tree = renderer.create(
                 <ThreadComposer
                     {...composerProps({
+                        composerMode: 'Message',
                         messageMode: true,
                         replyTarget: {
                             turn_id: 'turn-parent',

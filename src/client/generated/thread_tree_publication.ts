@@ -18,7 +18,7 @@ export type SidebarNodeId =
     };
 export type ThreadTreeLoadState = 'pending' | 'ready' | 'failed';
 export type ThreadAgentsDocStatus = 'draft' | 'active' | 'archived';
-export type ThreadMode = ('Message' | 'Agent') | 'Chat';
+export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
 export type PersistedActorRef =
   | {
       id: PrincipalId;
@@ -267,7 +267,7 @@ export interface Turn {
   mentions?: TurnMention[];
   message_deleted?: boolean;
   message_revision?: number;
-  mode?: ('Message' | 'Agent') | 'Chat';
+  mode?: ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
   origin?: 'user' | 'scheduled_task' | 'detached_task' | 'attached_task' | 'task_delivery';
   permission_profile: TurnPermissionProfileSnapshot;
   prompt_manifest?: PromptManifest | null;

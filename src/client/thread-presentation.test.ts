@@ -78,6 +78,50 @@ describe('shared timeline publication', () => {
         unsubscribe();
     });
 
+    test('keeps the pinned image in a final answer after snapshot replay', () => {
+        const { rows } = wire.initial.payload as unknown as TimelineSnapshot;
+        const row = rows.find((item) => item.content?.kind === 'AgentMessage')!;
+        const artifact = {
+            artifact_id: 'image-1',
+            version_id: 'version-1',
+            display_name: 'result.png',
+            kind: 'generated_image',
+            status: 'ready',
+        } as const;
+        expect(
+            localizeTimelineRow({
+                ...row,
+                content: {
+                    ...row.content!,
+                    text: '',
+                    attachments: [{ id: 'image-1', title: 'result.png', kind: 'image', artifact }],
+                },
+            }),
+        ).toMatchObject({ type: 'assistant-message', generatedImages: [artifact] });
+    });
+
+    test('keeps the pinned video in a final answer after snapshot replay', () => {
+        const { rows } = wire.initial.payload as unknown as TimelineSnapshot;
+        const row = rows.find((item) => item.content?.kind === 'AgentMessage')!;
+        const artifact = {
+            artifact_id: 'video-1',
+            version_id: 'version-1',
+            display_name: 'result.mp4',
+            kind: 'video',
+            status: 'ready',
+        } as const;
+        expect(
+            localizeTimelineRow({
+                ...row,
+                content: {
+                    ...row.content!,
+                    text: '',
+                    attachments: [{ id: 'video-1', title: 'result.mp4', kind: 'video', artifact }],
+                },
+            }),
+        ).toMatchObject({ type: 'assistant-message', generatedVideos: [artifact] });
+    });
+
     test('localizes Client row kinds without a source aggregate or render fingerprint', () => {
         const snapshot = wire.initial.payload as unknown as TimelineSnapshot;
         const rows = snapshot.rows.map(localizeTimelineRow);
@@ -104,6 +148,7 @@ describe('shared timeline publication', () => {
             presentationRevision: 1,
         });
         expect(rows[1]).toMatchObject({ text: '', deleted: true, attachments: [] });
+        expect(rows[2]).toMatchObject({ type: 'work-group', turnId: 'work', state: 'completed' });
         expect(rows[5]).toMatchObject({
             command: 'printf hello',
             outputPreview: 'hello\nworld    !',
