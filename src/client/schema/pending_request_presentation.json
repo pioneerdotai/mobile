@@ -115,6 +115,22 @@
           "properties": {
             "resolution": {
               "type": "string",
+              "const": "save_secrets"
+            },
+            "values": {
+              "$ref": "#/$defs/SecretValues"
+            }
+          },
+          "required": [
+            "resolution",
+            "values"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "resolution": {
+              "type": "string",
               "const": "allow"
             }
           },
@@ -227,6 +243,12 @@
           "type": "boolean",
           "default": true
         },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "header": {
           "type": [
             "string",
@@ -259,6 +281,13 @@
         "options",
         "is_secret"
       ]
+    },
+    "SecretValues": {
+      "description": "Sent only in a single response RPC. Never part of a stored resolution.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
     }
   }
 }

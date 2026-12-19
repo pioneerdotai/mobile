@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ChevronDown, ChevronUp, Info, TriangleAlert } from 'lucide-react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
@@ -14,14 +15,26 @@ type SystemEventRowProps = {
     row: Extract<TimelineRow, { type: 'system-event' }>;
     expanded: boolean;
     onToggle: () => void;
+    onOpenSource?: (itemId: string) => boolean;
 };
 
 const MAX_DETAILS_TEXT_LENGTH = 3_000;
 
-export const SystemEventRow = ({ row, expanded, onToggle }: SystemEventRowProps) => {
+export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: SystemEventRowProps) => {
     const { theme } = useUnistyles();
     const { t } = useTranslation('threads');
 
+    const [shownSource, setShownSource] = useState<string | null>(null);
+    const run = asRecord(row.code === 'workflow_run' ? row.details : null);
+    const definition = asRecord(row.code === 'workflow_created' ? row.details : null);
+    const schedules = asRecord(definition.schedules).items;
+    const wake = workflowTime(run.wakeAtMs);
+    const fork = asRecord(run.fork);
+    const calls = Array.isArray(run.calls) ? run.calls.map(asRecord) : [];
+    const repetitions = Array.isArray(run.repetitions) ? run.repetitions.map(asRecord) : [];
+    const source = asRecord(fork.sourceCard);
+    const sourceId = detailString(fork, 'sourceItemId');
+    const step = detailString(fork, 'targetPath');
     const iconColor = colorFromLevel(row.level, theme.colors);
     const Icon = row.level === 'info' ? Info : TriangleAlert;
     const detailsText = prettyDetails(row.details);
@@ -61,6 +74,146 @@ export const SystemEventRow = ({ row, expanded, onToggle }: SystemEventRowProps)
                         {presentationMessage(row, t)}
                     </Text>
                 </HStack>
+            )}
+            {run.stopReason === 'quota_exhausted' && (
+                <Text style={styles.codeLabel}>{t('timelineWorkflowQuota')}</Text>
+            )}
+            {wake && (
+                <Text style={styles.codeLabel}>
+                    {t('timelineWorkflowTriggerWake', { time: wake })}
+                </Text>
+            )}
+            {Array.isArray(schedules) && schedules.map((entry) => {
+                const item = asRecord(entry);
+                const trigger = item.kind === 'external'
+                    ? t('timelineWorkflowTriggerWebhook')
+                    : item.kind === 'dependency'
+                      ? t('timelineWorkflowTriggerTaskEvent')
+                      : item.kind === 'workflow_events'
+                        ? t('timelineWorkflowTriggerWorkflowEvent')
+                        : t('timelineWorkflowTriggerSchedule');
+                const parts = [
+                    trigger,
+                    'v' + String(item.revision),
+                    t('timelineWorkflowTriggerRuns', { n: Number(item.runCount) }),
+                ];
+                if (item.state === 'paused') parts.push(t('timelineWorkflowTriggerPaused'));
+                if (item.state === 'finished') parts.push(t('timelineWorkflowTriggerFinished'));
+                const outcome = asRecord(item.lastOccurrence).outcome;
+                if (outcome === 'skipped') parts.push(t('timelineWorkflowTriggerSkipped'));
+                else if (outcome === 'published') {
+                    switch (item.lastStatus) {
+                        case 'succeeded':
+                            parts.push(t('timelineWorkflowTriggerSucceeded'));
+                            break;
+                        case 'queued':
+                        case 'running':
+                            parts.push(t('timelineWorkflowTriggerRunning'));
+                            break;
+                        case 'cancelled':
+                        case 'declined':
+                            parts.push(t('timelineWorkflowTriggerCancelled'));
+                            break;
+                        case 'suspended':
+                            parts.push(t('timelineWorkflowTriggerWaiting'));
+                            break;
+                        case 'paused':
+                        case 'pausing':
+                            parts.push(t('timelineWorkflowTriggerPaused'));
+                            break;
+                        case 'blocked':
+                        case 'failed':
+                        case 'timed_out':
+                            parts.push(t('timelineWorkflowTriggerFailed'));
+                            break;
+                    }
+                } else if (outcome) parts.push(t('timelineWorkflowTriggerRejected'));
+                const next = workflowTime(item.nextFireAt, 1000);
+                const resume = workflowTime(item.wakeAtMs);
+                const lines = [parts.join(' · ')];
+                if (resume) lines.push(t('timelineWorkflowTriggerWake', { time: resume }));
+                if (next) lines.push(t('timelineWorkflowTriggerNext', { time: next }));
+                return (
+                    <Text key={String(item.scheduleId)} style={styles.codeLabel}>
+                        {lines.join('\n')}
+                    </Text>
+                );
+            })}
+            {calls.map((call) => {
+                const stepId = detailString(call, 'stepId');
+                if (!stepId) return null;
+                const parts = [stepId];
+                if (call.type === 'foreach') {
+                    const done = Number(call.completed);
+                    const total = Number(call.total);
+                    const n = Number(call.concurrency);
+                    parts.push(t('timelineWorkflowItems', { done, total }));
+                    parts.push(t('timelineWorkflowConcurrency', { n }));
+                    if (Array.isArray(call.failedIndices) && call.failedIndices.length) {
+                        const items = call.failedIndices.map((i) => '#' + (Number(i) + 1)).join(', ');
+                        parts.push(t('timelineWorkflowFailedItems', { items }));
+                    }
+                }
+                if (typeof call.revision === 'number') parts.push('v' + call.revision);
+                if (parts.length === 1) return null;
+                return (
+                    <Text key={'call-' + stepId} style={styles.codeLabel}>
+                        {parts.join(' · ')}
+                    </Text>
+                );
+            })}
+            {repetitions.map((item) => {
+                const stepId = detailString(item, 'stepId');
+                if (!stepId) return null;
+                const parts = [stepId];
+                if (typeof item.iteration === 'number') {
+                    parts.push(t('timelineWorkflowIteration', { n: item.iteration }));
+                }
+                const waiting = typeof item.retryAt === 'number';
+                if (typeof item.attemptNo === 'number' && (item.attemptNo > 1 || waiting)) {
+                    parts.push(t('timelineWorkflowAttempt', { n: item.attemptNo }));
+                }
+                if (waiting) {
+                    parts.push(t('timelineWorkflowRetryScheduled'));
+                } else if (item.exitReason === 'author_condition') {
+                    if (item.checkPassed !== true) parts.push(t('timelineWorkflowExitCondition'));
+                    if (item.checkPassed === true) parts.push(t('timelineWorkflowCheckPassed'));
+                    if (item.checkPassed === false) parts.push(t('timelineWorkflowCheckFailed'));
+                }
+                if (parts.length === 1) return null;
+                return (
+                    <Text key={stepId} style={styles.codeLabel}>
+                        {parts.join(' · ')}
+                    </Text>
+                );
+            })}
+            {sourceId && step && (
+                <VStack style={styles.details}>
+                    <Pressable
+                        accessibilityRole="link"
+                        onPress={() => {
+                            if (!onOpenSource?.(sourceId))
+                                setShownSource((current) => (current === row.key ? null : row.key));
+                        }}
+                    >
+                        <Text style={styles.sourceLink}>
+                            {t('timelineWorkflowContinued', { step })} ·{' '}
+                            {t('timelineWorkflowSource')}
+                        </Text>
+                    </Pressable>
+                    {shownSource === row.key && (
+                        <Text selectable style={styles.codeLabel}>
+                            {[
+                                source.title,
+                                'v' + String(fork.sourceRevision),
+                                source.status,
+                                String(source.completed) + '/' + String(source.total),
+                            ].join(' · ')}
+                            {'\n'}
+                            {detailString(fork, 'sourceRunId')}
+                        </Text>
+                    )}
+                </VStack>
             )}
             {hasDetails && expanded && (
                 <VStack style={styles.details}>
@@ -139,6 +292,17 @@ const presentationMessage = (
             return t('timelineToolCallLimitReached');
         case 'turn_permission_audit':
             return permissionAuditMessage(row, t);
+        case 'workflow_run': {
+            const details = asRecord(row.details);
+            if (details.status !== 'declined') return row.message;
+            const progress =
+                typeof details.completed === 'number' && typeof details.total === 'number'
+                    ? `${details.completed}/${details.total}`
+                    : null;
+            return [t('timelineWorkflowDeclined'), detailString(row.details, 'title'), progress]
+                .filter(Boolean)
+                .join(' · ');
+        }
         case 'turn_blocked_resumable':
             return row.message;
         case 'turn_cancelled':
@@ -256,6 +420,12 @@ const styles = StyleSheet.create((theme) => ({
         gap: theme.space(2),
         paddingTop: theme.space(0.5),
     },
+    sourceLink: {
+        color: theme.colors.text,
+        fontSize: theme.fontSize.sm.fontSize,
+        lineHeight: theme.fontSize.sm.lineHeight,
+        textDecorationLine: 'underline',
+    },
     codeRow: {
         alignItems: 'center',
         gap: theme.space(2),
@@ -353,6 +523,16 @@ const isRecoveryFailureMessage = (message: string): boolean => {
 const detailString = (value: unknown, key: string): string | null => {
     const field = asRecord(value)[key];
     return typeof field === 'string' && field.trim() ? field : null;
+};
+
+const workflowTime = (value: unknown, scale = 1): string | undefined => {
+    if (typeof value !== 'number') return undefined;
+    const date = new Date(value * scale);
+    if (!Number.isFinite(date.getTime())) return undefined;
+    return date.toLocaleString(undefined, {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit',
+        minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+    });
 };
 
 const asRecord = (value: unknown): Record<string, unknown> => {

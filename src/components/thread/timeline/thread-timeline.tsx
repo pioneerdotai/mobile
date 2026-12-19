@@ -416,6 +416,19 @@ const ThreadTimelineContent = ({
 
     const emptyMessage = closed ? closedLabel : connected ? emptyLabel : disconnectedLabel;
 
+    const openWorkflowSource = useCallback(
+        (itemId: string) => {
+            const index = rows.findIndex(
+                (row) => row.type === 'system-event' && row.itemId === itemId,
+            );
+            const list = internalTimelineRef.current;
+            if (index < 0 || !list) return false;
+            void list.scrollToIndex({ index, animated: false, viewPosition: 0 });
+            return true;
+        },
+        [rows],
+    );
+
     const renderTimelineItem = useCallback(
         ({ item, index }: { item: TimelineRow; index: number }) => (
             <TimelineRowContainer
@@ -451,6 +464,7 @@ const ThreadTimelineContent = ({
                 onOpenMessageActions={openMessageActions}
                 onOpenMcpServer={onOpenMcpServer}
                 onOpenTaskThread={onOpenTaskThread}
+                onOpenWorkflowSource={openWorkflowSource}
                 onToggleExpanded={() => toggleExpandedRow(item)}
             />
         ),
@@ -475,6 +489,7 @@ const ThreadTimelineContent = ({
             onOpenMcpServer,
             onOpenTaskThread,
             toggleExpandedRow,
+            openWorkflowSource,
         ],
     );
     const getTimelineItemType = useCallback(
@@ -673,6 +688,7 @@ const TimelineRowContainer = ({
     onOpenMessageActions,
     onOpenMcpServer,
     onOpenTaskThread,
+    onOpenWorkflowSource,
     onToggleExpanded,
 }: {
     row: TimelineRow;
@@ -701,6 +717,7 @@ const TimelineRowContainer = ({
     onOpenMessageActions: (row: MessageActionsTimelineRow) => void;
     onOpenMcpServer?: (serverId: string) => void;
     onOpenTaskThread?: (row: Extract<TimelineRow, { type: 'task-anchor' }>) => void;
+    onOpenWorkflowSource: (itemId: string) => boolean;
     onToggleExpanded: () => void;
 }) => {
     const { t } = useTranslation('threads');
@@ -758,6 +775,7 @@ const TimelineRowContainer = ({
                 artifactActionState={artifactActionState}
                 onOpenMcpServer={onOpenMcpServer}
                 onOpenTaskThread={onOpenTaskThread}
+                onOpenWorkflowSource={onOpenWorkflowSource}
                 onToggleExpanded={onToggleExpanded}
             />
         </Box>
@@ -786,6 +804,7 @@ const TimelineRowRenderer = ({
     onOpenMessageActions,
     onOpenMcpServer,
     onOpenTaskThread,
+    onOpenWorkflowSource,
     onToggleExpanded,
 }: {
     row: TimelineRow;
@@ -813,6 +832,7 @@ const TimelineRowRenderer = ({
     onOpenMessageActions: (row: MessageActionsTimelineRow) => void;
     onOpenMcpServer?: (serverId: string) => void;
     onOpenTaskThread?: (row: Extract<TimelineRow, { type: 'task-anchor' }>) => void;
+    onOpenWorkflowSource: (itemId: string) => boolean;
     onToggleExpanded: () => void;
 }) => {
     if (row.mediaPlaceholder) return <MediaSkeleton speech={row.mediaPlaceholder === 'speech'} />;
@@ -855,7 +875,14 @@ const TimelineRowRenderer = ({
         case 'reasoning':
             return <ReasoningRow row={row} expanded={expanded} onToggle={onToggleExpanded} />;
         case 'system-event':
-            return <SystemEventRow row={row} expanded={expanded} onToggle={onToggleExpanded} />;
+            return (
+                <SystemEventRow
+                    onOpenSource={onOpenWorkflowSource}
+                    row={row}
+                    expanded={expanded}
+                    onToggle={onToggleExpanded}
+                />
+            );
         case 'command-execution':
             return (
                 <CommandExecutionRow row={row} expanded={expanded} onToggle={onToggleExpanded} />

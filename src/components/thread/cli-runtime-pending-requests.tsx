@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Questionnaire, type Question } from '@/components/questionnaire';
 import { StyleSheet } from 'react-native-unistyles';
 import { dispatchApprovalAction, useApprovalAction } from '@/client/approval-actions';
 
@@ -22,6 +24,36 @@ import {
     pendingRequestQuestionInputSecurity,
 } from '@/components/thread/pending-request-actions';
 
+const isWorkflow = (request: TimelinePendingRequest['request']) =>
+    request.origin.origin === 'cli_runtime' && request.origin.runtime_id === '__workflow__';
+
+type WorkflowQuestion = Question & {
+    actionHash?: string;
+    action?: { toolId: string; arguments: unknown };
+    resumeSchema?: { minLength?: number };
+};
+const actionText = (action: NonNullable<WorkflowQuestion['action']>) => {
+    const args = action.arguments;
+    if (
+        action.toolId === 'apply_patch' &&
+        args &&
+        typeof args === 'object' &&
+        'patch' in args &&
+        typeof args.patch === 'string'
+    ) {
+        return args.patch;
+    }
+    return JSON.stringify(args, null, 2);
+};
+const workflowQuestions = (request: TimelinePendingRequest['request']): WorkflowQuestion[] => {
+    if (request.payload.source !== 'cli_runtime') return [];
+    const data = request.payload.request.payload as { questions?: WorkflowQuestion[] } | null;
+    if (!Array.isArray(data?.questions)) return [];
+    return data.questions.filter(
+        (q) => q && typeof q.id === 'string' && typeof q.question === 'string',
+    );
+};
+
 type PendingRequestCardProps = {
     threadId: string;
     entry: TimelinePendingRequest;
@@ -29,28 +61,54 @@ type PendingRequestCardProps = {
 };
 
 export const PendingRequestCard = ({ entry, canRespond, threadId }: PendingRequestCardProps) => {
+    const action = useApprovalAction(threadId, entry.request.request_id);
+    const requestGeneration = action?.request_generation ?? null;
+    const request = action?.request ?? entry.request;
+    const permitted = canRespond && action?.can_respond === true && requestGeneration != null;
+    // Sibling arrivals update the generation of the same workflow card.
+    // Request replacement and loss of access still discard all drafts.
+    const formKey = JSON.stringify([
+        threadId,
+        request.request_id,
+        isWorkflow(request) ? null : requestGeneration,
+        permitted,
+    ]);
+    return (
+        <PendingRequestContent
+            key={formKey}
+            threadId={threadId}
+            request={request}
+            action={action}
+            permitted={permitted}
+        />
+    );
+};
+
+type PendingRequestContentProps = {
+    threadId: string;
+    request: TimelinePendingRequest['request'];
+    action: ReturnType<typeof useApprovalAction>;
+    permitted: boolean;
+};
+
+const PendingRequestContent = ({
+    threadId,
+    request,
+    action,
+    permitted,
+}: PendingRequestContentProps) => {
+    const requestGeneration = action?.request_generation ?? null;
+    const { t } = useTranslation('threads', { keyPrefix: 'questionnaire' });
     const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
     const [fallbackAnswer, setFallbackAnswer] = useState('');
     const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
-    const action = useApprovalAction(threadId, entry.request.request_id);
-    const requestGeneration = action?.request_generation ?? null;
-    const previousGeneration = useRef<number | null>(null);
-    useEffect(() => {
-        const generation = action?.request_generation;
-        if (generation == null) return;
-        if (previousGeneration.current != null && previousGeneration.current !== generation) {
-            setAnswers({});
-            setFallbackAnswer('');
-            setCustomAnswers({});
-        }
-        previousGeneration.current = generation;
-    }, [action?.request_generation]);
+    const [dispatchError, setDispatchError] = useState(0);
     const submitting = action?.state.kind === 'pending';
     const error = action?.state.kind === 'failed' ? action.state.message : null;
 
     const presentation = useMemo(
-        () => pioneerClient.pendingRequestPresentation({ request: entry.request }).presentation,
-        [entry.request],
+        () => pioneerClient.pendingRequestPresentation({ request }).presentation,
+        [request],
     );
     const title = presentation.title.trim() || 'Approval request';
     const message = presentation.message?.trim() || null;
@@ -62,16 +120,26 @@ export const PendingRequestCard = ({ entry, canRespond, threadId }: PendingReque
 
     const respond = useCallback(
         (resolution: PendingRequestResolution) => {
-            if (!canRespond || requestGeneration == null) return;
-            dispatchApprovalAction({
-                kind: 'respond',
-                thread_id: threadId,
-                request_id: entry.request.request_id,
-                request_generation: requestGeneration,
-                resolution,
-            });
+            if (!permitted || submitting || requestGeneration == null) return;
+            try {
+                const result = dispatchApprovalAction({
+                    kind: 'respond',
+                    thread_id: threadId,
+                    request_id: request.request_id,
+                    request_generation: requestGeneration,
+                    resolution,
+                });
+                if (result.outcome === 'rejected' || result.outcome === 'stale') {
+                    setDispatchError((id) => id - 1);
+                } else {
+                    setDispatchError(0);
+                }
+            } catch {
+                // A transport exception may include request data. Never render or log it.
+                setDispatchError((id) => id - 1);
+            }
         },
-        [canRespond, threadId, entry.request.request_id, requestGeneration],
+        [permitted, submitting, threadId, request.request_id, requestGeneration],
     );
 
     const answerQuestion = useCallback((id: string, value: string | string[]) => {
@@ -105,6 +173,100 @@ export const PendingRequestCard = ({ entry, canRespond, threadId }: PendingReque
         void respond({ resolution: 'answered', response: fallbackAnswer });
     }, [answers, customAnswers, fallbackAnswer, questions, respond]);
 
+    const native = request.origin.origin === 'native_permission_gate';
+    const failure = dispatchError || (action?.state.kind === 'failed' ? action.generation : null);
+    if (isWorkflow(request)) {
+        const fields = workflowQuestions(request).map((q) => ({
+            ...q,
+            required: (q.resumeSchema?.minLength ?? 0) > 0,
+            description: q.action
+                ? [q.description, q.action.toolId, actionText(q.action)].filter(Boolean).join('\n')
+                : q.description,
+            options:
+                q.control === 'approval'
+                    ? [
+                          { id: 'approve', label: t('allow_once') },
+                          { id: 'decline', label: t('deny') },
+                      ]
+                    : q.options?.map(({ label }, i) => ({ id: String(i), label })),
+        }));
+        const send = (id: string, reply: Record<string, unknown>) =>
+            respond({ resolution: 'answered', response: { suspensionId: id, ...reply } });
+        return (
+            <Questionnaire
+                kind="questions"
+                fields={fields}
+                busy={submitting}
+                disabled={!permitted}
+                failure={failure}
+                onDecline={({ id }) => send(id, { decision: 'decline' })}
+                onSend={({ id, control }, value) => {
+                    if (control === 'approval') {
+                        send(id, {
+                            decision: value,
+                            actionHash: fields.find((q) => q.id === id)?.actionHash,
+                        });
+                    } else if (control === 'select') {
+                        send(id, { decision: 'choose', optionIndex: Number(value) });
+                    } else {
+                        send(id, { decision: 'answer', text: value });
+                    }
+                }}
+            />
+        );
+    }
+    if (native && request.kind === 'user_input') {
+        return (
+            <Questionnaire
+                kind="secret"
+                fields={questions}
+                busy={submitting}
+                disabled={!permitted}
+                failure={failure}
+                onCancel={() => respond({ resolution: 'deny' })}
+                onSave={(values) => respond({ resolution: 'save_secrets', values })}
+            />
+        );
+    }
+    if (
+        native ||
+        request.kind === 'command_approval' ||
+        request.kind === 'file_change_approval' ||
+        request.kind === 'permission_approval'
+    ) {
+        const labels = {
+            allow: t('allow_once'),
+            allow_for_session: t('allow_session'),
+            allow_for_turn: t('allow_turn'),
+            deny: t('deny'),
+            cancel_turn: t('cancel_turn'),
+        };
+        const options = presentation.actions
+            .flatMap(({ kind, resolution }) =>
+                kind !== 'answer' && resolution
+                    ? [{ id: kind, label: labels[kind], resolution }]
+                    : [],
+            )
+            .reverse();
+        return (
+            <Questionnaire
+                kind="decision"
+                question={/[?？]$/.test(title) ? title : t('permission', { action: title })}
+                description={[message, ...details.map(({ label, value }) => label + ': ' + value)]
+                    .filter(Boolean)
+                    .join('\n')}
+                options={options}
+                busy={submitting}
+                disabled={!permitted}
+                failure={failure}
+                onSubmit={(id) => {
+                    const option = options.find((option) => option.id === id);
+                    if (option) respond(option.resolution);
+                }}
+            />
+        );
+    }
+
     return (
         <VStack style={styles.card}>
             <VStack style={styles.heading}>
@@ -135,7 +297,7 @@ export const PendingRequestCard = ({ entry, canRespond, threadId }: PendingReque
                 />
             ) : null}
             {error ? <Text style={styles.error}>{error}</Text> : null}
-            {canRespond ? (
+            {permitted ? (
                 <RequestActions
                     actions={presentation.actions}
                     submitting={submitting}

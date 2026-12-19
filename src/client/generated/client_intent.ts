@@ -1462,6 +1462,11 @@ export type ApprovalActionIntent =
     };
 export type PendingRequestResolution =
   | {
+      resolution: 'save_secrets';
+      values: SecretValues;
+      [k: string]: unknown;
+    }
+  | {
       resolution: 'allow';
       [k: string]: unknown;
     }
@@ -2848,6 +2853,12 @@ export interface MessageDeletionIdentity {
   generation: number;
   thread_id: string;
   [k: string]: unknown;
+}
+/**
+ * Sent only in a single response RPC. Never part of a stored resolution.
+ */
+export interface SecretValues {
+  [k: string]: string;
 }
 export interface VoiceSessionFinalizeResponse {
   status: VoiceStatus;

@@ -4,6 +4,11 @@ export type PendingRequestActionKind =
   'cancel_turn' | 'deny' | 'allow' | 'allow_for_turn' | 'allow_for_session' | 'answer';
 export type PendingRequestResolution =
   | {
+      resolution: 'save_secrets';
+      values: SecretValues;
+      [k: string]: unknown;
+    }
+  | {
       resolution: 'allow';
       [k: string]: unknown;
     }
@@ -54,6 +59,12 @@ export interface PendingRequestAvailableAction {
   resolution?: PendingRequestResolution | null;
   [k: string]: unknown;
 }
+/**
+ * Sent only in a single response RPC. Never part of a stored resolution.
+ */
+export interface SecretValues {
+  [k: string]: string;
+}
 export interface PendingRequestDetailRow {
   label: string;
   monospace: boolean;
@@ -63,6 +74,7 @@ export interface PendingRequestDetailRow {
 }
 export interface PendingRequestUserInputQuestion {
   allow_custom?: boolean;
+  description?: string | null;
   header?: string | null;
   id: string;
   is_secret: boolean;

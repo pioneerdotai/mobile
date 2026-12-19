@@ -2659,6 +2659,7 @@ export interface TurnPermissionApprovalRequest {
   reason: TurnPermissionDecisionReason;
   request_id: string;
   scope_hash: string;
+  secret_fields?: SecretField[];
   summary?: string | null;
   thread_id: string;
   tool_name: string;
@@ -2671,6 +2672,24 @@ export interface TurnPermissionApprovalRequestDetail {
   label: string;
   monospace?: boolean;
   value: string;
+  [k: string]: unknown;
+}
+export interface SecretField {
+  account?: string | null;
+  description: string;
+  environment?: string | null;
+  header?: string | null;
+  /**
+   * Optional constraints on the HTTP use the user confirms in the form.
+   */
+  method?: string | null;
+  name: string;
+  origin?: string | null;
+  path?: string | null;
+  /**
+   * Display copy for this request only. Older pending forms omit it.
+   */
+  question?: string;
   [k: string]: unknown;
 }
 export interface TurnPermissionRequestResolvedNotification {
