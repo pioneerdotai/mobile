@@ -22,9 +22,13 @@
     "capabilities": {
       "$ref": "#/$defs/ProviderSummaryCapabilities",
       "default": {
+        "decision": false,
         "embeddings": false,
+        "image_generation": false,
         "self_improvement": false,
-        "transcription": false
+        "speech_generation": false,
+        "transcription": false,
+        "video_generation": false
       }
     },
     "name": {
@@ -44,6 +48,10 @@
     "ProviderSummaryCapabilities": {
       "type": "object",
       "properties": {
+        "decision": {
+          "type": "boolean",
+          "default": false
+        },
         "embeddings": {
           "type": "boolean",
           "default": false

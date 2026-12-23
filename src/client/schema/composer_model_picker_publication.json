@@ -328,6 +328,7 @@
         "video",
         "speech",
         "embeddings",
+        "decision",
         "transcription"
       ]
     },
@@ -425,6 +426,12 @@
     "ProviderModelCapabilities": {
       "type": "object",
       "properties": {
+        "decision": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "embeddings": {
           "type": [
             "boolean",
@@ -469,6 +476,21 @@
           "minimum": 0
         },
         "output_modalities": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "probabilityDistribution": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "questionTypes": {
           "type": [
             "array",
             "null"
@@ -769,6 +791,7 @@
             "Compaction",
             "SelfImprovement",
             "Embeddings",
+            "Decision",
             "Transcription"
           ]
         },
@@ -863,9 +886,13 @@
         "capabilities": {
           "$ref": "#/$defs/ProviderSummaryCapabilities",
           "default": {
+            "decision": false,
             "embeddings": false,
+            "image_generation": false,
             "self_improvement": false,
-            "transcription": false
+            "speech_generation": false,
+            "transcription": false,
+            "video_generation": false
           }
         },
         "name": {
@@ -885,6 +912,10 @@
     "ProviderSummaryCapabilities": {
       "type": "object",
       "properties": {
+        "decision": {
+          "type": "boolean",
+          "default": false
+        },
         "embeddings": {
           "type": "boolean",
           "default": false

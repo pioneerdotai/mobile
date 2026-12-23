@@ -121,6 +121,7 @@ const scopeKey = (scope: ClientScope): string => {
         case 'gateway_destinations':
         case 'profile':
         case 'auth_sessions':
+        case 'workflow_review_alert':
         case 'device_activation':
         case 'settings':
         case 'administration_operation':

@@ -95,6 +95,7 @@ export interface NativeServiceModeSelection {
 }
 export interface GatewayGeneralSettingsUpdate {
   compaction_model?: GatewayModelSelection | null;
+  decision_model?: GatewayModelSelection | null;
   keepawake?: boolean | null;
   model_catalog_proxy?: GatewayModelCatalogProxyUpdate | null;
   telemetry_enabled?: boolean | null;

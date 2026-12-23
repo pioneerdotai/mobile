@@ -103,6 +103,7 @@ export interface ProviderModelInfo {
   [k: string]: unknown;
 }
 export interface ProviderModelCapabilities {
+  decision?: boolean | null;
   embeddings?: boolean | null;
   fine_tuning?: boolean | null;
   input_modalities?: string[] | null;
@@ -110,6 +111,8 @@ export interface ProviderModelCapabilities {
   max_input_images?: number | null;
   min_input_images?: number | null;
   output_modalities?: string[] | null;
+  probabilityDistribution?: boolean | null;
+  questionTypes?: string[] | null;
   reasoning?: ProviderModelReasoningCapabilities | null;
   speech_format?: string | null;
   speech_voices?: string[];

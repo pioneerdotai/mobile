@@ -1957,6 +1957,18 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "workflow_review_alert"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "task"
             },
             "task_id": {
@@ -3983,6 +3995,9 @@
             "chat": {
               "$ref": "#/$defs/ComposerModelSelectionState"
             },
+            "decision": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
+            },
             "embeddings": {
               "$ref": "#/$defs/ComposerModelSelectionState"
             },
@@ -5089,6 +5104,26 @@
         },
         "turn_id": {
           "type": "string"
+        },
+        "workflow_message_version": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "workflow_quote": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workflow_request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false,
@@ -6664,6 +6699,7 @@
         "video",
         "speech",
         "embeddings",
+        "decision",
         "transcription"
       ]
     },
@@ -8328,6 +8364,7 @@
             "Compaction",
             "SelfImprovement",
             "Embeddings",
+            "Decision",
             "Transcription"
           ]
         },
@@ -8980,6 +9017,22 @@
           "required": [
             "kind",
             "enabled"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "decision_model"
+            },
+            "selection": {
+              "$ref": "#/$defs/GatewayModelSelection"
+            }
+          },
+          "required": [
+            "kind",
+            "selection"
           ]
         },
         {

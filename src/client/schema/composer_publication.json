@@ -33,15 +33,15 @@
     "mode_policy": {
       "$ref": "#/$defs/ComposerModePolicy",
       "default": {
+        "allows_attachments": true,
+        "allows_reasoning": false,
+        "allows_runtimes": false,
+        "allows_steering": true,
+        "allows_tools": false,
         "mode": "Message",
         "purpose": "chat",
-        "uses_model": false,
         "shows_permissions": false,
-        "allows_tools": false,
-        "allows_attachments": true,
-        "allows_runtimes": false,
-        "allows_reasoning": false,
-        "allows_steering": true
+        "uses_model": false
       }
     },
     "model_display": {
@@ -970,6 +970,9 @@
             "chat": {
               "$ref": "#/$defs/ComposerModelSelectionState"
             },
+            "decision": {
+              "$ref": "#/$defs/ComposerModelSelectionState"
+            },
             "embeddings": {
               "$ref": "#/$defs/ComposerModelSelectionState"
             },
@@ -1671,6 +1674,26 @@
         },
         "turn_id": {
           "type": "string"
+        },
+        "workflow_message_version": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "workflow_quote": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workflow_request_id": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "additionalProperties": false,
@@ -1974,6 +1997,7 @@
         "video",
         "speech",
         "embeddings",
+        "decision",
         "transcription"
       ]
     },

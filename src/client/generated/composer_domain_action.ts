@@ -389,6 +389,9 @@ export interface ComposerReplyTarget {
   author_display_name?: string | null;
   preview?: string | null;
   turn_id: string;
+  workflow_message_version?: number | null;
+  workflow_quote?: string | null;
+  workflow_request_id?: string | null;
 }
 export interface ComposerMentionCandidate {
   avatar_revision?: string | null;
@@ -436,6 +439,7 @@ export interface ComposerDomainState {
    */
   model_selections?: {
     chat?: ComposerModelSelectionState;
+    decision?: ComposerModelSelectionState;
     embeddings?: ComposerModelSelectionState;
     image?: ComposerModelSelectionState;
     speech?: ComposerModelSelectionState;
