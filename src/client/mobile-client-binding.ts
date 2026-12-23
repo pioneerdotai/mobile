@@ -122,6 +122,7 @@ const scopeKey = (scope: ClientScope): string => {
         case 'profile':
         case 'auth_sessions':
         case 'workflow_review_alert':
+        case 'gateway_links':
         case 'device_activation':
         case 'settings':
         case 'administration_operation':
@@ -435,7 +436,10 @@ export class MobileClientBinding {
                     );
                     if (state.snapshot !== previous) changed.add(state);
                 }
-                this.#refreshComposersAfterContent(replacements.map(({ state }) => state), changed);
+                this.#refreshComposersAfterContent(
+                    replacements.map(({ state }) => state),
+                    changed,
+                );
             } catch (error) {
                 restoreHandoff();
                 throw error;
@@ -517,7 +521,11 @@ export class MobileClientBinding {
                             : undefined;
                     if (delta && !batch.resnapshot) {
                         if ((state.lastAppliedSequence ?? 0) >= snapshot.sequence) continue;
-                        const rows = timelineReplacementRows(state.snapshot?.payload, snapshot, delta);
+                        const rows = timelineReplacementRows(
+                            state.snapshot?.payload,
+                            snapshot,
+                            delta,
+                        );
                         if (rows) {
                             this.#applySnapshot(
                                 state,
@@ -762,6 +770,7 @@ export class MobileClientBinding {
             state.scope.kind !== 'onboarding_invitation' &&
             state.scope.kind !== 'auth_sessions' &&
             state.scope.kind !== 'profile' &&
+            state.scope.kind !== 'gateway_links' &&
             state.scope.kind !== 'device_activation' &&
             state.scope.kind !== 'settings_page' &&
             state.scope.kind !== 'skills_upload'

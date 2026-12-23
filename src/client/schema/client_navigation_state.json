@@ -367,6 +367,7 @@
       "type": "string",
       "enum": [
         "General",
+        "LinkedGateways",
         "Account",
         "Memory",
         "SelfImprovement"

@@ -846,6 +846,18 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "gateway_links"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "profile"
             }
           },

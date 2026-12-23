@@ -208,6 +208,10 @@ export type ClientScope =
       [k: string]: unknown;
     }
   | {
+      kind: 'gateway_links';
+      [k: string]: unknown;
+    }
+  | {
       kind: 'profile';
       [k: string]: unknown;
     }

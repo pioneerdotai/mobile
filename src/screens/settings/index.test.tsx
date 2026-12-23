@@ -11,6 +11,7 @@ const mockText = (props: Record<string, unknown>) =>
 let mockTerminalReason: 'session_revoked' | null = null;
 let mockCanViewInvitations = false;
 let mockCanViewMembers = false;
+let mockManageGateway = false;
 let mockCapabilitiesLoaded = true;
 let mockCurrentPrincipal: {
     display_name: string;
@@ -56,6 +57,7 @@ jest.mock('react-native-unistyles', () => ({
 jest.mock('lucide-react-native', () => ({
     ChevronRight: (props: Record<string, unknown>) =>
         mockReact.createElement('ChevronRight', props),
+    Link2: (props: Record<string, unknown>) => mockReact.createElement('Link2', props),
     Globe: (props: Record<string, unknown>) => mockReact.createElement('Globe', props),
     MailPlus: (props: Record<string, unknown>) => mockReact.createElement('MailPlus', props),
     Smartphone: (props: Record<string, unknown>) => mockReact.createElement('Smartphone', props),
@@ -72,10 +74,12 @@ jest.mock('@/hooks/use-administration-capabilities', () => ({
                   can_view_member_directory: mockCanViewMembers,
               }
             : undefined,
-        capabilitySnapshot:
-            mockCapabilitiesLoaded && mockCurrentPrincipal
-                ? { role: mockCurrentPrincipal.role }
-                : undefined,
+        capabilitySnapshot: mockCapabilitiesLoaded
+            ? {
+                  role: mockCurrentPrincipal?.role,
+                  global: { can_manage_gateway_settings: mockManageGateway },
+              }
+            : undefined,
     }),
     useAdministrationPrincipal: () => ({
         data: mockCurrentPrincipal
@@ -150,6 +154,7 @@ describe('SettingsScreen', () => {
         mockTerminalReason = null;
         mockCanViewInvitations = false;
         mockCanViewMembers = false;
+        mockManageGateway = false;
         mockCapabilitiesLoaded = true;
         mockCurrentPrincipal = null;
     });
@@ -202,6 +207,27 @@ describe('SettingsScreen', () => {
         const profileRow = tree!.root.findAllByType(mockPressable)[0];
         await act(async () => profileRow.props.onPress());
         expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/settings/profile' });
+    });
+
+    it('restricts gateway links to the current gateway administrator', async () => {
+        let tree: ReactTestRenderer | null = null;
+        await act(async () => {
+            tree = renderer.create(<SettingsScreen />);
+        });
+        expect(renderedLabels(tree!)).not.toContain('links.title');
+        mockManageGateway = true;
+        await act(async () => {
+            tree!.update(<SettingsScreen />);
+        });
+        expect(renderedLabels(tree!)).toContain('links.gateway');
+        const linkRow = pressableWithLabel(tree!, 'links.title')!;
+        await act(async () => linkRow.props.onPress());
+        expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/settings/linked-gateways' });
+        mockCapabilitiesLoaded = false;
+        await act(async () => {
+            tree!.update(<SettingsScreen />);
+        });
+        expect(renderedLabels(tree!)).not.toContain('links.title');
     });
 
     it('shows Members only when the shared capability allows it', async () => {

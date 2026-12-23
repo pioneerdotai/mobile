@@ -2555,6 +2555,18 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "gateway_links"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "profile"
             }
           },
@@ -2666,6 +2678,206 @@
           "required": [
             "kind",
             "workspace_id"
+          ]
+        }
+      ]
+    },
+    "Command": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "list"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "invite"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "fingerprint"
+            },
+            "port": {
+              "type": "integer",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            },
+            "server": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "server",
+            "port"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "preview"
+            },
+            "code": {
+              "type": "string"
+            },
+            "route": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "route",
+            "code"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "pair"
+            },
+            "code": {
+              "type": "string"
+            },
+            "peer_id": {
+              "type": "string"
+            },
+            "route": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "route",
+            "code",
+            "peer_id"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "check"
+            },
+            "revision": {
+              "type": "string"
+            },
+            "route": {
+              "$ref": "#/$defs/Route"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "revision",
+            "route"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "routes"
+            },
+            "revision": {
+              "type": "string"
+            },
+            "routes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Route"
+              }
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "revision",
+            "routes"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "pause"
+            },
+            "paused": {
+              "type": "boolean"
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "revision",
+            "paused"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "retry"
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "revision"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": {
+              "type": "string",
+              "const": "unlink"
+            },
+            "revision": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "revision"
           ]
         }
       ]
@@ -8477,6 +8689,29 @@
       "minLength": 1,
       "pattern": "^[a-z][a-z0-9_-]{0,31}$"
     },
+    "Route": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "ssh": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ssh"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "address"
+      ]
+    },
     "SandboxMode": {
       "type": "string",
       "enum": [
@@ -8901,6 +9136,26 @@
     },
     "SettingsIntent": {
       "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "command": {
+              "$ref": "#/$defs/Command"
+            },
+            "kind": {
+              "type": "string",
+              "const": "gateway_links"
+            },
+            "request_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "request_id",
+            "command"
+          ]
+        },
         {
           "type": "object",
           "properties": {
@@ -9607,6 +9862,7 @@
       "type": "string",
       "enum": [
         "General",
+        "LinkedGateways",
         "Account",
         "Memory",
         "SelfImprovement"
@@ -9653,6 +9909,33 @@
       "maxLength": 21,
       "minLength": 21,
       "pattern": "^[A-Za-z0-9]{21}$"
+    },
+    "Ssh": {
+      "type": "object",
+      "properties": {
+        "fingerprint": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "port": {
+          "type": "integer",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0
+        },
+        "server": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "server",
+        "port",
+        "key",
+        "fingerprint"
+      ]
     },
     "TaskNotificationCompletion": {
       "type": "string",
