@@ -115,7 +115,7 @@ export function useAccess(
         if (!screen) return {};
         if (screen === 'home') return { title: label('access') };
         return {
-            title: label(screen === 'publish' ? 'access_for' : 'access_to') + ' ' + peer,
+            title: label(screen === 'publish' ? 'access_for' : 'access_to', { peer }),
             back: 'home',
         };
     };
@@ -227,7 +227,7 @@ export function ResourceAccess({ state, screen, navigate, label, local }: Props)
                     <View style={s.section}>
                         <View style={s.caption}>
                             {' '}
-                            <Text style={s.title}>{label('access_for') + ' ' + peer}</Text>
+                            <Text style={s.title}>{label('access_for', { peer })}</Text>
                             <Text style={s.small}>{label('access_publish', { peer })}</Text>
                         </View>
                         <View style={s.card}>
@@ -241,7 +241,7 @@ export function ResourceAccess({ state, screen, navigate, label, local }: Props)
                     <View style={s.section}>
                         <View style={s.caption}>
                             {' '}
-                            <Text style={s.title}>{label('access_to') + ' ' + peer}</Text>
+                            <Text style={s.title}>{label('access_to', { peer })}</Text>
                             <Text style={s.small}>{label('access_remote', { local })}</Text>
                         </View>
                         <View style={s.card}>{remoteList()}</View>

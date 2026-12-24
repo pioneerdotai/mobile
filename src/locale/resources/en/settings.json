@@ -1,8 +1,8 @@
 {
     "links": {
         "access": "Resource access",
-        "access_for": "Access for",
-        "access_to": "Access to",
+        "access_for": "Access for {{peer}}",
+        "access_to": "Access to {{peer}}",
         "access_publish": "{{peer}} will see the agents and models in the selected workspaces.",
         "access_remote": "For each workspace, choose where its agents and models will be visible on {{local}}.",
         "access_consumers": "Where on {{local}} should the agents and models in “{{workspace}}” on {{peer}} be visible?",

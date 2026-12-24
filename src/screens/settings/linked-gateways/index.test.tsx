@@ -217,9 +217,15 @@ describe('Linked workspace access', () => {
         const boxes = () => root.root.findAllByProps({ accessibilityRole: 'checkbox' });
         const select = (i: number) => act(() => boxes()[i].props.onPress());
         expect(boxes()).toHaveLength(25);
-        expect(state.current!.navigation(remote, String)).toEqual({
+        const label = (key: string, args?: Record<string, string | number>) =>
+            `${args?.peer} ${key}`;
+        expect(state.current!.navigation(remote, label)).toEqual({
             back: 'home',
-            title: 'access_to Server',
+            title: 'Server access_to',
+        });
+        expect(state.current!.navigation('publish', label)).toEqual({
+            back: 'home',
+            title: 'Server access_for',
         });
         select(24);
         select(2);
