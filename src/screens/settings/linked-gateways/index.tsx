@@ -17,7 +17,6 @@ import {
     KeyRound,
     Laptop,
     Link2,
-    Plus,
     Server,
     Terminal,
     WifiOff,
@@ -49,7 +48,7 @@ import { useGatewayStore } from '@/stores/gateway';
 import { styles as s } from './styles';
 import { useLinks } from './use-links';
 import { ResourceAccess, useAccess, type AccessScreen } from './access';
-import { moveRoute, parseInvitation } from './presentation';
+import { moveRoute, parseInvitation, routeKind } from './presentation';
 
 type Step =
     | 'actions'
@@ -62,8 +61,7 @@ type Step =
     | 'check'
     | 'pause'
     | 'remove'
-    | 'unlink'
-    | 'order';
+    | 'unlink';
 type Purpose = 'pair' | 'edit' | 'add' | 'test';
 type Invitation = Extract<Reply, { kind: 'invitation' }>;
 const display = (route: Route) =>
@@ -82,10 +80,12 @@ const blank = {
 function Draggable({
     index,
     route,
+    kind,
     onMove,
 }: {
     index: number;
     route: Route;
+    kind: string;
     onMove: (from: number, offset: number) => void;
 }) {
     const { theme } = useUnistyles();
@@ -118,10 +118,11 @@ function Draggable({
             }
         >
             <GripVertical size={theme.space(5)} color={theme.colors.typography} />
-            <Text numberOfLines={1} style={s.grow}>
-                {display(route)}
-            </Text>
-            <Text style={s.small}>{index + 1}</Text>
+            <View style={s.grow}>
+                <Text numberOfLines={1}>{display(route)}</Text>
+                <Text style={s.small}>{kind}</Text>
+            </View>
+            <Text style={s.small}>{String(index + 1).padStart(2, '0')}</Text>
         </View>
     );
 }
@@ -185,7 +186,8 @@ function useLinkSheet(step: Step | undefined) {
 function GatewayLinks({ allowed }: { allowed: boolean }) {
     const { theme, rt } = useUnistyles();
     const { t } = useTranslation('settings');
-    const label = (key: string) => t(('links.' + key) as 'links.title');
+    const label = (key: string, args?: Record<string, string | number>) =>
+        t(('links.' + key) as 'links.title', args);
     const navigation = useNavigation();
     const [selected, setSelected] = useState<string>();
     const [step, setStep] = useState<Step>();
@@ -203,7 +205,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
     const [accessScreen, setAccessScreen] = useState<AccessScreen>();
     const { overview, saved, busy, error, send, reset, setError } = useLinks(
         allowed,
-        !step && !accessScreen,
+        !step && !accessScreen && !order.length,
     );
     const link = overview?.links.find((l) => l.peer.id === selected);
     const access = useAccess(link, send, busy);
@@ -239,15 +241,16 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
     );
     const start = useCallback(() => open('actions'), [open]);
     const back = useCallback(() => {
-        if (accessScreen) setAccessScreen(accessBack);
+        if (order.length) setOrder([]);
+        else if (accessScreen) setAccessScreen(accessBack);
         else if (link) setSelected(undefined);
         else return router.back();
         setError(undefined);
-    }, [accessScreen, accessBack, link, setError]);
+    }, [accessScreen, accessBack, link, setError, order.length]);
     usePreventRemove(!!link && !step, back);
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerTitle: accessTitle ?? link?.peer.name ?? t('links.title'),
+            headerTitle: accessTitle ?? (link ? t('links.details') : t('links.title')),
             headerLeft: () => <BackButton onPressHandler={back} />,
             headerRight: () =>
                 !link && allowed ? (
@@ -293,6 +296,10 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
     const submit = (trusted = false) => {
         Keyboard.dismiss();
         const { code, address } = parseInvitation(form.address, form.code);
+        if (purpose === 'pair' && code.replace(/[-– ]/g, '').length !== 12) {
+            setError('invalid_code');
+            return;
+        }
         const server = form.server.trim(),
             port = Number(form.port);
         if (form.ssh && !trusted) {
@@ -328,7 +335,11 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
             );
     };
     const save = (routes: Route[]) => {
-        if (link) send({ action: 'routes', revision: link.revision, routes }, close);
+        if (link)
+            send(
+                { action: 'routes', revision: link.revision, routes },
+                order.length ? () => setOrder([]) : close,
+            );
     };
     const move = useCallback(
         (from: number, offset: number) =>
@@ -374,7 +385,11 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
         </View>
     );
     const action = (key: string, onPress: () => void, danger = false) => (
-        <Pressable accessibilityRole="button" style={s.mutedButton} onPress={onPress}>
+        <Pressable
+            accessibilityRole="button"
+            style={danger ? s.plainButton : s.mutedButton}
+            onPress={onPress}
+        >
             <Text style={[s.action, danger && s.danger]}>{label(key)}</Text>
         </Pressable>
     );
@@ -388,14 +403,23 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
     );
     const heading = (key: string) => <Text style={s.title}>{label(key)}</Text>;
     const info = (key: string, value: string, canCopy = false) => (
-        <View style={s.row}>
+        <View
+            style={[s.row, (key === 'id' || key === 'direction' || key === 'seen') && s.rowDivider]}
+        >
             <Text style={s.note}>{label(key)}</Text>
-            <Text style={s.grow} selectable>
-                {value}
+            <Text style={[s.grow, { textAlign: 'right' }]} selectable>
+                {canCopy && value.length > 18 ? value.slice(0, 11) + '…' + value.slice(-4) : value}
             </Text>
             {canCopy ? copyButton(value) : null}
         </View>
     );
+    const routeLabel = (r: Route) => {
+        if (r.ssh) return 'SSH';
+        const kind = routeKind(r.address);
+        return kind === 'direct' || kind === 'local' ? label(kind) : kind;
+    };
+    const routeAddress = (r: Route) =>
+        r.ssh?.server ?? r.address.replace(/^https?:\/\//i, '').replace(/\/$/, '');
     const row = (l: Link, i: number) => (
         <Pressable
             accessibilityRole="button"
@@ -406,8 +430,13 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
             {icon(l.peer)}
             <View style={s.grow}>
                 <Text style={s.label}>{l.peer.name}</Text>
-                {status(l.status)}
+                {l.routes.length ? (
+                    <Text style={s.small} numberOfLines={1}>
+                        {routeAddress(l.routes[l.active_route ?? 0] ?? l.routes[0])}
+                    </Text>
+                ) : null}
             </View>
+            {status(l.status)}
             <ChevronRight color={color} size={size} />
         </Pressable>
     );
@@ -421,19 +450,20 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
         return (
             <>
                 <View style={s.section}>
-                    <Text style={s.note}>{label('here')}</Text>
                     <View style={s.card}>
                         <View style={s.row}>
                             {icon(overview.local)}
-                            <Text style={s.grow}>{overview.local.name}</Text>
-                            {status('online')}
+                            <View style={s.grow}>
+                                <Text fontWeight="medium">{overview.local.name}</Text>
+                                <Text style={s.note}>{label('here')}</Text>
+                            </View>
                         </View>
                     </View>
                 </View>
                 {overview.links.length ? (
                     <View style={s.section}>
-                        <Text style={s.note}>{label('title')}</Text>
                         <View style={s.card}>{overview.links.map(row)}</View>
+                        <Text style={s.note}>{label('choose_gateway')}</Text>
                     </View>
                 ) : (
                     <View style={s.center}>
@@ -442,10 +472,12 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                         <Text style={s.note}>{label('empty_hint')}</Text>
                     </View>
                 )}
-                <View style={s.section}>
-                    {primary('link', () => begin('pair'))}
-                    {action('invite', invite)}
-                </View>
+                {!overview.links.length ? (
+                    <View style={s.section}>
+                        {primary('link', () => begin('pair'))}
+                        {action('invite', invite)}
+                    </View>
+                ) : null}
             </>
         );
     }
@@ -461,8 +493,6 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                             {status(l.status)}
                         </View>
                     </View>
-                </View>
-                <View style={s.card}>
                     {info('id', l.peer.id, true)}
                     {info(
                         'direction',
@@ -470,7 +500,6 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                             ? label(l.active_route == null ? 'incoming' : 'outgoing')
                             : '—',
                     )}
-                    {info('created', formatDate(l.created))}
                     {l.last_seen && l.status !== 'online'
                         ? info('seen', formatDate(l.last_seen))
                         : null}
@@ -480,65 +509,86 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                         <View style={s.card}>
                             <Pressable
                                 accessibilityRole="button"
-                                style={s.row}
-                                disabled={busy || access.pending.length > 0}
+                                style={[s.row, s.insetRow]}
+                                disabled={busy || order.length > 0 || access.pending.length > 0}
                                 onPress={() => {
                                     setAccessScreen('home');
                                     access.reload();
                                 }}
                             >
-                                <Text style={s.grow}>{label('access')}</Text>
+                                <View style={s.grow}>
+                                    <Text fontWeight="medium">{label('access')}</Text>
+                                    <Text style={s.small}>{label('access_caption')}</Text>
+                                </View>
                                 <ChevronRight size={size} color={color} />
                             </Pressable>
                         </View>
                         <View style={s.section}>
                             <View style={s.space}>
                                 <Text fontWeight="semibold">{label('routes')}</Text>
-                                <Pressable
-                                    style={s.press}
-                                    onPress={() => begin('add')}
-                                    accessibilityLabel={label('add_route')}
-                                >
-                                    <Plus color={color} size={size} />
-                                </Pressable>
+                                {l.routes.length > 1 ? (
+                                    <Pressable
+                                        style={s.press}
+                                        accessibilityRole="button"
+                                        disabled={busy}
+                                        onPress={() =>
+                                            order.length ? save(order) : setOrder(l.routes)
+                                        }
+                                    >
+                                        <Text style={s.action}>
+                                            {label(order.length ? 'save' : 'order')}
+                                        </Text>
+                                    </Pressable>
+                                ) : null}
                             </View>
-                            <Text style={s.note}>
-                                {label(l.routes.length ? 'routes_hint' : 'no_routes')}
-                            </Text>
                             <View style={s.card}>
-                                {l.routes.length ? (
-                                    l.routes.map((r, i) => (
-                                        <Pressable
-                                            accessibilityRole="button"
-                                            key={i}
-                                            style={[s.row, i > 0 && s.rowDivider]}
-                                            onPress={() => {
-                                                setIndex(i);
-                                                open('route');
-                                            }}
-                                        >
-                                            {r.ssh ? (
-                                                <Terminal color={color} size={size} />
-                                            ) : (
-                                                <Globe color={color} size={size} />
-                                            )}
-                                            <View style={s.grow}>
-                                                <Text style={s.label}>{display(r)}</Text>
-                                                {l.active_route === i ? (
-                                                    <Text style={s.small}>{label('active')}</Text>
-                                                ) : l.route_states?.[i] === 'checking' ? (
-                                                    <Text style={s.small}>
-                                                        {label('checking_route')}
-                                                    </Text>
-                                                ) : l.route_states?.[i] === 'unavailable' ? (
-                                                    <Text style={s.small}>
-                                                        {label('route_unavailable')}
-                                                    </Text>
-                                                ) : null}
-                                            </View>
-                                            <Ellipsis color={color} size={size} />
-                                        </Pressable>
+                                {order.length ? (
+                                    order.map((r, i) => (
+                                        <Draggable
+                                            key={display(r)}
+                                            index={i}
+                                            route={r}
+                                            kind={routeLabel(r)}
+                                            onMove={move}
+                                        />
                                     ))
+                                ) : l.routes.length ? (
+                                    l.routes.map((r, i) => {
+                                        const state =
+                                            l.active_route === i
+                                                ? 'active'
+                                                : l.route_states?.[i] === 'checking'
+                                                  ? 'checking_route'
+                                                  : l.route_states?.[i] === 'unavailable'
+                                                    ? 'route_unavailable'
+                                                    : undefined;
+                                        return (
+                                            <Pressable
+                                                accessibilityRole="button"
+                                                key={i}
+                                                style={[s.row, i > 0 && s.rowDivider]}
+                                                onPress={() => {
+                                                    setIndex(i);
+                                                    open('route');
+                                                }}
+                                            >
+                                                {r.ssh ? (
+                                                    <Terminal color={color} size={size} />
+                                                ) : (
+                                                    <Globe color={color} size={size} />
+                                                )}
+                                                <View style={s.grow}>
+                                                    <Text style={s.label}>{routeAddress(r)}</Text>
+                                                    <Text style={s.small}>
+                                                        {[routeLabel(r), state && label(state)]
+                                                            .filter(Boolean)
+                                                            .join('  ·  ')}
+                                                    </Text>
+                                                </View>
+                                                <Ellipsis color={color} size={size} />
+                                            </Pressable>
+                                        );
+                                    })
                                 ) : (
                                     <View style={s.row}>
                                         <ArrowLeftRight color={color} size={size} />
@@ -546,12 +596,12 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                                     </View>
                                 )}
                             </View>
-                            {l.routes.length > 1
-                                ? action('order', () => {
-                                      setOrder(l.routes);
-                                      open('order');
-                                  })
-                                : null}
+                            {!order.length ? action('add_route', () => begin('add')) : null}
+                            {order.length || l.routes.length > 1 ? (
+                                <Text style={s.note}>
+                                    {label(order.length ? 'drag' : 'routes_hint')}
+                                </Text>
+                            ) : null}
                         </View>
                         {l.status === 'offline' ? (
                             <View style={s.section}>
@@ -693,6 +743,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                           </Pressable>
                       ))
                     : null}
+                {!form.ssh ? <Text style={s.note}>{label('url_hint')}</Text> : null}
                 {purpose === 'pair' ? (
                     <SheetInput
                         label={label('code')}
@@ -702,11 +753,24 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                         autoCapitalize="characters"
                         autoCorrect={false}
                         placeholder="XXXX–XXXX–XXXX"
-                        onChangeText={(code) => update({ code })}
+                        onChangeText={(code) => {
+                            if (!code.trim().startsWith('pioneer://link/#'))
+                                return update({ code });
+                            const parsed = parseInvitation(code, form.code);
+                            update(form.ssh && form.address ? { code: parsed.code } : parsed);
+                        }}
                     />
                 ) : null}
-                <Text style={s.note}>{label(form.ssh ? 'headless' : 'url_hint')}</Text>
-                {primary('next', () => submit())}
+                <Text style={s.note}>
+                    {purpose === 'pair'
+                        ? label('code_hint')
+                        : label('verify_address', {
+                              local: overview?.local.name ?? '',
+                              peer: link?.peer.name ?? '',
+                          })}
+                </Text>
+                {form.ssh ? <Text style={s.note}>{label('headless')}</Text> : null}
+                {primary(purpose === 'pair' ? 'next' : 'check', () => submit())}
             </>
         );
     }
@@ -723,14 +787,37 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                 return (
                     <>
                         {heading('title')}
-                        {action('invite', invite)}
-                        {action('link', () => begin('pair'))}
+                        <View style={s.card}>
+                            <Pressable
+                                accessibilityRole="button"
+                                style={s.row}
+                                onPress={() => begin('pair')}
+                            >
+                                <Link2 size={size} color={color} />
+                                <View style={s.grow}>
+                                    <Text fontWeight="medium">{label('link')}</Text>
+                                    <Text style={s.note}>{label('action_link')}</Text>
+                                </View>
+                            </Pressable>
+                            <Pressable
+                                accessibilityRole="button"
+                                style={[s.row, s.rowDivider]}
+                                onPress={invite}
+                            >
+                                <KeyRound size={size} color={color} />
+                                <View style={s.grow}>
+                                    <Text fontWeight="medium">{label('invite')}</Text>
+                                    <Text style={s.note}>{label('action_code')}</Text>
+                                </View>
+                            </Pressable>
+                        </View>
                     </>
                 );
             case 'invite':
                 return (
                     <>
                         {heading('invite_title')}
+                        <Text fontWeight="medium">{overview?.local.name}</Text>
                         <Text style={s.note}>{label('invite_hint')}</Text>
                         {invitation && left > 0 ? (
                             <>
@@ -872,19 +959,6 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                         })}
                     </>
                 );
-            case 'order':
-                return (
-                    <>
-                        {heading('order')}
-                        <Text style={s.note}>{label('drag')}</Text>
-                        <View style={s.card}>
-                            {order.map((r, i) => (
-                                <Draggable key={display(r)} index={i} route={r} onMove={move} />
-                            ))}
-                        </View>
-                        {primary('save', () => save(order))}
-                    </>
-                );
             case 'pause':
             case 'unlink':
             case 'remove':
@@ -951,6 +1025,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                 {link && accessScreen ? (
                     <ResourceAccess
                         state={access}
+                        local={overview?.local.name ?? ''}
                         screen={accessScreen}
                         navigate={setAccessScreen}
                         label={label}
@@ -974,7 +1049,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                 keyboardBlurBehavior="restore"
                 enableBlurKeyboardOnGesture
                 onDismiss={dismiss}
-                enableContentPanningGesture={step !== 'order'}
+                enableContentPanningGesture
                 backdropComponent={(props) => <Backdrop {...props} pressBehavior="close" />}
                 handleComponent={(props) => (
                     <View style={s.sheetHandle}>

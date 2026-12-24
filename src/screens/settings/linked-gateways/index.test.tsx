@@ -117,6 +117,73 @@ describe('Gateway linking sheet', () => {
 });
 
 describe('Linked workspace access', () => {
+    it('keeps publications and remote assignments on one screen and reports the last confirmed removal', () => {
+        const link = { peer: { name: 'Server' }, revision: 'paired' } as Link;
+        const state = React.createRef<ReturnType<typeof useAccess>>();
+        const send = jest.fn((_command: Command, _done?: (reply: Reply) => void) => {});
+        const remote = { id: 'peer-id', name: 'Builds' };
+        const navigate = jest.fn();
+        function AccessPage({ publish = false }: { publish?: boolean }) {
+            const access = useAccess(link, send, false);
+            React.useImperativeHandle(state, () => access);
+            return (
+                <ResourceAccess
+                    state={access}
+                    local="Local"
+                    screen={publish ? 'publish' : 'home'}
+                    navigate={navigate}
+                    label={(key, args) =>
+                        args?.total ? key + ' ' + args.selected + '/' + args.total : key
+                    }
+                />
+            );
+        }
+        let root!: ReactTestRenderer;
+        act(() => {
+            root = renderer.create(<AccessPage />);
+        });
+        act(() => state.current!.reload());
+        const access = {
+            local: [{ id: 'own', name: 'Me' }],
+            remote: [remote],
+            grants: [{ workspace: 'own', remote: null, id: 'grant' }],
+            problem: null,
+        };
+        act(() => send.mock.calls[0][1]!({ kind: 'access', access }));
+        const text = () => JSON.stringify(root.toJSON());
+        expect(text()).toContain('access_count 1/1');
+        expect(text()).toContain('access_count 0/1');
+        const rows = root.root.findAllByProps({ accessibilityRole: 'button' });
+        expect(rows).toHaveLength(2);
+        act(() => rows[1].props.onPress());
+        expect(navigate).toHaveBeenCalledWith(remote);
+        act(() => rows[0].props.onPress());
+        expect(navigate).toHaveBeenCalledWith('publish');
+        act(() => root.update(<AccessPage publish />));
+        act(() => root.root.findByProps({ accessibilityRole: 'checkbox' }).props.onPress());
+        expect(send.mock.calls[1][0]).toMatchObject({
+            action: 'toggle_access',
+            remote: null,
+            workspace: 'own',
+            grant: 'grant',
+        });
+        expect(text()).toContain('access_selected 0/1');
+        expect(text()).not.toContain('access_closed');
+        act(() => send.mock.calls[1][1]!({ kind: 'access_changed', grant: null }));
+        expect(text()).toContain('access_closed');
+        act(() => root.update(<AccessPage />));
+        act(() => state.current!.reload());
+        act(() =>
+            send.mock.calls[2][1]!({
+                kind: 'access',
+                access: { ...access, remote: [], grants: [], problem: 'incompatible' },
+            }),
+        );
+        expect(text()).toContain('access_upgrade');
+        expect(text()).toContain('access_spaces');
+        expect(text()).not.toContain('Builds');
+        act(() => root.unmount());
+    });
     it('shows the entire list, saves immediately and rolls back only the conflicting edit', () => {
         const link = { peer: { name: 'Server' }, revision: 'paired' } as Link;
         const state = React.createRef<ReturnType<typeof useAccess>>();
@@ -128,6 +195,7 @@ describe('Linked workspace access', () => {
             return (
                 <ResourceAccess
                     state={access}
+                    local="Local"
                     screen={remote}
                     navigate={() => {}}
                     label={(key) => key}
@@ -149,7 +217,10 @@ describe('Linked workspace access', () => {
         const boxes = () => root.root.findAllByProps({ accessibilityRole: 'checkbox' });
         const select = (i: number) => act(() => boxes()[i].props.onPress());
         expect(boxes()).toHaveLength(25);
-        expect(state.current!.navigation(remote, String).back).toBe('remote');
+        expect(state.current!.navigation(remote, String)).toEqual({
+            back: 'home',
+            title: 'access_to Server',
+        });
         select(24);
         select(2);
         expect(send.mock.calls[1][0]).toEqual({
