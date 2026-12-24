@@ -2,7 +2,8 @@ import React from 'react';
 import { describe, expect, it, jest } from '@jest/globals';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import type { Command } from '@/client/generated/client_intent';
-import type { Reply } from '@/client/generated/gateway_links_publication';
+import { ResourceAccess, useAccess } from './access';
+import type { Link, Reply } from '@/client/generated/gateway_links_publication';
 import LinkedGateways from './index';
 
 const mockSend = jest.fn((_command: Command, _done: (reply: Reply) => void) => {});
@@ -26,6 +27,7 @@ jest.mock('@/hooks/use-administration-capabilities', () => ({
     }),
 }));
 jest.mock('expo-router', () => ({ useNavigation: () => ({ setOptions: jest.fn() }) }));
+jest.mock('expo-router/react-navigation', () => ({ usePreventRemove: jest.fn() }));
 jest.mock('expo-clipboard', () => ({}));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('react-native-unistyles', () => ({
@@ -40,6 +42,7 @@ jest.mock('lucide-react-native', () => ({
     Server: 'Server',
     Link2: 'Link2',
     Check: 'Check',
+    ChevronRight: 'ChevronRight',
     Copy: 'Copy',
 }));
 jest.mock('@gorhom/bottom-sheet', () => ({
@@ -109,6 +112,66 @@ describe('Gateway linking sheet', () => {
         expect(mockSheet.present).toHaveBeenCalledTimes(2);
         expect(field('enter').value).toBe('');
         expect(field('code').value).toBe('');
+        act(() => root.unmount());
+    });
+});
+
+describe('Linked workspace access', () => {
+    it('shows the entire list, saves immediately and rolls back only the conflicting edit', () => {
+        const link = { peer: { name: 'Server' }, revision: 'paired' } as Link;
+        const state = React.createRef<ReturnType<typeof useAccess>>();
+        const send = jest.fn((_command: Command, _done?: (reply: Reply) => void) => {});
+        const remote = { id: 'published', name: 'Team' };
+        function AccessPage() {
+            const access = useAccess(link, send, false);
+            React.useImperativeHandle(state, () => access);
+            return (
+                <ResourceAccess
+                    state={access}
+                    screen={remote}
+                    navigate={() => {}}
+                    label={(key) => key}
+                />
+            );
+        }
+        let root!: ReactTestRenderer;
+        act(() => {
+            root = renderer.create(<AccessPage />);
+        });
+        act(() => state.current!.reload());
+        const local = Array.from({ length: 25 }, (_, i) => ({ id: 'ws' + i, name: 'Team ' + i }));
+        act(() =>
+            send.mock.calls[0][1]!({
+                kind: 'access',
+                access: { local, remote: [remote], grants: [], problem: null },
+            }),
+        );
+        const boxes = () => root.root.findAllByProps({ accessibilityRole: 'checkbox' });
+        const select = (i: number) => act(() => boxes()[i].props.onPress());
+        expect(boxes()).toHaveLength(25);
+        expect(state.current!.navigation(remote, String).back).toBe('remote');
+        select(24);
+        select(2);
+        expect(send.mock.calls[1][0]).toEqual({
+            action: 'toggle_access',
+            revision: 'paired',
+            workspace: 'ws24',
+            remote: 'published',
+            grant: null,
+        });
+        expect(send.mock.calls).toHaveLength(2);
+        expect(boxes()[24].props.accessibilityState.checked).toBe(true);
+        expect(boxes()[2].props.accessibilityState.checked).toBe(true);
+        act(() => send.mock.calls[1][1]!({ kind: 'failed', problem: 'conflict' }));
+        expect(state.current!.failure).toBe('conflict');
+        expect(boxes()[24].props.accessibilityState.checked).toBe(false);
+        expect(send.mock.calls[2][0]).toMatchObject({ workspace: 'ws2', remote: 'published' });
+        act(() => send.mock.calls[2][1]!({ kind: 'access_changed', grant: 'confirmed' }));
+        expect(boxes()[2].props.accessibilityState.checked).toBe(true);
+        select(2);
+        expect(send.mock.calls[3][0]).toMatchObject({ workspace: 'ws2', grant: 'confirmed' });
+        act(() => send.mock.calls[3][1]!({ kind: 'failed', problem: 'unreachable' }));
+        expect(boxes()[2].props.accessibilityState.checked).toBe(true);
         act(() => root.unmount());
     });
 });

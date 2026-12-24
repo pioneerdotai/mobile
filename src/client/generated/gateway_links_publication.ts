@@ -28,6 +28,16 @@ export type Reply =
       [k: string]: unknown;
     }
   | {
+      access: Access;
+      kind: 'access';
+      [k: string]: unknown;
+    }
+  | {
+      grant?: string | null;
+      kind: 'access_changed';
+      [k: string]: unknown;
+    }
+  | {
       kind: 'failed';
       problem: Problem;
       [k: string]: unknown;
@@ -96,6 +106,24 @@ export interface Ssh {
   key: string;
   port: number;
   server: string;
+}
+export interface Access {
+  grants: Grant[];
+  local: Space[];
+  problem?: Problem | null;
+  remote: Space[];
+  [k: string]: unknown;
+}
+export interface Grant {
+  id: string;
+  remote?: string | null;
+  workspace: string;
+  [k: string]: unknown;
+}
+export interface Space {
+  id: string;
+  name: string;
+  [k: string]: unknown;
 }
 export interface SavedAddress {
   address: string;

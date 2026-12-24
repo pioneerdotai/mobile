@@ -78,11 +78,12 @@ test('OTA runtime identity prevents mixed old-native/new-JS artifacts and preser
         vm.runInNewContext(read(path.join(app, 'app.config.js')), context);
         return context.module.exports;
     };
-    expect(evaluate('1.0').runtimeVersion).toBe('1.0-client-ffi-4-app-view-1');
+    expect(evaluate('1.0').runtimeVersion).toBe('1.0-client-ffi-5-app-view-1');
     expect(evaluate('1.0').runtimeVersion).not.toBe('1.0');
-    // Previous native clients cannot subscribe to the Gateway Links scope.
+    // The previous native boundary cannot decode resource access intents.
+    expect(evaluate('1.0').runtimeVersion).not.toBe('1.0-client-ffi-4-app-view-1');
     expect(evaluate('1.0').runtimeVersion).not.toBe('1.0-client-ffi-3-app-view-1');
-    expect(evaluate('1.1').runtimeVersion).toBe('1.1-client-ffi-4-app-view-1');
+    expect(evaluate('1.1').runtimeVersion).toBe('1.1-client-ffi-5-app-view-1');
     expect(source).toContain('boundary_version: 3');
     expect(read(path.join(app, 'src/client/native.ts'))).toContain('boundary_version !== 3');
     for (const relative of ['crates/desktop/Cargo.toml', 'crates/client/Cargo.toml']) {

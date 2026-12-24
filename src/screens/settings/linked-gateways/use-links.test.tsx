@@ -99,6 +99,33 @@ describe('Gateway link management', () => {
         expect(mockSend).toHaveBeenCalledTimes(2);
     });
 
+    it('releases the checkbox queue on timeout and ignores a late approval', () => {
+        publish(id(), overview);
+        const done = jest.fn();
+        const publishSpace = {
+            action: 'toggle_access' as const,
+            revision: 'paired',
+            workspace: 'local',
+            remote: null,
+            grant: null,
+        };
+        act(() => state.current!.send(publishSpace, done));
+        const first = id();
+        act(() => jest.advanceTimersByTime(33000));
+        expect(done).toHaveBeenCalledWith({ kind: 'failed', problem: 'unreachable' });
+        expect(state.current!.busy).toBe(false);
+        const next = jest.fn();
+        act(() => state.current!.send({ ...publishSpace, workspace: 'second' }, next));
+        const second = id();
+        publish(first, { kind: 'access_changed', grant: 'stale' });
+        expect(done).toHaveBeenCalledTimes(1);
+        expect(next).not.toHaveBeenCalled();
+        expect(state.current!.busy).toBe(true);
+        publish(second, { kind: 'access_changed', grant: 'current' });
+        expect(next).toHaveBeenCalledWith({ kind: 'access_changed', grant: 'current' });
+        expect(state.current!.busy).toBe(false);
+    });
+
     it('ignores replies to timed out and dismissed requests', () => {
         const old = id();
         act(() => jest.advanceTimersByTime(33000));

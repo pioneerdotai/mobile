@@ -2,6 +2,16 @@ import { StyleSheet } from 'react-native-unistyles';
 
 export const styles = StyleSheet.create((theme, rt) => ({
     shell: { flex: 1, backgroundColor: theme.colors.background },
+    checkbox: {
+        width: theme.space(5),
+        height: theme.space(5),
+        borderRadius: theme.space(1.5),
+        borderColor: theme.colors.typography,
+        borderWidth: StyleSheet.hairlineWidth,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    checked: { backgroundColor: theme.colors.typography },
     page: {
         ...theme.screenContentPadding('root'),
         paddingHorizontal: theme.space(4),

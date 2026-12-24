@@ -774,6 +774,17 @@ export type Command =
       action: 'list';
     }
   | {
+      action: 'access';
+      revision: string;
+    }
+  | {
+      action: 'toggle_access';
+      grant?: string | null;
+      remote?: string | null;
+      revision: string;
+      workspace: string;
+    }
+  | {
       action: 'invite';
     }
   | {

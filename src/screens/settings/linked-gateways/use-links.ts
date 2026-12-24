@@ -28,9 +28,14 @@ export function useLinks(visible: boolean, refresh: boolean) {
         setError(undefined);
         setBusy(false);
     }, []);
+    useEffect(() => () => clearTimeout(deadline.current), []);
     const send = useCallback(
         (command: Command, completion?: Request['completion']) => {
-            if (!visible || (pending.current && pending.current.command.action !== 'list')) return;
+            if (!visible || (pending.current && pending.current.command.action !== 'list')) {
+                if (command.action === 'toggle_access' || command.action === 'access')
+                    completion?.({ kind: 'failed', problem: visible ? 'busy' : 'forbidden' });
+                return;
+            }
             reset();
             const id = 'mobile-links-' + Date.now() + '-' + ++serial;
             pending.current = { id, command, completion };
@@ -39,12 +44,16 @@ export function useLinks(visible: boolean, refresh: boolean) {
             if (result.outcome !== 'changed') {
                 reset();
                 setError('forbidden');
+                if (command.action === 'toggle_access' || command.action === 'access')
+                    completion?.({ kind: 'failed', problem: 'forbidden' });
                 return;
             }
             deadline.current = setTimeout(() => {
                 if (pending.current?.id === id) {
                     reset();
                     setError('unreachable');
+                    if (command.action === 'toggle_access' || command.action === 'access')
+                        completion?.({ kind: 'failed', problem: 'unreachable' });
                 }
             }, 32000);
         },
@@ -59,6 +68,8 @@ export function useLinks(visible: boolean, refresh: boolean) {
                 reset();
                 if (next.reply.kind === 'failed') {
                     setError(next.reply.problem);
+                    if (req.command.action === 'toggle_access' || req.command.action === 'access')
+                        req.completion?.(next.reply);
                     return;
                 }
                 if (next.reply.kind === 'overview') {
@@ -76,7 +87,12 @@ export function useLinks(visible: boolean, refresh: boolean) {
                 setOverview(undefined);
                 setSaved([]);
             }
-            return reset;
+            return () => {
+                // The subscription stays mounted while another screen has focus.
+                // Never discard the callback that advances pending checkbox writes.
+                const action = pending.current?.command.action;
+                if (action !== 'toggle_access' && action !== 'access') reset();
+            };
         }, [reset, send, visible]),
     );
     useFocusEffect(

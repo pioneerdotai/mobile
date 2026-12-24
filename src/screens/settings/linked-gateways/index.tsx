@@ -22,6 +22,7 @@ import {
     Terminal,
     WifiOff,
 } from 'lucide-react-native';
+import { usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Keyboard, PanResponder, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
@@ -47,6 +48,7 @@ import { useAdministrationCapabilities } from '@/hooks/use-administration-capabi
 import { useGatewayStore } from '@/stores/gateway';
 import { styles as s } from './styles';
 import { useLinks } from './use-links';
+import { ResourceAccess, useAccess, type AccessScreen } from './access';
 import { moveRoute, parseInvitation } from './presentation';
 
 type Step =
@@ -198,8 +200,14 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
     const [copied, setCopied] = useState(false);
     const [chooser, setChooser] = useState<'key' | 'saved'>();
     const [now, setNow] = useState(() => Date.now());
-    const { overview, saved, busy, error, send, reset, setError } = useLinks(allowed, !step);
+    const [accessScreen, setAccessScreen] = useState<AccessScreen>();
+    const { overview, saved, busy, error, send, reset, setError } = useLinks(
+        allowed,
+        !step && !accessScreen,
+    );
     const link = overview?.links.find((l) => l.peer.id === selected);
+    const access = useAccess(link, send, busy);
+    const { title: accessTitle, back: accessBack } = access.navigation(accessScreen, label);
     const active = link?.routes[index];
     const color = theme.colors.typography;
     const size = theme.space(5);
@@ -230,14 +238,17 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
         [setError],
     );
     const start = useCallback(() => open('actions'), [open]);
+    const back = useCallback(() => {
+        if (accessScreen) setAccessScreen(accessBack);
+        else if (link) setSelected(undefined);
+        else return router.back();
+        setError(undefined);
+    }, [accessScreen, accessBack, link, setError]);
+    usePreventRemove(!!link && !step, back);
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerTitle: link?.peer.name ?? t('links.title'),
-            headerLeft: () => (
-                <BackButton
-                    onPressHandler={() => (link ? setSelected(undefined) : router.back())}
-                />
-            ),
+            headerTitle: accessTitle ?? link?.peer.name ?? t('links.title'),
+            headerLeft: () => <BackButton onPressHandler={back} />,
             headerRight: () =>
                 !link && allowed ? (
                     <CreateButton
@@ -247,7 +258,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                     />
                 ) : null,
         });
-    }, [navigation, t, start, allowed, link]);
+    }, [navigation, t, start, allowed, link, accessTitle, back]);
     useEffect(() => {
         if (step !== 'invite') return;
         const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -466,6 +477,20 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                 </View>
                 {!revoked ? (
                     <>
+                        <View style={s.card}>
+                            <Pressable
+                                accessibilityRole="button"
+                                style={s.row}
+                                disabled={busy || access.pending.length > 0}
+                                onPress={() => {
+                                    setAccessScreen('home');
+                                    access.reload();
+                                }}
+                            >
+                                <Text style={s.grow}>{label('access')}</Text>
+                                <ChevronRight size={size} color={color} />
+                            </Pressable>
+                        </View>
                         <View style={s.section}>
                             <View style={s.space}>
                                 <Text fontWeight="semibold">{label('routes')}</Text>
@@ -915,9 +940,27 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
         );
     return (
         <View style={s.shell}>
-            <ScrollView contentContainerStyle={s.page}>
-                {link ? detail(link) : list()}
-                {error && !step ? (
+            <ScrollView
+                key={
+                    typeof accessScreen === 'object'
+                        ? accessScreen.id
+                        : (accessScreen ?? selected ?? 'list')
+                }
+                contentContainerStyle={s.page}
+            >
+                {link && accessScreen ? (
+                    <ResourceAccess
+                        state={access}
+                        screen={accessScreen}
+                        navigate={setAccessScreen}
+                        label={label}
+                    />
+                ) : link ? (
+                    detail(link)
+                ) : (
+                    list()
+                )}
+                {error && !step && !accessScreen ? (
                     <>
                         <Text style={s.error}>{problem}</Text>
                         {action('retry', () => send({ action: 'list' }))}

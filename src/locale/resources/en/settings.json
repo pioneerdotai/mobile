@@ -1,5 +1,15 @@
 {
     "links": {
+        "access": "Resource access",
+        "access_for": "Access for",
+        "access_to": "Access to",
+        "access_publish": "Choose which workspace names and lists of agents and models to share with the other gateway.",
+        "access_remote": "Select a workspace to choose where its agents and models are visible.",
+        "access_consumers": "Choose the local workspaces that can see this workspace’s agents and models.",
+        "access_empty": "This gateway hasn’t shared any workspaces yet.",
+        "access_no_local": "No workspaces available.",
+        "access_revoked": "Access to this workspace was revoked.",
+        "access_refresh": "Refresh",
         "checking_route": "Checking…",
         "route_unavailable": "Unavailable",
         "title": "Linked Gateways",
