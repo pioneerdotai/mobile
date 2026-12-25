@@ -2,7 +2,7 @@
 
 export type TaskConcurrencyConflictPolicy = 'queue' | 'reject' | 'cancel_existing' | 'allow';
 export type TaskDeliveryFormat = 'summary' | 'full_result';
-export type TaskDeliveryMode = 'none' | 'thread' | 'user_notification' | 'webhook';
+export type TaskDeliveryMode = 'linked_gateway' | 'none' | 'thread' | 'user_notification' | 'webhook';
 /**
  * Semantic thread target resolved and persisted by Gateway.
  */

@@ -619,6 +619,7 @@ export interface TaskTurnItem {
   errorPreview?: string | null;
   executorKind: TaskExecutorKind;
   id: string;
+  linked?: LinkedTaskView | null;
   maxDepth: number;
   nextFireAt?: number | null;
   parentTaskId?: string | null;
@@ -633,6 +634,11 @@ export interface TaskTurnItem {
   triggerKind: TaskTriggerKind;
   updatedAt: number;
   [k: string]: unknown;
+}
+export interface LinkedTaskView {
+  gatewayName: string;
+  referenceId: string;
+  runId?: string | null;
 }
 export interface MarkdownDocument {
   blocks?: MarkdownBlock[];

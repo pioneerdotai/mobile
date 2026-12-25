@@ -184,6 +184,7 @@ export type TurnItem =
       errorPreview?: string | null;
       executorKind: TaskExecutorKind;
       id: string;
+      linked?: LinkedTaskView | null;
       maxDepth: number;
       nextFireAt?: number | null;
       parentTaskId?: string | null;
@@ -1165,6 +1166,11 @@ export interface TurnMcpToolCapabilitySummary {
   scopeKind: McpScopeKind;
   serverName: string;
   [k: string]: unknown;
+}
+export interface LinkedTaskView {
+  gatewayName: string;
+  referenceId: string;
+  runId?: string | null;
 }
 export interface ToolOutputSummary {
   kind: 'summary';

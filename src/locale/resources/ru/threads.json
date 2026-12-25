@@ -106,6 +106,7 @@
     "createThreadFailed": "Не удалось создать тред",
     "invalidThread": "Не указан id треда.",
     "threadClosed": "Тред был закрыт гейтвеем",
+    "remoteTaskHistoryUnavailable": "История удалённой задачи сейчас недоступна.",
     "threadEmpty": "Начните разговор, отправив сообщение.",
     "askPlaceholder": "Задайте вопрос",
     "askRuntimeUnavailable": "Этот CLI не может отключить все инструменты для Ask. Выберите модель через API.",

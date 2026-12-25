@@ -1363,7 +1363,11 @@ const ThreadScreen = ({
                             loading={false}
                             closed={closed}
                             connected={connected}
-                            emptyLabel={t('threadEmpty')}
+                            emptyLabel={
+                                visibleThreadId.startsWith('linked/')
+                                    ? t('remoteTaskHistoryUnavailable')
+                                    : t('threadEmpty')
+                            }
                             closedLabel={t('threadClosed')}
                             disconnectedLabel={t('disconnected')}
                             loadingLabel={t('loadingThread')}

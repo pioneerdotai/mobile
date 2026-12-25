@@ -106,6 +106,7 @@
     "createThreadFailed": "No se pudo crear el hilo",
     "invalidThread": "Falta el id del hilo.",
     "threadClosed": "El gateway cerró el hilo",
+    "remoteTaskHistoryUnavailable": "El historial de la tarea remota no está disponible en este momento.",
     "threadEmpty": "Inicia una conversación enviando un mensaje.",
     "askPlaceholder": "Haz una pregunta",
     "askRuntimeUnavailable": "Esta CLI no puede desactivar todas las herramientas en Ask. Elige un modelo de API.",

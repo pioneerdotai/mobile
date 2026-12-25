@@ -106,6 +106,7 @@
     "createThreadFailed": "थ्रेड नहीं बन सका",
     "invalidThread": "थ्रेड id missing है.",
     "threadClosed": "गेटवे ने थ्रेड बंद कर दिया",
+    "remoteTaskHistoryUnavailable": "रिमोट टास्क का इतिहास अभी उपलब्ध नहीं है।",
     "threadEmpty": "संदेश भेजकर बातचीत शुरू करें.",
     "askPlaceholder": "सवाल पूछें",
     "askRuntimeUnavailable": "यह CLI Ask के लिए सभी टूल बंद नहीं कर सकता। कोई API मॉडल चुनें।",

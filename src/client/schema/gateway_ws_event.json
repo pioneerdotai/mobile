@@ -4710,6 +4710,28 @@
         "item"
       ]
     },
+    "LinkedTaskView": {
+      "type": "object",
+      "properties": {
+        "gatewayName": {
+          "type": "string"
+        },
+        "referenceId": {
+          "type": "string"
+        },
+        "runId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "referenceId",
+        "gatewayName"
+      ]
+    },
     "LlmOutputPolicy": {
       "oneOf": [
         {
@@ -8663,6 +8685,7 @@
     "TaskDeliveryMode": {
       "type": "string",
       "enum": [
+        "linked_gateway",
         "none",
         "thread",
         "user_notification",
@@ -13358,6 +13381,16 @@
             },
             "id": {
               "type": "string"
+            },
+            "linked": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LinkedTaskView"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             },
             "maxDepth": {
               "type": "integer",
