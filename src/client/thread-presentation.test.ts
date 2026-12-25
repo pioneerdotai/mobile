@@ -228,21 +228,24 @@ describe('shared timeline publication', () => {
         });
         const childThreadId = 'linked/ref/run';
         const linked = { referenceId: 'ref', runId: 'run', gatewayName: 'oskin1' };
-        expect(
-            localizeTimelineRow({
-                ...card,
-                item: {
-                    ...card.item,
-                    item: { ...task, linked, childThreadId, runId: 'run' },
-                },
-            }),
-        ).toMatchObject({
-            type: 'task-anchor',
-            taskId: task.taskId,
-            title: `${task.title} · oskin1`,
-            childThreadId,
-            runId: 'run',
-        });
+        for (const attachment of ['attached', 'detached'] as const) {
+            expect(
+                localizeTimelineRow({
+                    ...card,
+                    item: {
+                        ...card.item,
+                        item: { ...task, linked, childThreadId, runId: 'run', attachment },
+                    },
+                }),
+            ).toMatchObject({
+                type: 'task-anchor',
+                itemId: card.item.id,
+                taskId: task.taskId,
+                title: `${task.title} · oskin1`,
+                childThreadId,
+                runId: 'run',
+            });
+        }
     });
 
     test('maps both retained coalesced row variants directly from their semantic tokens', () => {

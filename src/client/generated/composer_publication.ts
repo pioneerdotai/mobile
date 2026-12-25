@@ -805,7 +805,7 @@ export interface ComposerOperationPlan {
   [k: string]: unknown;
 }
 export interface ComposerSteerTarget {
-  runtime_id: string;
+  runtime_id?: string | null;
   turn_id: string;
   workspace_id: string;
   [k: string]: unknown;
