@@ -69,7 +69,7 @@ export type SemanticDestination =
     };
 export type ProviderFilter = 'Api' | 'Connected' | 'Cli';
 export type SkillId = string;
-export type SettingsRoute = 'General' | 'Account' | 'Memory' | 'SelfImprovement';
+export type SettingsRoute = 'General' | 'LinkedGateways' | 'Account' | 'Memory' | 'SelfImprovement';
 
 export interface ClientNavigationState {
   active_thread_id?: string | null;

@@ -112,6 +112,8 @@ export type TaskResultReviewDecision = 'accept' | 'request_changes' | 'reject' |
 export type TaskResultReviewEventKind = 'advisory' | 'decision' | 'override' | 'system_auto';
 export type PrincipalId = string;
 export type AgentExecutionId = string;
+export type AgentIdentityId = string;
+export type AgentIdentitySourceKind = 'native_agent' | 'cli_runtime_instance' | 'ephemeral';
 export type TaskResultReviewerKind = 'runtime_auto' | 'parent_agent' | 'review_agent' | 'user' | 'system';
 export type TaskExecutorKind = 'agent' | 'tool' | 'workflow' | 'webhook' | 'system';
 export type TaskRunStatus =
@@ -141,7 +143,7 @@ export type TaskStatus =
   | 'cancelled';
 export type TaskConcurrencyConflictPolicy = 'queue' | 'reject' | 'cancel_existing' | 'allow';
 export type TaskDeliveryFormat = 'summary' | 'full_result';
-export type TaskDeliveryMode = 'none' | 'thread' | 'user_notification' | 'webhook';
+export type TaskDeliveryMode = 'linked_gateway' | 'none' | 'thread' | 'user_notification' | 'webhook';
 /**
  * Semantic thread target resolved and persisted by Gateway.
  */
@@ -151,7 +153,6 @@ export type TaskCompletionBehavior = 'complete_on_terminal_run' | 'keep_active_f
 export type TaskParentTerminalAction = 'cancel' | 'detach' | 'keep_running';
 export type AgentRouteAction =
   'send_message' | 'start_agent' | 'create_task' | 'schedule_task' | 'review_task_result' | 'deliver_result';
-export type AgentIdentityId = string;
 export type AgentExecutionProfileId = string;
 export type AgentDelegationRouteId = string;
 export type AgentIdentitySelection =
@@ -419,6 +420,11 @@ export interface TaskResultReviewEvent {
         [k: string]: unknown;
       }
     | {
+        id: AgentPresentationSnapshot;
+        kind: 'linked_agent_execution';
+        [k: string]: unknown;
+      }
+    | {
         kind: 'runtime_policy';
         [k: string]: unknown;
       };
@@ -431,6 +437,17 @@ export interface TaskResultReviewEvent {
   supersedesReviewEventId?: string | null;
   taskId: string;
   taskRunTurnId: string;
+  [k: string]: unknown;
+}
+export interface AgentPresentationSnapshot {
+  agent_execution_id: AgentExecutionId;
+  agent_identity_id: AgentIdentityId;
+  avatar_revision?: string | null;
+  display_name: string;
+  identity_source_kind: AgentIdentitySourceKind;
+  identity_source_revision: number;
+  nickname: string;
+  role_label?: string | null;
   [k: string]: unknown;
 }
 export interface TaskRun {

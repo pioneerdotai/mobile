@@ -106,6 +106,7 @@
     "createThreadFailed": "无法创建线程",
     "invalidThread": "缺少线程 id。",
     "threadClosed": "线程已被网关关闭",
+    "remoteTaskHistoryUnavailable": "暂时无法查看远程任务的历史记录。",
     "threadEmpty": "发送消息以开始对话。",
     "askPlaceholder": "提出问题",
     "askRuntimeUnavailable": "此 CLI 无法在 Ask 中禁用所有工具。请选择 API 模型。",

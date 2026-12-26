@@ -196,6 +196,24 @@ export interface GatewayGeneralSettings {
         source: 'explicit';
         transport: ModelSelectionTransport;
       };
+  /**
+   * Inherit is a real absence of an override. It never stores a resolved fallback.
+   * The tagged value also distinguishes an explicit reset from an omitted update.
+   */
+  decision_model?:
+    | {
+        source: 'inherit';
+      }
+    | {
+        context_authority?: string | null;
+        context_window?: number | null;
+        instance: string;
+        model: string;
+        reasoning_effort?: string | null;
+        service_mode?: NativeServiceModeSelection | null;
+        source: 'explicit';
+        transport: ModelSelectionTransport;
+      };
   keepawake?: boolean;
   model_catalog?: GatewayModelCatalogSettings;
   telemetry_enabled?: boolean;
@@ -357,6 +375,7 @@ export interface GatewayCliRuntimeSettings1 {
 }
 export interface GatewayGeneralSettingsUpdate {
   compaction_model?: GatewayModelSelection | null;
+  decision_model?: GatewayModelSelection | null;
   keepawake?: boolean | null;
   model_catalog_proxy?: GatewayModelCatalogProxyUpdate | null;
   telemetry_enabled?: boolean | null;

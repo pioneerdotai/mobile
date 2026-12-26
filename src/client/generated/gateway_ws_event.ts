@@ -819,6 +819,7 @@ export type TurnItem =
       errorPreview?: string | null;
       executorKind: TaskExecutorKind;
       id: string;
+      linked?: LinkedTaskView | null;
       maxDepth: number;
       nextFireAt?: number | null;
       parentTaskId?: string | null;
@@ -1472,7 +1473,7 @@ export type ArtifactRole = 'user' | 'assistant' | 'tool' | 'system' | 'task';
 export type ArtifactCreatedByKind = 'user' | 'agent' | 'tool' | 'task' | 'system' | 'import' | 'external_agent';
 export type TaskConcurrencyConflictPolicy = 'queue' | 'reject' | 'cancel_existing' | 'allow';
 export type TaskDeliveryFormat = 'summary' | 'full_result';
-export type TaskDeliveryMode = 'none' | 'thread' | 'user_notification' | 'webhook';
+export type TaskDeliveryMode = 'linked_gateway' | 'none' | 'thread' | 'user_notification' | 'webhook';
 /**
  * Semantic thread target resolved and persisted by Gateway.
  */
@@ -2867,6 +2868,11 @@ export interface MarkdownMark {
 export interface MarkdownList {
   type: 'list';
   [k: string]: unknown;
+}
+export interface LinkedTaskView {
+  gatewayName: string;
+  referenceId: string;
+  runId?: string | null;
 }
 export interface ToolOutputSummary {
   kind: 'summary';

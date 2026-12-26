@@ -106,7 +106,7 @@ export type ProviderFailureStage = 'connect' | 'first_chunk' | 'mid_stream' | 'f
 export type ProviderTransportKind = 'stream' | 'non_stream' | 'ws' | 'sse';
 export type RecoveryStopReason =
   'attempts_exhausted' | 'wall_clock_exhausted' | 'no_progress' | 'policy_rejected' | 'terminal_failure';
-export type TaskDeliveryMode = 'none' | 'thread' | 'user_notification' | 'webhook';
+export type TaskDeliveryMode = 'linked_gateway' | 'none' | 'thread' | 'user_notification' | 'webhook';
 export type TaskDeliveryStatus = 'pending' | 'delivering' | 'delivered' | 'failed' | 'cancelled';
 /**
  * Semantic thread target resolved and persisted by Gateway.

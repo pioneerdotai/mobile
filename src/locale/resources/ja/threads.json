@@ -106,6 +106,7 @@
     "createThreadFailed": "スレッドを作成できませんでした",
     "invalidThread": "スレッド id がありません。",
     "threadClosed": "スレッドはゲートウェイにより閉じられました",
+    "remoteTaskHistoryUnavailable": "現在、リモートタスクの履歴を表示できません。",
     "threadEmpty": "メッセージを送信して会話を開始してください。",
     "askPlaceholder": "質問してください",
     "askRuntimeUnavailable": "この CLI では Ask のすべてのツールを無効にできません。API モデルを選択してください。",

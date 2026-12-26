@@ -26,6 +26,10 @@ export type ClientScope =
       [k: string]: unknown;
     }
   | {
+      kind: 'workflow_review_alert';
+      [k: string]: unknown;
+    }
+  | {
       kind: 'task';
       task_id?: string | null;
       [k: string]: unknown;
@@ -204,6 +208,10 @@ export type ClientScope =
       [k: string]: unknown;
     }
   | {
+      kind: 'gateway_links';
+      [k: string]: unknown;
+    }
+  | {
       kind: 'profile';
       [k: string]: unknown;
     }
@@ -270,7 +278,7 @@ export type ProviderCollection =
       purpose: ModelPurpose;
       [k: string]: unknown;
     };
-export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'decision' | 'transcription';
 export type SkillId = string;
 export type SettingsPage = 'general' | 'remote_access' | 'voice' | 'memory' | 'self_improvement';
 

@@ -366,7 +366,17 @@ export type SettingsModelPickerIntent =
       [k: string]: unknown;
     };
 export type ProviderModelSelectorMode =
-  | ('Chat' | 'Image' | 'Video' | 'Speech' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription')
+  | (
+      | 'Chat'
+      | 'Image'
+      | 'Video'
+      | 'Speech'
+      | 'Compaction'
+      | 'SelfImprovement'
+      | 'Embeddings'
+      | 'Decision'
+      | 'Transcription'
+    )
   | 'AuxiliaryChat';
 export type OnboardingIntent =
   | {
@@ -620,6 +630,12 @@ export type GatewaySetupMode =
 export type GatewayId = string;
 export type SettingsIntent =
   | {
+      command: Command;
+      kind: 'gateway_links';
+      request_id: string;
+      [k: string]: unknown;
+    }
+  | {
       kind: 'create_device_activation';
       [k: string]: unknown;
     }
@@ -651,6 +667,11 @@ export type SettingsIntent =
   | {
       enabled: boolean;
       kind: 'telemetry';
+      [k: string]: unknown;
+    }
+  | {
+      kind: 'decision_model';
+      selection: GatewayModelSelection;
       [k: string]: unknown;
     }
   | {
@@ -747,6 +768,63 @@ export type SettingsIntent =
   | {
       kind: 'voice_retry';
       [k: string]: unknown;
+    };
+export type Command =
+  | {
+      action: 'list';
+    }
+  | {
+      action: 'access';
+      revision: string;
+    }
+  | {
+      action: 'toggle_access';
+      grant?: string | null;
+      remote?: string | null;
+      revision: string;
+      workspace: string;
+    }
+  | {
+      action: 'invite';
+    }
+  | {
+      action: 'fingerprint';
+      port: number;
+      server: string;
+    }
+  | {
+      action: 'preview';
+      code: string;
+      route: Route;
+    }
+  | {
+      action: 'pair';
+      code: string;
+      peer_id: string;
+      route: Route;
+    }
+  | {
+      action: 'check';
+      revision: string;
+      route: Route;
+    }
+  | {
+      action: 'routes';
+      revision: string;
+      routes: Route[];
+    }
+  | {
+      action: 'pause';
+      paused: boolean;
+      revision: string;
+    }
+  | {
+      action: 'retry';
+      revision: string;
+    }
+  | {
+      action: 'unlink';
+      revision: string;
     };
 export type AuthSessionStatus = 'pending' | 'active' | 'revoked' | 'expired';
 export type AuthSessionId = string;
@@ -1134,7 +1212,7 @@ export type ProviderCollection =
       purpose: ModelPurpose;
       [k: string]: unknown;
     };
-export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'decision' | 'transcription';
 export type ProviderRuntimeIntent =
   | {
       kind: 'observe';
@@ -2306,7 +2384,7 @@ export type NavigationIntent =
       [k: string]: unknown;
     };
 export type AdministrationRoute = 'Members' | 'Invitations';
-export type SettingsRoute = 'General' | 'Account' | 'Memory' | 'SelfImprovement';
+export type SettingsRoute = 'General' | 'LinkedGateways' | 'Account' | 'Memory' | 'SelfImprovement';
 export type ProviderFilter = 'Api' | 'Connected' | 'Cli';
 export type SemanticDestination =
   | {
@@ -2414,6 +2492,10 @@ export type ClientScope =
   | {
       kind: 'task_inbox';
       workspace_id: string;
+      [k: string]: unknown;
+    }
+  | {
+      kind: 'workflow_review_alert';
       [k: string]: unknown;
     }
   | {
@@ -2595,6 +2677,10 @@ export type ClientScope =
       [k: string]: unknown;
     }
   | {
+      kind: 'gateway_links';
+      [k: string]: unknown;
+    }
+  | {
       kind: 'profile';
       [k: string]: unknown;
     }
@@ -2667,6 +2753,16 @@ export interface NativeServiceModeSelection {
 export interface ProfileAvatarInput {
   content_base64: string;
   media_type: ImageMediaType;
+}
+export interface Route {
+  address: string;
+  ssh?: Ssh | null;
+}
+export interface Ssh {
+  fingerprint: string;
+  key: string;
+  port: number;
+  server: string;
 }
 export interface GatewayMemorySettings {
   background_extraction_enabled: boolean;
@@ -3029,6 +3125,7 @@ export interface ComposerDomainState {
    */
   model_selections?: {
     chat?: ComposerModelSelectionState;
+    decision?: ComposerModelSelectionState;
     embeddings?: ComposerModelSelectionState;
     image?: ComposerModelSelectionState;
     speech?: ComposerModelSelectionState;
@@ -3088,6 +3185,9 @@ export interface ComposerReplyTarget {
   author_display_name?: string | null;
   preview?: string | null;
   turn_id: string;
+  workflow_message_version?: number | null;
+  workflow_quote?: string | null;
+  workflow_request_id?: string | null;
 }
 export interface ComposerMentionSelection {
   display_name: string;

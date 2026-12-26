@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { StyleSheet } from 'react-native-unistyles';
 
 import {
@@ -11,15 +12,22 @@ import { stableOutlineWidth } from '@/helpers/styles';
 import { Label } from '@/components/forms/label';
 
 export type InputProps = PrimitiveInputProps & {
+    inputComponent?: ComponentType<PrimitiveInputProps>;
     label?: string | null;
     error?: string | null;
 };
 
-export const Input = ({ label, error, style, ...inputProps }: InputProps) => {
+export const Input = ({
+    inputComponent: Field = PrimitiveInput,
+    label,
+    error,
+    style,
+    ...inputProps
+}: InputProps) => {
     return (
         <VStack style={styles.container}>
             {label && <Label>{label}</Label>}
-            <PrimitiveInput
+            <Field
                 {...inputProps}
                 style={[styles.input, error ? styles.inputError : null, style]}
             />

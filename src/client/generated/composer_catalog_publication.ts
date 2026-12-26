@@ -149,6 +149,7 @@ export interface PluginItem {
   id: string;
   metadata?: PluginMetadata;
   name: string;
+  resource_usage?: AppResourceUsage | null;
   revision: number;
   /**
    * Live VM state for managed Apps.
@@ -241,6 +242,12 @@ export interface PluginAuthor {
   email?: string | null;
   name?: string | null;
   url?: string | null;
+  [k: string]: unknown;
+}
+export interface AppResourceUsage {
+  kividb_bytes?: number | null;
+  postgres_bytes?: number | null;
+  postgres_connections?: number | null;
   [k: string]: unknown;
 }
 export interface SelectableMcpCapability {

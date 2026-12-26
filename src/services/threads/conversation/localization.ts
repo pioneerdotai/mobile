@@ -324,7 +324,9 @@ const localizeItem = (item: ItemView, content: TimelineItemPresentation): Timeli
                 agentRole: turnItem.agentRole ?? null,
                 depth: turnItem.depth ?? 0,
                 maxDepth: turnItem.maxDepth ?? 0,
-                title: turnItem.title,
+                title: turnItem.linked?.gatewayName
+                    ? `${turnItem.title} · ${turnItem.linked.gatewayName}`
+                    : turnItem.title,
                 status: turnItem.status,
                 startedAtUnixMs: item.started_at_unix_ms ?? null,
                 elapsedLabel: formatElapsed(content, item.started_at_unix_ms),

@@ -13,6 +13,7 @@ export interface ProviderSummary {
   [k: string]: unknown;
 }
 export interface ProviderSummaryCapabilities {
+  decision?: boolean;
   embeddings?: boolean;
   image_generation?: boolean;
   /**

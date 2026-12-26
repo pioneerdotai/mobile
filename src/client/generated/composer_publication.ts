@@ -197,7 +197,7 @@ export type TimelineReplyState = 'available' | 'deleted' | 'unavailable';
 export type AgentRouteAction =
   'send_message' | 'start_agent' | 'create_task' | 'schedule_task' | 'review_task_result' | 'deliver_result';
 export type CrossThreadSourceVisibility = 'accessible' | 'inaccessible';
-export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
+export type ModelPurpose = 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'decision' | 'transcription';
 export type ComposerModelDisplayRequestState =
   | {
       kind: 'loading';
@@ -473,6 +473,7 @@ export interface ComposerDomainState {
    */
   model_selections?: {
     chat?: ComposerModelSelectionState;
+    decision?: ComposerModelSelectionState;
     embeddings?: ComposerModelSelectionState;
     image?: ComposerModelSelectionState;
     speech?: ComposerModelSelectionState;
@@ -570,6 +571,9 @@ export interface ComposerReplyTarget {
   author_display_name?: string | null;
   preview?: string | null;
   turn_id: string;
+  workflow_message_version?: number | null;
+  workflow_quote?: string | null;
+  workflow_request_id?: string | null;
 }
 export interface ComposerMentionSelection {
   display_name: string;
@@ -801,7 +805,7 @@ export interface ComposerOperationPlan {
   [k: string]: unknown;
 }
 export interface ComposerSteerTarget {
-  runtime_id: string;
+  runtime_id?: string | null;
   turn_id: string;
   workspace_id: string;
   [k: string]: unknown;

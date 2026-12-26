@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { ChevronRight, Globe, MailPlus, Smartphone, Sun, Users } from 'lucide-react-native';
+import { ChevronRight, Globe, Link2, MailPlus, Smartphone, Sun, Users } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
@@ -109,7 +109,11 @@ const SettingsScreen = () => {
     const role = capabilities.capabilitySnapshot?.role;
 
     const general = [
-        { icon: Globe, title: t('apps.title'), onPress: () => router.navigate({ pathname: '/settings/apps' }) },
+        {
+            icon: Globe,
+            title: t('apps.title'),
+            onPress: () => router.navigate({ pathname: '/settings/apps' }),
+        },
         {
             icon: Globe,
             title: t('plugins.title'),
@@ -125,6 +129,8 @@ const SettingsScreen = () => {
               ]
             : []),
     ];
+
+    const linksAllowed = capabilities.capabilitySnapshot?.global?.can_manage_gateway_settings;
 
     const settings = [
         {
@@ -235,6 +241,32 @@ const SettingsScreen = () => {
                                 </VStack>
                             ))}
                         </VStack>
+                    </VStack>
+                </VStack>
+            ) : null}
+            {linksAllowed ? (
+                <VStack style={styles.fieldContainer}>
+                    <Label>{t('links.gateway')}</Label>
+                    <VStack style={styles.settingsContainer}>
+                        <Pressable
+                            accessibilityRole="button"
+                            onPress={() =>
+                                router.navigate({ pathname: '/settings/linked-gateways' })
+                            }
+                        >
+                            <HStack style={styles.settingContainer}>
+                                <Box style={styles.iconContainer}>
+                                    <Link2 size={theme.space(5)} color={theme.colors.typography} />
+                                </Box>
+                                <HStack style={styles.settingContentContainer}>
+                                    <Text style={styles.settingTitle}>{t('links.title')}</Text>
+                                    <ChevronRight
+                                        size={theme.space(5)}
+                                        color={theme.colors.typography}
+                                    />
+                                </HStack>
+                            </HStack>
+                        </Pressable>
                     </VStack>
                 </VStack>
             ) : null}

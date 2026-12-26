@@ -614,6 +614,28 @@
         "revision"
       ]
     },
+    "LinkedTaskView": {
+      "type": "object",
+      "properties": {
+        "gatewayName": {
+          "type": "string"
+        },
+        "referenceId": {
+          "type": "string"
+        },
+        "runId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "referenceId",
+        "gatewayName"
+      ]
+    },
     "MarkdownBlock": {
       "oneOf": [
         {
@@ -1127,6 +1149,16 @@
         },
         "id": {
           "type": "string"
+        },
+        "linked": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LinkedTaskView"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "maxDepth": {
           "type": "integer",

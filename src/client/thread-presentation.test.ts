@@ -195,11 +195,56 @@ describe('shared timeline publication', () => {
                     }
                     return value;
                 });
-            expect(rows).toEqual(acceptedRows as unknown as typeof rows);
+            // The historical shell predates work status and generated media.
+            expect(rows).toEqual(
+                acceptedRows.map((row) => {
+                    if (row.type === 'work-group') return { ...row, state: 'completed' };
+                    if (row.type === 'assistant-message') {
+                        return {
+                            ...row,
+                            generatedImages: [],
+                            generatedAudio: [],
+                            generatedVideos: [],
+                        };
+                    }
+                    return row;
+                }) as unknown as typeof rows,
+            );
         } finally {
             clock.mockRestore();
             if (timezone === undefined) delete process.env.TZ;
             else process.env.TZ = timezone;
+        }
+    });
+
+    test('keeps the task run address and labels only linked cards with the gateway', () => {
+        const rows = (wire.initial.payload as unknown as TimelineSnapshot).rows;
+        const card = rows.find((row) => row.id === 'task-block');
+        if (card?.item?.item.type !== 'task') throw new Error('Missing task fixture');
+        const task = card.item.item;
+        expect(localizeTimelineRow(card)).toMatchObject({
+            type: 'task-anchor',
+            title: task.title,
+        });
+        const childThreadId = 'linked/ref/run';
+        const linked = { referenceId: 'ref', runId: 'run', gatewayName: 'oskin1' };
+        for (const attachment of ['attached', 'detached'] as const) {
+            expect(
+                localizeTimelineRow({
+                    ...card,
+                    item: {
+                        ...card.item,
+                        item: { ...task, linked, childThreadId, runId: 'run', attachment },
+                    },
+                }),
+            ).toMatchObject({
+                type: 'task-anchor',
+                itemId: card.item.id,
+                taskId: task.taskId,
+                title: `${task.title} · oskin1`,
+                childThreadId,
+                runId: 'run',
+            });
         }
     });
 

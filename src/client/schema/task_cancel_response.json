@@ -1203,6 +1203,7 @@
     "TaskDeliveryMode": {
       "type": "string",
       "enum": [
+        "linked_gateway",
         "none",
         "thread",
         "user_notification",

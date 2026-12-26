@@ -98,7 +98,7 @@ export type AgentsDocEditorScope =
       [k: string]: unknown;
     };
 export type AdministrationRoute = 'Members' | 'Invitations';
-export type SettingsRoute = 'General' | 'Account' | 'Memory' | 'SelfImprovement';
+export type SettingsRoute = 'General' | 'LinkedGateways' | 'Account' | 'Memory' | 'SelfImprovement';
 export type ProviderFilter = 'Api' | 'Connected' | 'Cli';
 export type SkillId = string;
 export type SemanticDestination =

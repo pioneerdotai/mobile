@@ -25,6 +25,10 @@ export const dispatchSettings = (intent: SettingsIntent) => {
         schema_version: 1,
         intent: { kind: 'settings', intent },
     });
+    if (intent.kind === 'gateway_links') {
+        mobileClientBinding.drain({ kind: 'gateway_links' });
+        return result;
+    }
     mobileClientBinding.drain({ kind: 'settings_page', page: 'voice' });
     mobileClientBinding.drain({ kind: 'auth_sessions' });
     mobileClientBinding.drain({ kind: 'device_activation' });

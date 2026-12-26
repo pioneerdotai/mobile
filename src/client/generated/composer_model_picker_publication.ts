@@ -77,7 +77,17 @@ export type RuntimeStatus =
       [k: string]: unknown;
     };
 export type ProviderModelSelectorMode =
-  | ('Chat' | 'Image' | 'Video' | 'Speech' | 'Compaction' | 'SelfImprovement' | 'Embeddings' | 'Transcription')
+  | (
+      | 'Chat'
+      | 'Image'
+      | 'Video'
+      | 'Speech'
+      | 'Compaction'
+      | 'SelfImprovement'
+      | 'Embeddings'
+      | 'Decision'
+      | 'Transcription'
+    )
   | 'AuxiliaryChat';
 export type ReasoningCapabilitySource = 'provider_metadata' | 'cli_metadata' | 'config_override' | 'unknown';
 /**
@@ -171,7 +181,7 @@ export interface ComposerModelPickerPublication {
   models_request: ComposerCatalogRequest;
   provider_rows: ComposerModelPickerProvider[];
   providers_request: ComposerCatalogRequest;
-  purpose?: 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'transcription';
+  purpose?: 'chat' | 'image' | 'video' | 'speech' | 'embeddings' | 'decision' | 'transcription';
   reasoning_rows: ReasoningEffortRow[];
   revision: number;
   selected_context_authority?: string | null;
@@ -327,6 +337,7 @@ export interface ProviderModelInfo {
   [k: string]: unknown;
 }
 export interface ProviderModelCapabilities {
+  decision?: boolean | null;
   embeddings?: boolean | null;
   fine_tuning?: boolean | null;
   input_modalities?: string[] | null;
@@ -334,6 +345,8 @@ export interface ProviderModelCapabilities {
   max_input_images?: number | null;
   min_input_images?: number | null;
   output_modalities?: string[] | null;
+  probabilityDistribution?: boolean | null;
+  questionTypes?: string[] | null;
   reasoning?: ProviderModelReasoningCapabilities | null;
   speech_format?: string | null;
   speech_voices?: string[];
@@ -410,6 +423,7 @@ export interface ProviderSummary {
   [k: string]: unknown;
 }
 export interface ProviderSummaryCapabilities {
+  decision?: boolean;
   embeddings?: boolean;
   image_generation?: boolean;
   /**

@@ -248,6 +248,18 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "workflow_review_alert"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "task"
             },
             "task_id": {
@@ -834,6 +846,18 @@
           "properties": {
             "kind": {
               "type": "string",
+              "const": "gateway_links"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
               "const": "profile"
             }
           },
@@ -986,6 +1010,7 @@
         "video",
         "speech",
         "embeddings",
+        "decision",
         "transcription"
       ]
     },

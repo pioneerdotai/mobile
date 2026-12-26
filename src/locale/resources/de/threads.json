@@ -106,6 +106,7 @@
     "createThreadFailed": "Thread konnte nicht erstellt werden",
     "invalidThread": "Thread-ID fehlt.",
     "threadClosed": "Thread wurde vom Gateway geschlossen",
+    "remoteTaskHistoryUnavailable": "Der Verlauf der Remote-Aufgabe ist derzeit nicht verfügbar.",
     "threadEmpty": "Starte eine Unterhaltung, indem du eine Nachricht sendest.",
     "askPlaceholder": "Stelle eine Frage",
     "askRuntimeUnavailable": "Diese CLI kann für Ask nicht alle Tools deaktivieren. Wähle ein API-Modell.",
