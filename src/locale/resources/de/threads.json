@@ -1,5 +1,5 @@
 {
-    "targetPlain": "An ein anderes Gateway kann nur einfacher Text gesendet werden.",
+    "targetPlain": "Entferne nicht unterstützte Anhänge und Erwähnungen vor dem Senden an ein anderes Gateway.",
     "targetTitle": "Ausführungsziel",
     "targetGateway": "Gateway",
     "targetWorkspace": "Arbeitsbereich",

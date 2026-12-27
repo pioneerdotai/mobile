@@ -43,6 +43,7 @@ export const useComposerCatalog = (
     draftId: number | null,
     catalog: ComposerCatalogKind,
     enabled: boolean,
+    targetKey?: string,
 ) => {
     const input = useComposerCatalogPublication(enabled ? threadId : null);
     const kind = catalog.kind;
@@ -55,7 +56,7 @@ export const useComposerCatalog = (
                 draft_id: draftId,
                 catalog: kind === 'mcp_tools' ? { kind, server_id: serverId! } : { kind },
             });
-    }, [threadId, draftId, kind, serverId, enabled]);
+    }, [threadId, draftId, kind, serverId, enabled, targetKey]);
     return input?.draft_id === draftId ? input : null;
 };
 export const useComposerPicker = (
@@ -63,6 +64,7 @@ export const useComposerPicker = (
     draftId: number | null,
     picker: ComposerPickerKind,
     enabled: boolean,
+    targetKey?: string,
 ) => {
     const input = useComposerCatalogPublication(enabled ? threadId : null);
     const [presentation] = useState(() => {
@@ -106,7 +108,7 @@ export const useComposerPicker = (
             if (owned) dispatchComposerCatalog({ kind: 'close_picker', identity: owned });
             presentation.setIdentity(null);
         };
-    }, [enabled, threadId, draftId, picker, presentation]);
+    }, [enabled, threadId, draftId, picker, presentation, targetKey]);
     const session = input?.session;
     return {
         input: input?.draft_id === draftId ? input : null,

@@ -1,5 +1,5 @@
 {
-    "targetPlain": "別のゲートウェイに送信できるのはプレーンテキストのみです。",
+    "targetPlain": "別のゲートウェイに送信する前に、サポートされていない添付ファイルとメンションを削除してください。",
     "targetTitle": "実行先",
     "targetGateway": "ゲートウェイ",
     "targetWorkspace": "ワークスペース",

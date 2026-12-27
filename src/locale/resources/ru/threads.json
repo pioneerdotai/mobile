@@ -1,5 +1,5 @@
 {
-    "targetPlain": "На другой Gateway можно отправить только обычный текст.",
+    "targetPlain": "Перед отправкой на другой Gateway уберите неподдерживаемые вложения и упоминания.",
     "targetTitle": "Место выполнения",
     "targetGateway": "Gateway",
     "targetWorkspace": "Workspace",

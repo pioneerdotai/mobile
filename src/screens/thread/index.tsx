@@ -8,6 +8,7 @@ import {
 } from '@/services/telemetry/thread-opening-composer';
 import { threadOpening, threadOpeningScope } from '@/services/telemetry/thread-opening';
 import { threadOpeningReadinessOutcome } from '@/services/telemetry/thread-opening-readiness';
+import { composerResourcesAvailable } from '@/client/composer-resources';
 import { dispatchComposerCatalog, useComposerCatalog } from '@/client/composer-catalog';
 import { beginMessageDeletion } from '@/client/message-deletion';
 import { artifactActionPresentation } from '@/services/artifacts/mobile-action-state';
@@ -218,10 +219,14 @@ const ThreadScreen = ({
         ((imageMode || videoMode) &&
             composerAttachments.some((attachment) => attachment.kind !== 'Image'));
     const composerModeLabel = t(`mode${composerSelectedMode ?? 'Message'}Label` as const);
+    const targets = agentMode || askMode ? composerPublication?.targets : null;
+    const remote = targets?.saved;
+    const remoteModel = remote?.destination;
+    const planProvider = remote ? (remoteModel?.provider ?? null) : composerSelectedProvider;
     const renderedComposerSubmissionPlan = useMemo(
         () =>
             composerSubmissionPlanForProvider(
-                messageMode ? null : composerSelectedProvider,
+                messageMode ? null : planProvider,
                 composerText,
                 composerAttachments.length > 0,
                 agentMode ? composerCapabilities : [],
@@ -229,7 +234,7 @@ const ThreadScreen = ({
         [
             composerAttachments.length,
             composerCapabilities,
-            composerSelectedProvider,
+            planProvider,
             composerText,
             agentMode,
             messageMode,
@@ -336,7 +341,9 @@ const ThreadScreen = ({
         focused &&
             connected &&
             agentMode &&
+            composerResourcesAvailable(targets) &&
             threadAuthorization?.snapshot?.workspace?.capabilities.can_use_skills === true,
+        JSON.stringify(remote?.pair ?? null),
     );
     const activeComposerSkillPicker = useMemo(
         () =>
@@ -447,9 +454,15 @@ const ThreadScreen = ({
         },
         [visibleThreadId, artifactWorkspaceId, artifactPresentationPolicy.can_open],
     );
-    useEffect(() => {
+    if (
+        preview &&
+        (!focused ||
+            !artifactPresentationPolicy.can_open ||
+            preview.threadId !== visibleThreadId ||
+            preview.workspaceId !== artifactWorkspaceId)
+    ) {
         setPreview(null);
-    }, [visibleThreadId, artifactWorkspaceId, focused, artifactPresentationPolicy.can_open]);
+    }
     const handleOpenArtifact = useCallback(
         (artifactId: string, versionId: string | null = null, artifact?: ArtifactRef | null) => {
             if (!artifactWorkspaceId || !artifactPresentationPolicy.can_open) return;
@@ -569,11 +582,15 @@ const ThreadScreen = ({
     const avatarRailTopInset = theme.screenHeaderHeight() + callBannerInset;
 
     const shouldUseDraftComposerSelection = isLiveDraftThread && !composerModelManuallySelected;
-    const targets = agentMode || askMode ? composerPublication?.targets : null;
-    const remote = targets?.saved;
-    const remoteModel = remote?.destination;
     const selectedProviderReady = composerPublication?.selected_provider_ready ?? false;
-    const destinationError = remoteModel && !selectedProviderReady ? t('targetPlain') : null;
+    const destinationError =
+        !remote || selectedProviderReady
+            ? null
+            : !remoteModel
+              ? t('modelSelectionRequired')
+              : composerAttachments.length || composerSelectedMentions.length
+                ? t('targetPlain')
+                : t('targetUnavailable');
     const selectedProvider = selectedProviderReady
         ? remote
             ? remoteModel?.provider

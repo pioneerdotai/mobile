@@ -1040,6 +1040,7 @@ export interface ComposerExecutor {
   executor: AgentToolExecutorModels;
   identity: AgentIdentityId;
   name: string;
+  runtime_tools?: RuntimeTools | null;
   [k: string]: unknown;
 }
 export interface AgentToolExecutorModels {
@@ -1075,8 +1076,14 @@ export interface ProviderModelReasoningCapabilities {
   supports_token_budget?: boolean | null;
   [k: string]: unknown;
 }
+export interface RuntimeTools {
+  mcp: boolean;
+  skills: boolean;
+  [k: string]: unknown;
+}
 export interface ComposerGateway {
   machine: Machine;
+  resources?: boolean;
   status: Status;
   supported: boolean;
   [k: string]: unknown;

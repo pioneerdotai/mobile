@@ -1,5 +1,5 @@
 {
-    "targetPlain": "Solo puedes enviar texto sin formato a otra puerta de enlace.",
+    "targetPlain": "Quita los archivos adjuntos y las menciones no compatibles antes de enviar a otro Gateway.",
     "targetTitle": "Destino de ejecución",
     "targetGateway": "Gateway",
     "targetWorkspace": "Espacio de trabajo",

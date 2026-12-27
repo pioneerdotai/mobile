@@ -1,5 +1,5 @@
 {
-    "targetPlain": "Only plain text can be sent to another gateway.",
+    "targetPlain": "Remove unsupported attachments and mentions before sending to another gateway.",
     "targetTitle": "Execution destination",
     "targetGateway": "Gateway",
     "targetWorkspace": "Workspace",

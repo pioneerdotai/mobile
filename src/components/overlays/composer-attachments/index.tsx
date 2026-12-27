@@ -7,8 +7,10 @@ import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useShallow } from 'zustand/react/shallow';
 
+import { composerResourcesAvailable } from '@/client/composer-resources';
 import type { ComposerAttachment } from '@/client';
 import {
+    useComposerPublication,
     beginComposerOperation,
     completeComposerOperation,
     type ComposerOperationIdentity,
@@ -33,8 +35,10 @@ const ComposerAttachmentMenuSheet = () => {
     const { t } = useTranslation('threads');
     const { theme, rt } = useUnistyles();
     const capabilities = useAdministrationCapabilities();
-    const canUseSkills = capabilities.data?.can_use_skills === true;
-    const canUseMcp = capabilities.data?.can_use_mcp === true;
+    const thread = useActiveThreadStore((state) => state.activeComposerThreadId);
+    const available = composerResourcesAvailable(useComposerPublication(thread)?.targets);
+    const canUseSkills = available && capabilities.data?.can_use_skills === true;
+    const canUseMcp = available && capabilities.data?.can_use_mcp === true;
     const {
         showComposerAttachmentMenu,
         setComposerAttachmentMenuOpen,

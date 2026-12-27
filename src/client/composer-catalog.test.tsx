@@ -7,6 +7,8 @@ import {
     useComposerPicker,
 } from './composer-catalog';
 import type { ComposerCatalogPublication } from './generated/composer_catalog_publication';
+import { composerResourcesAvailable } from './composer-resources';
+import type { ComposerPublication } from './generated/composer_publication';
 import { mobileClientBinding } from './mobile-client-binding';
 
 jest.mock('./mobile-client-binding', () => {
@@ -143,6 +145,38 @@ describe('composer catalog publication adapter', () => {
         expect(rendered).toBe(other);
         expect(renders).toBe(count);
     });
+    it('retires a picker when a confirmed target changes in the same draft', () => {
+        mobileClientBinding.scope({ kind: 'composer_catalog', thread_id: 'picker' });
+        const first = publication('picker');
+        install('picker', first);
+        let active: unknown;
+        const Picker = ({ target }: { target: string }) => {
+            const state = useComposerPicker('picker', 1, 'skills', true, target);
+            useEffect(() => {
+                active = state.identity;
+            }, [state.identity]);
+            return null;
+        };
+        act(() => {
+            root = create(<Picker target="local" />);
+        });
+        expect(active).toEqual(first.session!.identity);
+        act(() => install('picker', { ...first, revision: 5, session: null }));
+        expect(active).toBeNull();
+        act(() => root!.update(<Picker target="remote/project" />));
+        expect(dispatch).toHaveBeenCalledTimes(3);
+        expect(dispatch).toHaveBeenNthCalledWith(
+            2,
+            expect.objectContaining({
+                intent: {
+                    kind: 'composer_catalog',
+                    intent: { kind: 'close_picker', identity: first.session!.identity },
+                },
+            }),
+        );
+        act(() => install('picker', first));
+        expect(active).toBeNull();
+    });
     it('opens one owned picker and closes its original identity on unmount', () => {
         mobileClientBinding.scope({ kind: 'composer_catalog', thread_id: 'picker' });
         const input = publication('picker');
@@ -173,5 +207,24 @@ describe('composer catalog publication adapter', () => {
                 intent: { kind: 'close_picker', identity: input.session!.identity },
             },
         });
+    });
+});
+
+describe('composer resources at the selected destination', () => {
+    const pair = { gatewayId: 'b', publicationId: 'second' };
+    const targets = (id: string, resources?: boolean, model = true, supported = true) =>
+        ({
+            saved: { pair, destination: model ? { target: pair } : null },
+            gateways: [{ machine: { id }, supported, resources }],
+        }) as unknown as ComposerPublication['targets'];
+
+    it('requires the exact gateway, a model and negotiated support for remote resources', () => {
+        expect(composerResourcesAvailable(targets('b', true))).toBe(true);
+        expect(composerResourcesAvailable(targets('a', true))).toBe(false);
+        expect(composerResourcesAvailable(targets('b', true, false))).toBe(false);
+        expect(composerResourcesAvailable(targets('b', true, true, false))).toBe(false);
+        expect(composerResourcesAvailable(targets('b'))).toBe(false);
+        expect(composerResourcesAvailable(targets('b', false))).toBe(false);
+        expect(composerResourcesAvailable(undefined)).toBe(true);
     });
 });

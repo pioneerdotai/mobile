@@ -3,6 +3,7 @@ import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 
 import { pioneerClient } from '@/client';
+import { composerResourcesAvailable } from '@/client/composer-resources';
 import { composerSnapshot, useComposerPublication } from '@/client/composer';
 import { dispatchComposerCatalog, useComposerPicker } from '@/client/composer-catalog';
 import type { PluginPickerRow } from '@/client/generated/plugin_shell_response';
@@ -21,7 +22,11 @@ import {
 
 const EMPTY_ROWS: PluginPickerRow[] = [];
 
-export const ComposerPackageCapabilitiesScreen = ({ kind = 'plugins' }: { kind?: 'apps' | 'plugins' }) => {
+export const ComposerPackageCapabilitiesScreen = ({
+    kind = 'plugins',
+}: {
+    kind?: 'apps' | 'plugins';
+}) => {
     const { t } = useTranslation('threads');
     const [target] = useState(() => {
         const thread = useActiveThreadStore.getState().activeComposerThreadId;
@@ -30,12 +35,19 @@ export const ComposerPackageCapabilitiesScreen = ({ kind = 'plugins' }: { kind?:
     const activeThread = useActiveThreadStore((state) => state.activeComposerThreadId);
     const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
     const capabilities = useAdministrationCapabilities();
+    const composer = useComposerPublication(target.thread);
     const enabled =
+        composerResourcesAvailable(composer?.targets) &&
         capabilities.data?.can_use_skills === true &&
         (kind === 'apps' || capabilities.data?.can_use_mcp === true) &&
         activeThread === target.thread;
-    const { input, identity } = useComposerPicker(target.thread, target.draft, kind, enabled);
-    const composer = useComposerPublication(target.thread);
+    const { input, identity } = useComposerPicker(
+        target.thread,
+        target.draft,
+        kind,
+        enabled,
+        JSON.stringify(composer?.targets?.saved?.pair ?? null),
+    );
     const [query, setQuery] = useState('');
     const rows = useMemo(
         () =>
@@ -52,22 +64,28 @@ export const ComposerPackageCapabilitiesScreen = ({ kind = 'plugins' }: { kind?:
     const descriptions = useMemo(
         () =>
             new Map<string, string | null>(
-                (kind === 'apps' ? input?.apps : input?.plugins)?.map((plugin): [string, string | null] => [
-                    plugin.id,
-                    typeof plugin.description === 'string' ? plugin.description : null,
-                ]) ?? [],
+                (kind === 'apps' ? input?.apps : input?.plugins)?.map(
+                    (plugin): [string, string | null] => [
+                        plugin.id,
+                        typeof plugin.description === 'string' ? plugin.description : null,
+                    ],
+                ) ?? [],
             ),
         [input, kind],
     );
     const state: LoadState = {
         loading:
             capabilities.isPending ||
-            (enabled && (!input || (kind === 'apps' ? input.app_request : input.plugin_request).state.kind === 'loading')),
+            (enabled &&
+                (!input ||
+                    (kind === 'apps' ? input.app_request : input.plugin_request).state.kind ===
+                        'loading')),
         error: !activeWorkspaceId
             ? t('modelSelectorNoWorkspace')
             : !enabled && !capabilities.isPending
               ? t('settings:plugins.readOnly')
-              : (kind === 'apps' ? input?.app_request : input?.plugin_request)?.state.kind === 'failed'
+              : (kind === 'apps' ? input?.app_request : input?.plugin_request)?.state.kind ===
+                  'failed'
                 ? t(kind === 'apps' ? 'composerAppsFailed' : 'composerPluginsFailed')
                 : null,
     };
@@ -76,7 +94,9 @@ export const ComposerPackageCapabilitiesScreen = ({ kind = 'plugins' }: { kind?:
         (row: PluginPickerRow) => {
             if (identity && (row.selected || row.selectable)) {
                 dispatchComposerCatalog({
-                    ...(kind === 'apps' ? { kind: 'toggle_app' as const, app_id: row.plugin_id } : { kind: 'toggle_plugin' as const, plugin_id: row.plugin_id }),
+                    ...(kind === 'apps'
+                        ? { kind: 'toggle_app' as const, app_id: row.plugin_id }
+                        : { kind: 'toggle_plugin' as const, plugin_id: row.plugin_id }),
                     identity,
                 });
             }
@@ -121,7 +141,9 @@ export const ComposerPackageCapabilitiesScreen = ({ kind = 'plugins' }: { kind?:
             ListEmptyComponent={
                 <ListState
                     loading={state.loading}
-                    loadingLabel={t(kind === 'apps' ? 'composerLoadingApps' : 'composerLoadingPlugins')}
+                    loadingLabel={t(
+                        kind === 'apps' ? 'composerLoadingApps' : 'composerLoadingPlugins',
+                    )}
                     error={state.error}
                     empty={!state.loading && !state.error && rows.length === 0}
                     emptyLabel={t(kind === 'apps' ? 'composerNoApps' : 'composerNoPlugins')}
@@ -130,7 +152,9 @@ export const ComposerPackageCapabilitiesScreen = ({ kind = 'plugins' }: { kind?:
             ListHeaderComponent={
                 <ListHeader
                     value={query}
-                    placeholder={t(kind === 'apps' ? 'composerSearchApps' : 'composerSearchPlugins')}
+                    placeholder={t(
+                        kind === 'apps' ? 'composerSearchApps' : 'composerSearchPlugins',
+                    )}
                     onChangeText={setQuery}
                 />
             }

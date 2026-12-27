@@ -1,5 +1,5 @@
 {
-    "targetPlain": "只能向其他网关发送纯文本。",
+    "targetPlain": "发送到其他网关前，请移除不支持的附件和提及。",
     "targetTitle": "执行位置",
     "targetGateway": "网关",
     "targetWorkspace": "工作区",
