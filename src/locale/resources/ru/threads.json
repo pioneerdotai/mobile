@@ -1,5 +1,4 @@
 {
-    "targetModel": "Выберите модель, доступную в указанном рабочем пространстве.",
     "targetPlain": "На другой Gateway можно отправить только обычный текст.",
     "targetTitle": "Место выполнения",
     "targetGateway": "Gateway",
@@ -224,7 +223,6 @@
     "composerNoMcp": "MCP-серверы не найдены.",
     "composerSkillsFailed": "Не удалось загрузить skills.",
     "composerCapabilitiesRemovedForProvider": "Некоторые возможности недоступны для этого провайдера и были удалены.",
-    "composerAuthorizationSelectionsUpdated": "Некоторые параметры были удалены, потому что ваши текущие права изменились.",
     "composerExecutionStateRemoved": "Параметры только для ИИ удалены в режиме сообщения.",
     "composerReplyCancel": "Отменить ответ",
     "composerMentionAdd": "Упомянуть участника",

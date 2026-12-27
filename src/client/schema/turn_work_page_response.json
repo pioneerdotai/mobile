@@ -2410,6 +2410,17 @@
                 "null"
               ]
             },
+            "executionAuthor": {
+              "description": "Presentation only. A linked child runs on a different Gateway, so the\nparent's actor and local provider catalog cannot identify its executor.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TurnAuthorSnapshot"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "executorKind": {
               "$ref": "#/$defs/TaskExecutorKind"
             },

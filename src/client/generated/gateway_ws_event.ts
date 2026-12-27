@@ -817,6 +817,11 @@ export type TurnItem =
       createdByTurnId?: string | null;
       depth: number;
       errorPreview?: string | null;
+      /**
+       * Presentation only. A linked child runs on a different Gateway, so the
+       * parent's actor and local provider catalog cannot identify its executor.
+       */
+      executionAuthor?: TurnAuthorSnapshot | null;
       executorKind: TaskExecutorKind;
       id: string;
       linked?: LinkedTaskView | null;

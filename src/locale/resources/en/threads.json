@@ -1,5 +1,4 @@
 {
-    "targetModel": "Choose a model available in the selected workspace.",
     "targetPlain": "Only plain text can be sent to another gateway.",
     "targetTitle": "Execution destination",
     "targetGateway": "Gateway",
@@ -224,7 +223,6 @@
     "composerNoMcp": "No MCP servers found.",
     "composerSkillsFailed": "Failed to load skills.",
     "composerCapabilitiesRemovedForProvider": "Some capabilities are not available for this provider and were removed.",
-    "composerAuthorizationSelectionsUpdated": "Some composer selections were removed because your current permissions changed.",
     "composerExecutionStateRemoved": "AI-only options were removed for Message mode.",
     "composerReplyCancel": "Cancel reply",
     "composerMentionAdd": "Mention a participant",

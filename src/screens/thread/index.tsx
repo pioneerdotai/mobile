@@ -293,7 +293,6 @@ const ThreadScreen = ({
         }),
         [keyboardOffset],
     );
-    const presentedPolicyNotice = useRef<string | null>(null);
     const steerOperation =
         composerPublication?.operation?.kind === 'steer' ? composerPublication.operation : null;
     const steering =
@@ -575,8 +574,7 @@ const ThreadScreen = ({
     const remote = targets?.saved;
     const remoteModel = remote?.destination;
     const selectedProviderReady = composerPublication?.selected_provider_ready ?? false;
-    const destinationError =
-        remote && !selectedProviderReady ? t(remoteModel ? 'targetPlain' : 'targetModel') : null;
+    const destinationError = remoteModel && !selectedProviderReady ? t('targetPlain') : null;
     const selectedProvider = selectedProviderReady
         ? remote
             ? remoteModel?.provider
@@ -628,17 +626,6 @@ const ThreadScreen = ({
     const modelSelectionLabel = selectedModelDisplayName ?? t('modelSelectorSelectModel');
     const modelSelectionEffortLabel =
         modelSelectionLoading || reasoningEffortLabelLoading ? null : selectedReasoningEffortLabel;
-    useEffect(() => {
-        const reconciliation = composerPublication?.reconciliation;
-        const notice = `${composerPublication?.thread_id}:${composerPublication?.draft_id}:${reconciliation?.draft.policy_fingerprint}`;
-        if (
-            presentedPolicyNotice.current !== notice &&
-            reconciliation?.reasons?.some((reason) => reason.kind !== 'policy_generation')
-        ) {
-            presentedPolicyNotice.current = notice;
-            setComposerError(t('composerAuthorizationSelectionsUpdated'));
-        }
-    }, [composerPublication, setComposerError, t]);
     const askRuntime =
         !remote && askMode && openingRuntimes?.workspace_id === activeWorkspaceId
             ? openingRuntimes?.runtimes.find(
