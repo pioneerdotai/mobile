@@ -1530,7 +1530,6 @@ const ThreadScreen = ({
                                 executionTarget={
                                     targets && (remote || targets.gateways.length)
                                         ? {
-                                              name: remote?.gateway_name ?? targets.active_name,
                                               accessibilityLabel:
                                                   t('targetTitle') +
                                                   ', ' +

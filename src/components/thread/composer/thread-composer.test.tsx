@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronDown, GalleryVerticalEnd } from 'lucide-react-native';
 import renderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
@@ -54,6 +55,7 @@ jest.mock('lucide-react-native', () => ({
     File: () => null,
     FileAudio: () => null,
     FileVideo: () => null,
+    GalleryVerticalEnd: () => null,
     Video: () => null,
     Image: () => null,
     Infinity: () => null,
@@ -428,7 +430,7 @@ describe('mobile Composer interactions', () => {
     it('places the execution target between attachments and permissions', async () => {
         const open = jest.fn();
         const props = composerProps({
-            executionTarget: { name: 'Gateway B', accessibilityLabel: 'Run on', open },
+            executionTarget: { accessibilityLabel: 'Run on, Gateway B', open },
         });
         let tree!: ReactTestRenderer;
         await act(async () => {
@@ -441,11 +443,15 @@ describe('mobile Composer interactions', () => {
         expect(start).toBeGreaterThanOrEqual(0);
         expect(labels.slice(start, start + 4)).toEqual([
             'Attachments',
-            'Run on',
+            'Run on, Gateway B',
             'Allow all actions',
             'Select model',
         ]);
-        act(() => buttons[start + 1].props.onPress());
+        const target = buttons[start + 1];
+        expect(target.findAllByType(GalleryVerticalEnd)).toHaveLength(1);
+        expect(target.findAllByType(ChevronDown)).toHaveLength(1);
+        expect(target.findAll((node) => (node.type as unknown) === 'Text')).toHaveLength(0);
+        act(() => target.props.onPress());
         expect(open).toHaveBeenCalledTimes(1);
     });
 
