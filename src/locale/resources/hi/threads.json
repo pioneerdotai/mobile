@@ -1,4 +1,11 @@
 {
+    "targetModel": "चुने हुए कार्यक्षेत्र में उपलब्ध मॉडल चुनें।",
+    "targetPlain": "दूसरे गेटवे पर केवल सादा टेक्स्ट भेज सकते हैं।",
+    "targetTitle": "निष्पादन स्थान",
+    "targetGateway": "गेटवे",
+    "targetWorkspace": "वर्कस्पेस",
+    "targetChoose": "वर्कस्पेस चुनें",
+    "targetUnavailable": "स्थान उपलब्ध नहीं है",
     "callResume": "कॉल जारी रखें",
     "callRecover": "ऑडियो और वीडियो बहाल करें",
     "callMicrophone": "माइक्रोफ़ोन",

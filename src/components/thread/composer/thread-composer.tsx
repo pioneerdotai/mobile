@@ -111,6 +111,7 @@ type ThreadComposerProps = {
     mentionSearchPlaceholder: string;
     mentionSearchDismissLabel: string;
     mentionRemoveLabel: string;
+    executionTarget?: { name: string; accessibilityLabel: string; open: () => void };
     modelSelectionLabel: string;
     modelSelectionEffortLabel?: string | null;
     modelSelectionLoading: boolean;
@@ -252,6 +253,7 @@ export const ThreadComposer = ({
     mentionEmptyLabel,
     mentionSearchPlaceholder,
     mentionSearchDismissLabel,
+    executionTarget,
     modelSelectionLabel,
     modelSelectionEffortLabel,
     modelSelectionLoading,
@@ -788,6 +790,16 @@ export const ThreadComposer = ({
                                                 onPress={onOpenModelSelector}
                                                 disabled={modelSelectionDisabled}
                                             />
+                                            {executionTarget ? (
+                                                <ComposerPickerButton
+                                                    accessibilityLabel={
+                                                        executionTarget.accessibilityLabel
+                                                    }
+                                                    label={executionTarget.name}
+                                                    onPress={executionTarget.open}
+                                                    disabled={modelSelectionDisabled}
+                                                />
+                                            ) : null}
                                             {composerMode === 'Speech' && speechSettings ? (
                                                 <ComposerPickerButton
                                                     accessibilityLabel={

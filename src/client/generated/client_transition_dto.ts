@@ -1,5 +1,6 @@
 /* eslint-disable */
 
+export type AgentIdentityId = string;
 export type ComposerAttachmentKind = 'Image' | 'File' | 'Audio' | 'Video';
 export type ComposerAttachmentUploadState =
   | ('Local' | 'Uploading')
@@ -190,7 +191,6 @@ export type PersistedActorRef =
       [k: string]: unknown;
     };
 export type AgentExecutionId = string;
-export type AgentIdentityId = string;
 export type AgentIdentitySourceKind = 'native_agent' | 'cli_runtime_instance' | 'ephemeral';
 export type CLIAgentRuntimeKind = 'codex' | 'claude' | 'opencode' | 'acp';
 export type ThreadMode = ('Message' | 'Agent' | 'Image' | 'Video' | 'Speech') | 'Chat';
@@ -300,6 +300,7 @@ export interface ClientTransitionDto {
 }
 export interface ComposerOperationPlan {
   authorization_fingerprint?: string | null;
+  destination?: Destination | null;
   draft: ComposerDomainDraft;
   identity: ComposerOperationIdentity;
   kind: ComposerOperationKind;
@@ -307,6 +308,19 @@ export interface ComposerOperationPlan {
   steer_target?: ComposerSteerTarget | null;
   voice_start?: VoiceSessionStartContext | null;
   [k: string]: unknown;
+}
+export interface Destination {
+  effort?: string | null;
+  identity: AgentIdentityId;
+  label: string;
+  model: string;
+  provider: string;
+  target: LinkedTaskTarget;
+  [k: string]: unknown;
+}
+export interface LinkedTaskTarget {
+  gatewayId: string;
+  publicationId: string;
 }
 /**
  * Complete, shell-neutral draft payload used by desktop and mobile.

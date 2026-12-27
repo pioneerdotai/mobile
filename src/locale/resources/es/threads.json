@@ -1,4 +1,11 @@
 {
+    "targetModel": "Elige un modelo disponible en este espacio de trabajo.",
+    "targetPlain": "Solo puedes enviar texto sin formato a otra puerta de enlace.",
+    "targetTitle": "Destino de ejecución",
+    "targetGateway": "Gateway",
+    "targetWorkspace": "Espacio de trabajo",
+    "targetChoose": "Elige un espacio de trabajo",
+    "targetUnavailable": "Destino no disponible",
     "callResume": "Reanudar llamada",
     "callRecover": "Restablecer audio y vídeo",
     "callMicrophone": "Micrófono",

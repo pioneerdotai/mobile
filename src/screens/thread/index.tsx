@@ -571,28 +571,44 @@ const ThreadScreen = ({
     const avatarRailTopInset = theme.screenHeaderHeight() + callBannerInset;
 
     const shouldUseDraftComposerSelection = isLiveDraftThread && !composerModelManuallySelected;
+    const targets = agentMode || askMode ? composerPublication?.targets : null;
+    const remote = targets?.saved;
+    const remoteModel = remote?.destination;
     const selectedProviderReady = composerPublication?.selected_provider_ready ?? false;
-    const selectedProvider = selectedProviderReady ? composerSelectedProvider : null;
-    const selectedModel = selectedProviderReady ? composerSelectedModel : null;
+    const destinationError =
+        remote && !selectedProviderReady ? t(remoteModel ? 'targetPlain' : 'targetModel') : null;
+    const selectedProvider = selectedProviderReady
+        ? remote
+            ? remoteModel?.provider
+            : composerSelectedProvider
+        : null;
+    const selectedModel = selectedProviderReady
+        ? remote
+            ? remoteModel?.model
+            : composerSelectedModel
+        : null;
     const selectedReasoningEffort = selectedProviderReady ? composerSelectedReasoningEffort : null;
     const modelSelectionComplete = messageMode || Boolean(selectedProvider && selectedModel);
-    const modelDisplay = composerPublication?.model_display;
+    const modelDisplay = remote ? null : composerPublication?.model_display;
     const matchingModelDisplay =
         modelDisplay?.key.provider === selectedProvider && modelDisplay?.key.model === selectedModel
             ? modelDisplay
             : null;
-    const selectedModelDisplayName =
-        matchingModelDisplay?.label ??
-        (composerModelManuallySelected && selectedProvider ? selectedModel : null);
+    const selectedModelDisplayName = remote
+        ? remoteModel?.label
+        : (matchingModelDisplay?.label ??
+          (composerModelManuallySelected && selectedProvider ? selectedModel : null));
     const modelDisplayNameLoading = matchingModelDisplay?.request.kind === 'loading';
-    const selectedReasoningEffortLabel =
-        matchingModelDisplay?.reasoning_effort === selectedReasoningEffort
-            ? matchingModelDisplay.reasoning_effort_label
-            : null;
+    const selectedReasoningEffortLabel = remote
+        ? (remoteModel?.effort ?? null)
+        : matchingModelDisplay?.reasoning_effort === selectedReasoningEffort
+          ? matchingModelDisplay.reasoning_effort_label
+          : null;
     const reasoningEffortLabelLoading = modelDisplayNameLoading;
     const modelSelectionLoading =
         (modelDisplayNameLoading && !selectedModelDisplayName) ||
-        (shouldUseDraftComposerSelection &&
+        (!remote &&
+            shouldUseDraftComposerSelection &&
             defaultComposerSelectionLoading &&
             (!selectedProvider || !selectedModel));
     // Only unresolved mandatory selection belongs to telemetry. Preserve the UI
@@ -624,7 +640,7 @@ const ThreadScreen = ({
         }
     }, [composerPublication, setComposerError, t]);
     const askRuntime =
-        askMode && openingRuntimes?.workspace_id === activeWorkspaceId
+        !remote && askMode && openingRuntimes?.workspace_id === activeWorkspaceId
             ? openingRuntimes?.runtimes.find(
                   (row) => composerSelectedProvider === `cli_runtime:${row.runtime_id}`,
               )
@@ -1483,6 +1499,7 @@ const ThreadScreen = ({
                                     messageEditError ??
                                     voiceResultError ??
                                     steerError ??
+                                    destinationError ??
                                     (invalidImageAttachment
                                         ? speechMode
                                             ? t('speechTextOnly')
@@ -1524,6 +1541,19 @@ const ThreadScreen = ({
                                 mentionSearchPlaceholder={t('composerMentionSearch')}
                                 mentionSearchDismissLabel={t('composerMentionSearchDismiss')}
                                 mentionRemoveLabel={t('composerMentionRemove')}
+                                executionTarget={
+                                    targets && (remote || targets.gateways.length)
+                                        ? {
+                                              name: remote?.gateway_name ?? targets.active_name,
+                                              accessibilityLabel:
+                                                  t('targetTitle') +
+                                                  ', ' +
+                                                  (remote?.gateway_name ?? targets.active_name),
+                                              open: () =>
+                                                  router.push({ pathname: '/execution-target' }),
+                                          }
+                                        : undefined
+                                }
                                 modelSelectionLabel={modelSelectionLabel}
                                 modelSelectionEffortLabel={modelSelectionEffortLabel}
                                 modelSelectionLoading={modelSelectionLoading}

@@ -1,4 +1,11 @@
 {
+    "targetModel": "Выберите модель, доступную в указанном рабочем пространстве.",
+    "targetPlain": "На другой Gateway можно отправить только обычный текст.",
+    "targetTitle": "Место выполнения",
+    "targetGateway": "Gateway",
+    "targetWorkspace": "Workspace",
+    "targetChoose": "Выберите рабочее пространство",
+    "targetUnavailable": "Место выполнения недоступно",
     "callResume": "Вернуться к удержанному звонку",
     "callRecover": "Восстановить звук и видео",
     "callMicrophone": "Микрофон",

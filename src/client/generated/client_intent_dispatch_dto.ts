@@ -1593,6 +1593,13 @@ export type TaskReviewIntent =
 export type TaskReviewAction = 'Accept' | 'Revise' | 'Cancel';
 export type ComposerIntent =
   | {
+      action: TargetAction;
+      draft_id: number;
+      kind: 'target';
+      thread_id: string;
+      [k: string]: unknown;
+    }
+  | {
       kind: 'activate';
       thread_id: string;
       [k: string]: unknown;
@@ -1720,6 +1727,33 @@ export type ComposerIntent =
       draft_id: number;
       kind: 'clear';
       thread_id: string;
+      [k: string]: unknown;
+    };
+export type TargetAction =
+  | {
+      kind: 'refresh';
+      [k: string]: unknown;
+    }
+  | {
+      kind: 'open';
+      [k: string]: unknown;
+    }
+  | {
+      gateway_id?: string | null;
+      kind: 'gateway';
+      [k: string]: unknown;
+    }
+  | {
+      kind: 'workspace';
+      publication_id: string;
+      [k: string]: unknown;
+    }
+  | {
+      kind: 'save';
+      [k: string]: unknown;
+    }
+  | {
+      kind: 'cancel';
       [k: string]: unknown;
     };
 export type ComposerVoiceReadinessDemand = 'suspended' | 'until_ready' | 'while_visible';

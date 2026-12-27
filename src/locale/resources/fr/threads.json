@@ -1,4 +1,11 @@
 {
+    "targetModel": "Choisissez un modèle disponible dans cet espace de travail.",
+    "targetPlain": "Seul le texte brut peut être envoyé à une autre passerelle.",
+    "targetTitle": "Destination d’exécution",
+    "targetGateway": "Passerelle",
+    "targetWorkspace": "Espace de travail",
+    "targetChoose": "Choisir un espace de travail",
+    "targetUnavailable": "Destination indisponible",
     "callResume": "Reprendre l’appel",
     "callRecover": "Rétablir l’audio et la vidéo",
     "callMicrophone": "Microphone",

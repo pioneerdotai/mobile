@@ -1,4 +1,11 @@
 {
+    "targetModel": "Choose a model available in the selected workspace.",
+    "targetPlain": "Only plain text can be sent to another gateway.",
+    "targetTitle": "Execution destination",
+    "targetGateway": "Gateway",
+    "targetWorkspace": "Workspace",
+    "targetChoose": "Choose a workspace",
+    "targetUnavailable": "Destination unavailable",
     "callResume": "Resume call",
     "callRecover": "Restore audio and video",
     "callMicrophone": "Microphone",

@@ -1,4 +1,11 @@
 {
+    "targetModel": "Wähle ein Modell aus dem gewählten Arbeitsbereich.",
+    "targetPlain": "An ein anderes Gateway kann nur einfacher Text gesendet werden.",
+    "targetTitle": "Ausführungsziel",
+    "targetGateway": "Gateway",
+    "targetWorkspace": "Arbeitsbereich",
+    "targetChoose": "Arbeitsbereich auswählen",
+    "targetUnavailable": "Ziel nicht verfügbar",
     "callResume": "Anruf fortsetzen",
     "callRecover": "Audio und Video wiederherstellen",
     "callMicrophone": "Mikrofon",

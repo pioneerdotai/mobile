@@ -1,4 +1,11 @@
 {
+    "targetModel": "選択したワークスペースで利用できるモデルを選んでください。",
+    "targetPlain": "別のゲートウェイに送信できるのはプレーンテキストのみです。",
+    "targetTitle": "実行先",
+    "targetGateway": "ゲートウェイ",
+    "targetWorkspace": "ワークスペース",
+    "targetChoose": "ワークスペースを選択",
+    "targetUnavailable": "実行先を利用できません",
     "callResume": "通話を再開",
     "callRecover": "音声と映像を復元",
     "callMicrophone": "マイク",

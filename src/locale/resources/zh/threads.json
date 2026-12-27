@@ -1,4 +1,11 @@
 {
+    "targetModel": "请选择此工作区可用的模型。",
+    "targetPlain": "只能向其他网关发送纯文本。",
+    "targetTitle": "执行位置",
+    "targetGateway": "网关",
+    "targetWorkspace": "工作区",
+    "targetChoose": "选择工作区",
+    "targetUnavailable": "执行位置不可用",
     "callResume": "恢复通话",
     "callRecover": "恢复音频和视频",
     "callMicrophone": "麦克风",
