@@ -176,7 +176,6 @@ const ThreadScreen = ({
     const setComposerPermissionModeSwitcherOpen = useActiveThreadStore(
         (state) => state.setComposerPermissionModeSwitcherOpen,
     );
-    const setComposerError = useActiveThreadStore((state) => state.setComposerError);
     const removeComposerAttachment = useActiveThreadStore(
         (state) => state.removeComposerAttachment,
     );
