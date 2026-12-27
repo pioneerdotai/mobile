@@ -1055,6 +1055,10 @@ export interface AgentToolExecutorModels {
   unavailableReason?: string | null;
 }
 export interface AgentToolModelOption {
+  /**
+   * Provider copy for the interactive picker. Omitted from tool results.
+   */
+  description?: string | null;
   displayName: string;
   id: string;
   /**

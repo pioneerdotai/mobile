@@ -15,6 +15,59 @@ import { useActiveThreadStore } from '@/stores/active-thread';
 
 type Choice = Extract<ComposerIntent, { kind: 'target' }>['action'];
 
+const TargetOption = ({
+    name,
+    detail,
+    selected,
+    disabled = false,
+    onPress,
+}: {
+    name: string;
+    detail?: string;
+    selected: boolean;
+    disabled?: boolean;
+    onPress: () => void;
+}) => {
+    const { theme } = useUnistyles();
+    return (
+        <Pressable
+            accessibilityRole="button"
+            disabled={disabled}
+            accessibilityState={{ selected, disabled }}
+            onPress={onPress}
+            style={{ marginVertical: theme.space(0.5) }}
+        >
+            <HStack
+                style={{
+                    padding: theme.space(3),
+                    alignItems: 'center',
+                    gap: theme.space(2),
+                    opacity: disabled ? 0.5 : 1,
+                }}
+            >
+                {detail != null && (
+                    <Text
+                        style={{
+                            color: disabled ? theme.colors.textMuted : theme.colors.typography,
+                        }}
+                    >
+                        ●
+                    </Text>
+                )}
+                <VStack style={{ flex: 1 }}>
+                    <Text numberOfLines={1}>{name}</Text>
+                    {detail != null && (
+                        <Text numberOfLines={1} style={{ color: theme.colors.textMuted }}>
+                            {detail}
+                        </Text>
+                    )}
+                </VStack>
+                {selected && <Check size={theme.space(4)} color={theme.colors.typography} />}
+            </HStack>
+        </Pressable>
+    );
+};
+
 export const ExecutionTargetScreen = () => {
     const { t } = useTranslation('threads');
     const { t: common } = useTranslation('common');
@@ -78,50 +131,17 @@ export const ExecutionTargetScreen = () => {
                 />
                 {menu === 'gateway' &&
                     machines.map((item) => (
-                        <Pressable
+                        <TargetOption
                             key={item.id ?? 'active'}
-                            accessibilityRole="button"
+                            name={item.name}
+                            detail={item.detail}
+                            selected={gateway === item}
                             disabled={!item.available}
-                            accessibilityState={{
-                                selected: gateway === item,
-                                disabled: !item.available,
-                            }}
                             onPress={() => {
                                 choose({ kind: 'gateway', gateway_id: item.id });
                                 show(null);
                             }}
-                        >
-                            <HStack
-                                style={{
-                                    padding: theme.space(3),
-                                    alignItems: 'center',
-                                    gap: theme.space(2),
-                                    opacity: item.available ? 1 : 0.5,
-                                }}
-                            >
-                                <Text
-                                    style={{
-                                        color: item.available
-                                            ? theme.colors.typography
-                                            : theme.colors.textMuted,
-                                    }}
-                                >
-                                    ●
-                                </Text>
-                                <VStack style={{ flex: 1 }}>
-                                    <Text numberOfLines={1}>{item.name}</Text>
-                                    <Text
-                                        numberOfLines={1}
-                                        style={{ color: theme.colors.textMuted }}
-                                    >
-                                        {item.detail}
-                                    </Text>
-                                </VStack>
-                                {gateway === item && (
-                                    <Check size={theme.space(4)} color={theme.colors.typography} />
-                                )}
-                            </HStack>
-                        </Pressable>
+                        />
                     ))}
                 <SelectorRow
                     label={t('targetWorkspace')}
@@ -133,11 +153,10 @@ export const ExecutionTargetScreen = () => {
                 />
                 {menu === 'workspace' &&
                     state.spaces.map((s) => (
-                        <SelectorRow
+                        <TargetOption
                             key={s.id}
-                            label={s.name}
+                            name={s.name}
                             selected={s.id === state.workspace}
-                            value={s.id === state.workspace ? '✓' : ''}
                             onPress={() => {
                                 choose({ kind: 'workspace', publication_id: s.id });
                                 show(null);

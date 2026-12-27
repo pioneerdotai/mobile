@@ -748,6 +748,16 @@ export const ThreadComposer = ({
                                     ) : null}
                                     {!messageMode ? (
                                         <>
+                                            {executionTarget ? (
+                                                <ComposerPickerButton
+                                                    accessibilityLabel={
+                                                        executionTarget.accessibilityLabel
+                                                    }
+                                                    label={executionTarget.name}
+                                                    onPress={executionTarget.open}
+                                                    disabled={modelSelectionDisabled}
+                                                />
+                                            ) : null}
                                             {showsPermissions ? (
                                                 <Pressable
                                                     accessibilityRole="button"
@@ -790,16 +800,6 @@ export const ThreadComposer = ({
                                                 onPress={onOpenModelSelector}
                                                 disabled={modelSelectionDisabled}
                                             />
-                                            {executionTarget ? (
-                                                <ComposerPickerButton
-                                                    accessibilityLabel={
-                                                        executionTarget.accessibilityLabel
-                                                    }
-                                                    label={executionTarget.name}
-                                                    onPress={executionTarget.open}
-                                                    disabled={modelSelectionDisabled}
-                                                />
-                                            ) : null}
                                             {composerMode === 'Speech' && speechSettings ? (
                                                 <ComposerPickerButton
                                                     accessibilityLabel={

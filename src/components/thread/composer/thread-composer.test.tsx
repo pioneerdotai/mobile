@@ -425,6 +425,30 @@ describe('mobile Composer interactions', () => {
         expect(JSON.stringify(tree!.toJSON())).not.toContain('Research Pack');
     });
 
+    it('places the execution target between attachments and permissions', async () => {
+        const open = jest.fn();
+        const props = composerProps({
+            executionTarget: { name: 'Gateway B', accessibilityLabel: 'Run on', open },
+        });
+        let tree!: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(<ThreadComposer {...props} />);
+            mountedTrees.push(tree);
+        });
+        const buttons = tree.root.findAll((node) => (node.type as unknown) === 'Pressable');
+        const labels = buttons.map((button) => button.props.accessibilityLabel);
+        const start = labels.indexOf('Attachments');
+        expect(start).toBeGreaterThanOrEqual(0);
+        expect(labels.slice(start, start + 4)).toEqual([
+            'Attachments',
+            'Run on',
+            'Allow all actions',
+            'Select model',
+        ]);
+        act(() => buttons[start + 1].props.onPress());
+        expect(open).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps model selection and Stop but hides agent actions in Ask', async () => {
         let tree: ReactTestRenderer;
         await act(async () => {
