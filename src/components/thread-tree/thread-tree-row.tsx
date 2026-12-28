@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { ChevronRight, FileText, Folder } from 'lucide-react-native';
+import { Platform } from 'react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
 
@@ -186,12 +187,25 @@ const ThreadTreeThreadRow = ({
         </HStack>
     );
 
-    return onPress ? (
-        <Pressable accessibilityRole="button" onPress={onPress}>
+    if (!onPress) return content;
+
+    const ripple = Platform.OS === 'android' && !shortcut;
+    return (
+        <Pressable
+            accessibilityRole="button"
+            onPress={onPress}
+            android_ripple={ripple ? { borderless: false } : undefined}
+            style={
+                ripple
+                    ? styles.threadButton
+                    : ({ pressed }) => [
+                          !shortcut && styles.threadButton,
+                          pressed && (shortcut ? styles.shortcutPressed : styles.threadPressed),
+                      ]
+            }
+        >
             {content}
         </Pressable>
-    ) : (
-        content
     );
 };
 
@@ -225,6 +239,17 @@ const styles = StyleSheet.create((theme, rt) => ({
         width: '100%',
         height: '100%',
         borderRadius: theme.radius['2xl'],
+    },
+    threadButton: {
+        marginHorizontal: -theme.space(2),
+        paddingHorizontal: theme.space(2),
+        borderRadius: theme.radius.xl,
+    },
+    threadPressed: {
+        backgroundColor: theme.colors.muted,
+    },
+    shortcutPressed: {
+        opacity: 0.75,
     },
     row: {
         height: theme.space(12),
