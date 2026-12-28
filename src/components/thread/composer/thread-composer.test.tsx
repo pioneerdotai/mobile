@@ -1,4 +1,5 @@
 import React from 'react';
+import { ChevronDown, GalleryVerticalEnd } from 'lucide-react-native';
 import renderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 
@@ -54,6 +55,7 @@ jest.mock('lucide-react-native', () => ({
     File: () => null,
     FileAudio: () => null,
     FileVideo: () => null,
+    GalleryVerticalEnd: () => null,
     Video: () => null,
     Image: () => null,
     Infinity: () => null,
@@ -423,6 +425,34 @@ describe('mobile Composer interactions', () => {
         expect(files).toEqual(['first.png', 'second.jpg']);
         expect(labels).not.toContain('Allow all actions');
         expect(JSON.stringify(tree!.toJSON())).not.toContain('Research Pack');
+    });
+
+    it('places the execution target between attachments and permissions', async () => {
+        const open = jest.fn();
+        const props = composerProps({
+            executionTarget: { accessibilityLabel: 'Run on, Gateway B', open },
+        });
+        let tree!: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(<ThreadComposer {...props} />);
+            mountedTrees.push(tree);
+        });
+        const buttons = tree.root.findAll((node) => (node.type as unknown) === 'Pressable');
+        const labels = buttons.map((button) => button.props.accessibilityLabel);
+        const start = labels.indexOf('Attachments');
+        expect(start).toBeGreaterThanOrEqual(0);
+        expect(labels.slice(start, start + 4)).toEqual([
+            'Attachments',
+            'Run on, Gateway B',
+            'Allow all actions',
+            'Select model',
+        ]);
+        const target = buttons[start + 1];
+        expect(target.findAllByType(GalleryVerticalEnd)).toHaveLength(1);
+        expect(target.findAllByType(ChevronDown)).toHaveLength(1);
+        expect(target.findAll((node) => (node.type as unknown) === 'Text')).toHaveLength(0);
+        act(() => target.props.onPress());
+        expect(open).toHaveBeenCalledTimes(1);
     });
 
     it('keeps model selection and Stop but hides agent actions in Ask', async () => {

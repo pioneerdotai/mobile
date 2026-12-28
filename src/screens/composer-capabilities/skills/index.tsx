@@ -13,6 +13,7 @@ import {
     type SelectableSkillPackCapability,
 } from '@/client';
 import { Pressable } from '@/components/primitives/pressable';
+import { composerResourcesAvailable } from '@/client/composer-resources';
 import { composerSnapshot, useComposerPublication } from '@/client/composer';
 import { dispatchComposerCatalog, useComposerPicker } from '@/client/composer-catalog';
 import { useActiveThreadStore } from '@/stores/active-thread';
@@ -94,9 +95,18 @@ export const ComposerSkillCapabilitiesScreen = () => {
     const activeThread = useActiveThreadStore((state) => state.activeComposerThreadId);
     const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
     const capabilities = useAdministrationCapabilities();
-    const enabled = capabilities.data?.can_use_skills === true && target.thread === activeThread;
-    const { input, identity } = useComposerPicker(target.thread, target.draft, 'skills', enabled);
     const composer = useComposerPublication(target.thread);
+    const enabled =
+        composerResourcesAvailable(composer?.targets) &&
+        capabilities.data?.can_use_skills === true &&
+        target.thread === activeThread;
+    const { input, identity } = useComposerPicker(
+        target.thread,
+        target.draft,
+        'skills',
+        enabled,
+        JSON.stringify(composer?.targets?.saved?.pair ?? null),
+    );
     const composerSkillSelections = composer?.draft.domain.skill_selections ?? EMPTY_SELECTIONS;
     const [query, setQuery] = useState('');
     const [expandedPackIds, setExpandedPackIds] = useState<Set<string>>(new Set());

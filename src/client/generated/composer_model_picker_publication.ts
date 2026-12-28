@@ -255,6 +255,7 @@ export interface ProviderModelSelectorState {
   mode: ProviderModelSelectorMode;
   models: ProviderModelInfo[];
   providers: ProviderSummary[];
+  published?: [unknown, unknown][];
   selected_model?: string | null;
   selected_provider?: string | null;
   [k: string]: unknown;

@@ -429,6 +429,13 @@ export type ComposerCatalogRequestState =
       kind: 'cancelled';
       [k: string]: unknown;
     };
+/**
+ * Deliberately contains only a backend class.  Runtime instance IDs and
+ * provider/model configuration remain server-side implementation details.
+ */
+export type AgentToolBackendKind = 'api' | 'cli' | 'acp';
+export type ReasoningCapabilitySource = 'provider_metadata' | 'cli_metadata' | 'config_override' | 'unknown';
+export type Status = 'connecting' | 'online' | 'offline' | 'paused' | 'revoked';
 export type ComposerVoiceReadinessDemand = 'suspended' | 'until_ready' | 'while_visible';
 
 export interface ComposerPublication {
@@ -447,6 +454,7 @@ export interface ComposerPublication {
   runtime_selection?: ComposerRuntimePublication | null;
   selected_permission_mode_allowed: boolean;
   selected_provider_ready: boolean;
+  targets?: TargetState;
   thread_id: string;
   voice_readiness?: ComposerVoiceReadinessPublication | null;
   [k: string]: unknown;
@@ -796,6 +804,7 @@ export interface ComposerOperationPublication {
 }
 export interface ComposerOperationPlan {
   authorization_fingerprint?: string | null;
+  destination?: Destination | null;
   draft: ComposerDomainDraft;
   identity: ComposerOperationIdentity;
   kind: ComposerOperationKind;
@@ -803,6 +812,19 @@ export interface ComposerOperationPlan {
   steer_target?: ComposerSteerTarget | null;
   voice_start?: VoiceSessionStartContext | null;
   [k: string]: unknown;
+}
+export interface Destination {
+  effort?: string | null;
+  identity: AgentIdentityId;
+  label: string;
+  model: string;
+  provider: string;
+  target: LinkedTaskTarget;
+  [k: string]: unknown;
+}
+export interface LinkedTaskTarget {
+  gatewayId: string;
+  publicationId: string;
 }
 export interface ComposerSteerTarget {
   runtime_id?: string | null;
@@ -996,6 +1018,93 @@ export interface ComposerRuntimePublication {
 export interface ComposerCatalogRequest {
   generation: number;
   state: ComposerCatalogRequestState;
+  [k: string]: unknown;
+}
+export interface TargetState {
+  active_address: string;
+  active_name: string;
+  active_workspace: string;
+  editing: boolean;
+  executors: ComposerExecutor[];
+  failed: boolean;
+  gateway?: string | null;
+  gateways: ComposerGateway[];
+  generation: number;
+  loading: boolean;
+  saved?: SavedTarget | null;
+  spaces: Space[];
+  workspace?: string | null;
+  [k: string]: unknown;
+}
+export interface ComposerExecutor {
+  executor: AgentToolExecutorModels;
+  identity: AgentIdentityId;
+  name: string;
+  runtime_tools?: RuntimeTools | null;
+  [k: string]: unknown;
+}
+export interface AgentToolExecutorModels {
+  backend: AgentToolBackendKind;
+  defaultModelId?: string | null;
+  displayName: string;
+  models: AgentToolModelOption[];
+  /**
+   * The providerId accepted by launch.profile.kind=model. For a CLI this
+   * identifies its configured instance, never a runtime session or secret.
+   */
+  providerId: string;
+  unavailableReason?: string | null;
+}
+export interface AgentToolModelOption {
+  /**
+   * Provider copy for the interactive picker. Omitted from tool results.
+   */
+  description?: string | null;
+  displayName: string;
+  id: string;
+  /**
+   * None means unknown. An empty effort list does not prove lack of support.
+   */
+  reasoning?: ProviderModelReasoningCapabilities | null;
+}
+export interface ProviderModelReasoningCapabilities {
+  default_effort?: string | null;
+  effort_options?: string[];
+  mandatory?: boolean | null;
+  source?: ReasoningCapabilitySource | null;
+  supported?: boolean | null;
+  supports_token_budget?: boolean | null;
+  [k: string]: unknown;
+}
+export interface RuntimeTools {
+  mcp: boolean;
+  skills: boolean;
+  [k: string]: unknown;
+}
+export interface ComposerGateway {
+  machine: Machine;
+  resources?: boolean;
+  status: Status;
+  supported: boolean;
+  [k: string]: unknown;
+}
+export interface Machine {
+  id: string;
+  name: string;
+  os: string;
+  [k: string]: unknown;
+}
+export interface SavedTarget {
+  destination?: Destination | null;
+  executors: ComposerExecutor[];
+  gateway_name: string;
+  pair: LinkedTaskTarget;
+  workspace_name: string;
+  [k: string]: unknown;
+}
+export interface Space {
+  id: string;
+  name: string;
   [k: string]: unknown;
 }
 export interface ComposerVoiceReadinessPublication {

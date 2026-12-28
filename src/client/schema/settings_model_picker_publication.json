@@ -618,6 +618,22 @@
             "$ref": "#/$defs/ProviderSummary"
           }
         },
+        "published": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
         "selected_model": {
           "type": [
             "string",

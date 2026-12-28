@@ -20,6 +20,8 @@ import {
     File,
     FileAudio,
     FileVideo,
+    GalleryVerticalEnd,
+    type LucideIcon,
     Video,
     Image,
     Infinity as InfinityIcon,
@@ -111,6 +113,7 @@ type ThreadComposerProps = {
     mentionSearchPlaceholder: string;
     mentionSearchDismissLabel: string;
     mentionRemoveLabel: string;
+    executionTarget?: { accessibilityLabel: string; open: () => void };
     modelSelectionLabel: string;
     modelSelectionEffortLabel?: string | null;
     modelSelectionLoading: boolean;
@@ -160,6 +163,48 @@ const VOICE_ACTIVE_COLOR = '#1071FF';
 const VOICE_CANCEL_COLOR = '#DC2626';
 
 type VoiceGestureState = 'idle' | 'recording' | 'cancel';
+
+const permissionModeIcons = {
+    supervised: ShieldX,
+    auto_accept_edits: ShieldAlert,
+    full_access: ShieldCheck,
+} satisfies Record<TurnPermissionMode, LucideIcon>;
+
+const ComposerIconPickerButton = ({
+    icon: Icon,
+    accessibilityLabel,
+    disabled,
+    onPress,
+}: {
+    icon: LucideIcon;
+    accessibilityLabel: string;
+    disabled: boolean;
+    onPress: () => void;
+}) => {
+    const { theme } = useUnistyles();
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            disabled={disabled}
+            onPress={onPress}
+            style={({ pressed }) => [
+                styles.iconPickerButton,
+                disabled ? styles.modelButtonDisabled : null,
+                pressed && !disabled ? styles.modelButtonPressed : null,
+            ]}
+        >
+            <HStack style={styles.iconPickerContent}>
+                <Icon size={theme.space(4.5)} color={theme.colors.typography} />
+                <ChevronDown
+                    size={theme.space(4.5)}
+                    opacity={0.6}
+                    color={theme.colors.typography}
+                />
+            </HStack>
+        </Pressable>
+    );
+};
 
 const ComposerPickerButton = ({
     label,
@@ -252,6 +297,7 @@ export const ThreadComposer = ({
     mentionEmptyLabel,
     mentionSearchPlaceholder,
     mentionSearchDismissLabel,
+    executionTarget,
     modelSelectionLabel,
     modelSelectionEffortLabel,
     modelSelectionLoading,
@@ -746,37 +792,29 @@ export const ThreadComposer = ({
                                     ) : null}
                                     {!messageMode ? (
                                         <>
+                                            {executionTarget ? (
+                                                <ComposerIconPickerButton
+                                                    icon={GalleryVerticalEnd}
+                                                    accessibilityLabel={
+                                                        executionTarget.accessibilityLabel
+                                                    }
+                                                    onPress={executionTarget.open}
+                                                    disabled={modelSelectionDisabled}
+                                                />
+                                            ) : null}
                                             {showsPermissions ? (
-                                                <Pressable
-                                                    accessibilityRole="button"
+                                                <ComposerIconPickerButton
+                                                    icon={
+                                                        permissionModeIcons[
+                                                            selectedPermissionOption.mode
+                                                        ]
+                                                    }
                                                     accessibilityLabel={
                                                         selectedPermissionOption.description
                                                     }
                                                     disabled={permissionSelectionDisabled}
                                                     onPress={openPermissionModeSelector}
-                                                    style={({ pressed }) => [
-                                                        styles.permissionButton,
-                                                        permissionSelectionDisabled
-                                                            ? styles.modelButtonDisabled
-                                                            : null,
-                                                        pressed && !permissionSelectionDisabled
-                                                            ? styles.modelButtonPressed
-                                                            : null,
-                                                    ]}
-                                                >
-                                                    <HStack style={styles.permissionButtonContent}>
-                                                        <PermissionModeIcon
-                                                            mode={selectedPermissionOption.mode}
-                                                            size={theme.space(4.5)}
-                                                            color={theme.colors.typography}
-                                                        />
-                                                        <ChevronDown
-                                                            size={theme.space(4.5)}
-                                                            opacity={0.6}
-                                                            color={theme.colors.typography}
-                                                        />
-                                                    </HStack>
-                                                </Pressable>
+                                                />
                                             ) : null}
                                             <ComposerPickerButton
                                                 accessibilityLabel={
@@ -908,25 +946,6 @@ export const ThreadComposer = ({
             />
         </Box>
     );
-};
-
-const PermissionModeIcon = ({
-    mode,
-    size,
-    color,
-}: {
-    mode: TurnPermissionMode;
-    size: number;
-    color: string;
-}) => {
-    switch (mode) {
-        case 'supervised':
-            return <ShieldX size={size} color={color} />;
-        case 'auto_accept_edits':
-            return <ShieldAlert size={size} color={color} />;
-        case 'full_access':
-            return <ShieldCheck size={size} color={color} />;
-    }
 };
 
 const ComposerModeIcon = ({
@@ -1381,7 +1400,7 @@ const styles = StyleSheet.create((theme, rt) => ({
     modelButtonPressed: {
         backgroundColor: theme.colors.surfaceMuted,
     },
-    permissionButton: {
+    iconPickerButton: {
         minWidth: 0,
         flexShrink: 1,
         maxWidth: theme.space(42),
@@ -1391,18 +1410,10 @@ const styles = StyleSheet.create((theme, rt) => ({
         paddingHorizontal: theme.space(2),
         borderRadius: theme.radius.full,
     },
-    permissionButtonContent: {
+    iconPickerContent: {
         minWidth: 0,
         alignItems: 'center',
         gap: theme.space(1),
-    },
-    permissionButtonText: {
-        minWidth: 0,
-        flexShrink: 1,
-        color: theme.colors.typography,
-        fontSize: theme.fontSize.xs.fontSize,
-        lineHeight: theme.fontSize.xs.lineHeight,
-        fontWeight: theme.fontWeight.medium.fontWeight,
     },
     modelButtonLabelWrap: {
         minWidth: 0,

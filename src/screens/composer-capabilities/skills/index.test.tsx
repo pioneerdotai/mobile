@@ -4,6 +4,7 @@ import type { ComposerSkillPickerProjection } from '@/client';
 
 import { buildComposerSkillDisplayRows, composerSkillSelectionKey } from './index';
 
+jest.mock('@shopify/flash-list', () => ({ FlashList: 'FlashList' }));
 jest.mock('react-native-unistyles', () => ({
     StyleSheet: { create: (styles: unknown) => styles },
     useUnistyles: () => ({ theme: {} }),

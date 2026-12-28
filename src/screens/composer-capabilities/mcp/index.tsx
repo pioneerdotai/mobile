@@ -6,6 +6,7 @@ import { useUnistyles } from 'react-native-unistyles';
 
 import { pioneerClient, type SelectableMcpCapability } from '@/client';
 import { Pressable } from '@/components/primitives/pressable';
+import { composerResourcesAvailable } from '@/client/composer-resources';
 import { composerSnapshot, useComposerPublication } from '@/client/composer';
 import { dispatchComposerCatalog, useComposerPicker } from '@/client/composer-catalog';
 import { useActiveThreadStore } from '@/stores/active-thread';
@@ -47,9 +48,18 @@ export const ComposerMcpCapabilitiesScreen = () => {
     const activeThread = useActiveThreadStore((state) => state.activeComposerThreadId);
     const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
     const capabilities = useAdministrationCapabilities();
-    const enabled = capabilities.data?.can_use_mcp === true && target.thread === activeThread;
-    const { input, identity } = useComposerPicker(target.thread, target.draft, 'mcp', enabled);
     const composer = useComposerPublication(target.thread);
+    const enabled =
+        composerResourcesAvailable(composer?.targets) &&
+        capabilities.data?.can_use_mcp === true &&
+        target.thread === activeThread;
+    const { input, identity } = useComposerPicker(
+        target.thread,
+        target.draft,
+        'mcp',
+        enabled,
+        JSON.stringify(composer?.targets?.saved?.pair ?? null),
+    );
     const composerCapabilities = composer?.draft.domain.capabilities ?? EMPTY_CAPABILITIES;
     const [query, setQuery] = useState('');
     const [activeServerId, setActiveServerId] = useState<string | null>(null);
