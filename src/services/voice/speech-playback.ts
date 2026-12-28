@@ -63,7 +63,7 @@ export class SpeechPlayback {
         this.source = undefined;
         this.context = undefined;
         if (source) {
-            source.onEnded = null;
+            source.onended = null;
             try {
                 source.stop();
             } catch {
@@ -107,7 +107,7 @@ export class SpeechPlayback {
             source.connect(context.destination);
             this.source = source;
             this.startTime = context.currentTime;
-            source.onEnded = () => {
+            source.onended = () => {
                 if (this.source !== source) return;
                 this.dispose();
                 this.offset = this.buffer.duration;

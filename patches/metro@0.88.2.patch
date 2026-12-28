@@ -1,7 +1,8 @@
 diff --git a/src/node-haste/DependencyGraph.js b/src/node-haste/DependencyGraph.js
+index ea33307..661ebeb 100644
 --- a/src/node-haste/DependencyGraph.js
 +++ b/src/node-haste/DependencyGraph.js
-@@ -33,6 +33,10 @@
+@@ -36,6 +36,10 @@ function getOrCreateMap(map, field) {
    }
    return subMap;
  }
@@ -12,7 +13,7 @@ diff --git a/src/node-haste/DependencyGraph.js b/src/node-haste/DependencyGraph.
  class DependencyGraph extends _nodeEvents.default {
    #packageCache;
    #dependencyPlugin;
-@@ -137,6 +141,14 @@
+@@ -171,6 +175,14 @@ class DependencyGraph extends _nodeEvents.default {
      return (0, _nullthrows.default)(this._fileSystem).getAllFiles();
    }
    async getOrComputeSha1(mixedPath) {

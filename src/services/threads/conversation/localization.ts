@@ -18,7 +18,7 @@ import type { TimelineCapabilityRejection, TimelineRow, TimelineUserAttachment }
 type TimelineItemStatus =
     'pending' | 'streaming' | 'completed' | 'failed' | 'cancelled' | 'unknown';
 const tt = (key: string, options?: Record<string, unknown>): string =>
-    String(i18n.t(`threads:${key}`, options));
+    String(i18n.t(`threads:${key}`, options ?? {}));
 
 export const localizeTimelineRow = (snapshot: TimelineRowSnapshot): TimelineRow => {
     const value = snapshot.value;

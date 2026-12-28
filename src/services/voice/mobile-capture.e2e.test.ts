@@ -13,7 +13,7 @@ jest.mock('react-native-audio-api', () => ({
         getDevicesInfo: jest.fn(),
         requestRecordingPermissions: jest.fn(),
         setAudioSessionActivity: jest.fn(),
-        setAudioSessionOptions: jest.fn(),
+        setSystemOptions: jest.fn(),
     },
     AudioRecorder: jest.fn(),
 }));
@@ -134,6 +134,13 @@ describe('mobile voice capture with fake native and Client ports', () => {
 
     it('route restart retains the capture identity and releases its audio activity', async () => {
         const session = await readyCapture({ operation });
+        expect(AudioManager.setSystemOptions).toHaveBeenCalledWith({
+            ios: {
+                category: 'record',
+                mode: 'default',
+                options: ['allowBluetoothHFP', 'bluetoothHighQualityRecording'],
+            },
+        });
         const staleAudio = emitAudioReady;
         emitAudioReady?.({ buffer: { getChannelData: () => new Float32Array([0.5, 0.25, 0]), sampleRate: 48000 }, numFrames: 3 });
         jest.useFakeTimers();

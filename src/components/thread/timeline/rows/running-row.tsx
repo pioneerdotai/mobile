@@ -74,7 +74,7 @@ const RunningSecuritySummary = ({
 }) => {
     const { t } = useTranslation('threads');
     const { theme } = useUnistyles();
-    const translate = (key: string, options?: Record<string, unknown>) => String(t(key, options));
+    const translate = (key: string, options?: Record<string, unknown>) => String(t(key, options ?? {}));
     const diagnostics = securityDiagnosticRows(summary, translate).slice(0, 2);
     const iconColor = securityTint(summary, theme.colors);
 

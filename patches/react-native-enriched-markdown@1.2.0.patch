@@ -1,16 +1,17 @@
 diff --git a/ReactNativeEnrichedMarkdown.podspec b/ReactNativeEnrichedMarkdown.podspec
-index fffa6e2..536f9be 100644
+index dee0fac..be39491 100644
 --- a/ReactNativeEnrichedMarkdown.podspec
 +++ b/ReactNativeEnrichedMarkdown.podspec
-@@ -20,6 +20,7 @@ Pod::Spec.new do |s|
- 
+@@ -21,6 +21,8 @@ Pod::Spec.new do |s|
    s.platforms    = { :ios => min_ios_version_supported, :osx => '14.0' }
    s.source       = { :git => "https://github.com/software-mansion/enriched-markdown.git", :tag => "#{s.version}" }
-+  resource_bundles = { 'EnrichedMarkdownLinkAssets' => ['ios/assets/LinkIcons.xcassets'] }
  
++  resource_bundles = { 'EnrichedMarkdownLinkAssets' => ['ios/assets/LinkIcons.xcassets'] }
++
+   # common/ holds RN-specific C++ shared with Android (the EnrichedMarkdownParser TurboModule).
    if monorepo
-     s.private_header_files = "ios/**/*.h"
-@@ -102,7 +103,7 @@ Pod::Spec.new do |s|
+     s.private_header_files = "ios/**/*.h", "common/**/*.h"
+@@ -129,7 +131,7 @@ Pod::Spec.new do |s|
      s.vendored_frameworks = 'ios/vendor/RaTeX.xcframework'
      # RaTeXFontLoader.loadFromCocoaPodsBundle() resolves "RaTeXCoreFonts.bundle" by name,
      # so this resource-bundle name is load-bearing -- keep it exactly RaTeXCoreFonts.
@@ -19,7 +20,7 @@ index fffa6e2..536f9be 100644
    end
  
    pod_xcconfig = {
-@@ -118,6 +119,7 @@ Pod::Spec.new do |s|
+@@ -146,6 +148,7 @@ Pod::Spec.new do |s|
    # No EXCLUDED_ARCHS dance: the vendored simulator slice (ios-arm64_x86_64-simulator)
    # already contains x86_64, so universal simulator builds resolve on both arches.
    s.pod_target_xcconfig = pod_xcconfig
@@ -28,46 +29,37 @@ index fffa6e2..536f9be 100644
    # No script phases: vendoring a single prebuilt XCFramework means there is no
    # spm_dependency-generated duplicate RaTeXFFI modulemap to strip, and only one
 diff --git a/android/src/main/java/com/swmansion/enriched/markdown/accessibility/MarkdownAccessibilityHelper.kt b/android/src/main/java/com/swmansion/enriched/markdown/accessibility/MarkdownAccessibilityHelper.kt
-index b709380..74f154b 100644
+index 4b8bc26..b56c4e4 100644
 --- a/android/src/main/java/com/swmansion/enriched/markdown/accessibility/MarkdownAccessibilityHelper.kt
 +++ b/android/src/main/java/com/swmansion/enriched/markdown/accessibility/MarkdownAccessibilityHelper.kt
-@@ -192,7 +192,7 @@ class MarkdownAccessibilityHelper(
-       }
- 
-       // The semantic span itself
--      val content = span.imageAltText ?: spanned.substring(span.start, span.end).trim()
-+      val content = span.imageAltText ?: accessibleSpanText(spanned.substring(span.start, span.end))
+@@ -253,7 +253,7 @@ class MarkdownAccessibilityHelper(
+         span.imageAltText
+           ?: span.spoken?.accessibilityLabel(labels)
+           ?: pill?.accessibilityText
+-          ?: spanned.spokenText(span.start, span.end, labels)
++          ?: spanned.spokenText(span.start, span.end, labels).removePrefix("\uFFFC").trimStart()
        if (content.isNotEmpty()) {
          items.add(createSpanItem(nextId++, content, span, spanned))
        }
-@@ -210,6 +210,12 @@ class MarkdownAccessibilityHelper(
-     return nextId
-   }
- 
-+  private fun accessibleSpanText(value: String): String =
-+    value
-+      .replace("\u2060", "")
-+      .replace("\uFFFC", "")
-+      .trim()
-+
-   private fun createTextItem(
-     id: Int,
-     label: String,
 diff --git a/android/src/main/java/com/swmansion/enriched/markdown/renderer/LinkRenderer.kt b/android/src/main/java/com/swmansion/enriched/markdown/renderer/LinkRenderer.kt
-index 7beb976..03488b4 100644
+index 360a436..5c195e2 100644
 --- a/android/src/main/java/com/swmansion/enriched/markdown/renderer/LinkRenderer.kt
 +++ b/android/src/main/java/com/swmansion/enriched/markdown/renderer/LinkRenderer.kt
-@@ -1,9 +1,74 @@
+@@ -1,14 +1,78 @@
  package com.swmansion.enriched.markdown.renderer
  
 +import android.content.Context
 +import android.graphics.Canvas
 +import android.graphics.Paint
  import android.text.SpannableStringBuilder
-+import android.text.style.ReplacementSpan
+ import android.text.TextPaint
+ import android.text.style.ReplacementSpan
 +import com.swmansion.enriched.markdown.R
  import com.swmansion.enriched.markdown.parser.MarkdownASTNode
+ import com.swmansion.enriched.markdown.spans.LinkPillSpan
  import com.swmansion.enriched.markdown.spans.LinkSpan
+ import com.swmansion.enriched.markdown.spans.SpoilerSpan
+ import com.swmansion.enriched.markdown.utils.text.extensions.applyBlockStyleFont
  import com.swmansion.enriched.markdown.utils.text.span.SPAN_FLAGS_EXCLUSIVE_EXCLUSIVE
 +import kotlin.math.roundToInt
 +
@@ -132,41 +124,37 @@ index 7beb976..03488b4 100644
  
  class LinkRenderer(
    private val config: RendererConfig,
-@@ -16,8 +81,25 @@ class LinkRenderer(
-     factory: RendererFactory,
-   ) {
+@@ -26,8 +90,20 @@ class LinkRenderer(
      val url = node.getAttribute("url") ?: return
-+    val shouldRenderIcon = !node.hasLinkDescendant()
+     val recognizedLink = node.getAttribute("recognizedLink") == "true"
  
 -    factory.renderWithSpan(builder, { factory.renderChildren(node, builder, onLinkPress, onLinkLongPress) }) { start, end, blockStyle ->
+-      val variant = factory.styleCache.resolvedVariantForUrl(url)
++    val variant = factory.styleCache.resolvedVariantForUrl(url)
++    val showIcon = !recognizedLink && variant?.pill == null && !node.hasLinkDescendant()
 +    factory.renderWithSpan(builder, {
-+      val iconStart = builder.length
-+      if (shouldRenderIcon) {
-+        builder.append(LINK_ICON_PLACEHOLDER)
-+      }
-+      val iconEnd = builder.length
++      if (showIcon) builder.append(LINK_ICON_PLACEHOLDER)
 +      factory.renderChildren(node, builder, onLinkPress, onLinkLongPress)
-+      if (shouldRenderIcon) {
-+        val blockStyle = factory.blockStyleContext.requireBlockStyle()
++    }) { start, end, blockStyle ->
++      if (showIcon) {
 +        builder.setSpan(
 +          LinkIconSpan(factory.context, url, factory.styleCache, blockStyle),
-+          iconStart,
-+          iconEnd,
++          start,
++          start + LINK_ICON_PLACEHOLDER.length,
 +          SPAN_FLAGS_EXCLUSIVE_EXCLUSIVE,
 +        )
 +      }
-+    }) { start, end, blockStyle ->
-       builder.setSpan(
-         LinkSpan(url, onLinkPress, onLinkLongPress, factory.styleCache, blockStyle, factory.context),
-         start,
+       if (variant?.pill != null && canPresentAsPill(builder, start, end)) {
+         val fontFamily = variant.fontFamily.ifEmpty { factory.styleCache.linkFontFamily }.ifEmpty { blockStyle.fontFamily }
+         val font = fontProbe.apply { applyBlockStyleFont(blockStyle.copy(fontFamily = fontFamily), factory.context) }
 diff --git a/ios/renderer/LinkRenderer.m b/ios/renderer/LinkRenderer.m
-index 5fdc4a7..1058273 100644
+index c9fd57d..7579c37 100644
 --- a/ios/renderer/LinkRenderer.m
 +++ b/ios/renderer/LinkRenderer.m
-@@ -5,6 +5,113 @@
- #import "StyleConfig.h"
+@@ -10,6 +10,109 @@
  #import <React/RCTFont.h>
  
+ #if !TARGET_OS_OSX
 +static const CGFloat kLinkIconSizeScale = 0.85;
 +static const CGFloat kLinkIconGapScale = 0.15;
 +
@@ -209,7 +197,6 @@ index 5fdc4a7..1058273 100644
 +                                                    NSString *url,
 +                                                    RCTUIColor *color)
 +{
-+#if !TARGET_OS_OSX
 +  CGFloat fontSize = blockStyle.fontSize > 0 ? blockStyle.fontSize : fallbackFontSize;
 +  fontSize = fontSize > 0 ? fontSize : 14.0;
 +  color = color ?: blockStyle.color ?: [RCTUIColor linkColor];
@@ -269,66 +256,54 @@ index 5fdc4a7..1058273 100644
 +      [[NSMutableAttributedString alloc] initWithAttributedString:[NSAttributedString attributedStringWithAttachment:attachment]];
 +  [value appendAttributedString:[[NSAttributedString alloc] initWithString:@"\u2060"]];
 +  return value;
-+#else
-+  return nil;
-+#endif
 +}
 +
- @implementation LinkRenderer
- 
- #pragma mark - Rendering
-@@ -15,22 +122,31 @@ - (void)renderNodeContent:(MarkdownASTNode *)node
+ static BOOL ENRMRangeHasAttribute(NSAttributedString *text, NSRange range, NSAttributedStringKey key)
  {
+   __block BOOL found = NO;
+@@ -70,18 +173,30 @@ - (void)renderNodeContent:(MarkdownASTNode *)node
+   BOOL recognizedLink = [node.attributes[@"recognizedLink"] isEqualToString:@"true"];
    NSUInteger start = output.length;
  
 -  // 1. Render children first to establish base attributes
--  [_rendererFactory renderChildrenOfNode:node into:output context:context];
--
--  NSRange range = NSMakeRange(start, output.length - start);
--  if (range.length == 0)
--    return;
--
--  // 2. Extract configuration
-   NSString *url = node.attributes[@"url"] ?: @"";
-   LinkVariantConfig *variant = [_config effectiveLinkVariantForURL:url];
--
-   RCTUIColor *linkColor = variant.color ?: [_config linkColor];
-   BOOL linkUnderline = variant ? variant.underline : [_config linkUnderline];
-   NSString *linkFontFamily = [_config linkFontFamily];
-   RCTUIColor *backgroundColor = variant ? variant.backgroundColor : [_config linkBackgroundColor];
- 
-+  NSAttributedString *icon = LinkNodeHasLinkDescendant(node)
++  NSString *url = node.attributes[@"url"] ?: @"";
++  LinkVariantConfig *variant = [_config effectiveLinkVariantForURL:url];
++
++  RCTUIColor *linkColor = variant.color ?: [_config linkColor];
++
++#if !TARGET_OS_OSX
++  NSAttributedString *icon = (recognizedLink || variant.pill != nil || LinkNodeHasLinkDescendant(node))
 +      ? nil
 +      : LinkIconAttributedString([context getBlockStyle],
 +                                 [_config paragraphFontSize],
 +                                 [_config paragraphFont],
 +                                 url,
 +                                 linkColor ?: [_config paragraphColor]);
-+  NSRange iconRange = NSMakeRange(start, icon.length);
 +  if (icon.length > 0)
 +    [output appendAttributedString:icon];
++#endif
 +
-+  // 1. Render children first to establish base attributes
-+  [_rendererFactory renderChildrenOfNode:node into:output context:context];
-+
-+  NSRange range = NSMakeRange(start, output.length - start);
-+  if (range.length == 0)
-+    return;
-+
-   NSNumber *underlineStyle = @(linkUnderline ? NSUnderlineStyleSingle : NSUnderlineStyleNone);
++  // Render children to establish base attributes
+   [_rendererFactory renderChildrenOfNode:node into:output context:context];
  
-   // 3. Apply core link functionality (non-destructive)
-@@ -78,7 +194,11 @@ - (void)renderNodeContent:(MarkdownASTNode *)node
+   NSRange range = NSMakeRange(start, output.length - start);
+   if (range.length == 0)
+     return;
+ 
+-  // 2. Extract configuration
+-  NSString *url = node.attributes[@"url"] ?: @"";
+-  LinkVariantConfig *variant = [_config effectiveLinkVariantForURL:url];
+-
+-  RCTUIColor *linkColor = variant.color ?: [_config linkColor];
+   BOOL linkUnderline = variant ? variant.underline : [_config linkUnderline];
+   NSString *linkFontFamily = variant.fontFamily.length > 0 ? variant.fontFamily : [_config linkFontFamily];
+   RCTUIColor *backgroundColor = variant ? variant.backgroundColor : [_config linkBackgroundColor];
+@@ -149,6 +264,8 @@ - (void)renderNodeContent:(MarkdownASTNode *)node
      [output addAttribute:NSBackgroundColorAttributeName value:backgroundColor range:range];
-   }
  
-+  if (iconRange.length > 0) {
-+    [output addAttribute:NSUnderlineStyleAttributeName value:@(NSUnderlineStyleNone) range:iconRange];
-+  }
-+
-   [context registerLinkRange:range url:url];
- }
- 
--@end
-\ No newline at end of file
-+@end
+ #if !TARGET_OS_OSX
++  if (icon.length > 0)
++    [output addAttribute:NSUnderlineStyleAttributeName value:@(NSUnderlineStyleNone) range:NSMakeRange(start, icon.length)];
+   if (willBePill)
+     range = ENRMCollapseLinkIntoPill(output, range, url, variant, _config, context);
+ #endif

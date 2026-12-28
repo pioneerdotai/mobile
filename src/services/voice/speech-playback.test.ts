@@ -5,6 +5,7 @@ import { interruptSpeech, speechPeaks, SpeechPlayback } from './speech-playback'
 const mockStart = jest.fn();
 const mockStop = jest.fn();
 let mockTime = 0;
+let mockSource: { onended: (() => void) | null };
 
 jest.mock('react-native-audio-api', () => ({
     AudioContext: class {
@@ -14,12 +15,15 @@ jest.mock('react-native-audio-api', () => ({
         async resume() {}
         async close() {}
         createBufferSource() {
-            return {
+            const source = {
+                onended: null,
                 connect() {},
                 disconnect() {},
                 start: mockStart,
                 stop: mockStop,
             };
+            mockSource = source;
+            return source;
         }
     },
 }));
@@ -48,6 +52,16 @@ describe('inline speech playback', () => {
     it('handles an unmeasured wave and very short clips', () => {
         expect(speechPeaks([1], 0)).toEqual([]);
         expect(speechPeaks([0.25], 3)).toEqual([0.25, 0.25, 0.25]);
+    });
+
+    it('finishes playback when the native source ends and clears its callback', async () => {
+        const progress = jest.fn();
+        const playback = new SpeechPlayback(clip, progress, jest.fn());
+        playback.toggle();
+        await Promise.resolve();
+        mockSource.onended?.();
+        expect(progress).toHaveBeenLastCalledWith(clip.duration, false);
+        expect(mockSource.onended).toBeNull();
     });
 
     it('pauses a previous clip and keeps the playhead on call interruption', async () => {

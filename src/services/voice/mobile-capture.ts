@@ -656,10 +656,12 @@ let recordingSessionOwner: ComposerOperationIdentity | null = null;
 
 const activateRecordingSession = async (operation: ComposerOperationIdentity): Promise<void> => {
     recordingSessionOwner = operation;
-    AudioManager.setAudioSessionOptions({
-        iosCategory: 'record',
-        iosMode: 'default',
-        iosOptions: ['allowBluetoothHFP', 'bluetoothHighQualityRecording'],
+    AudioManager.setSystemOptions({
+        ios: {
+            category: 'record',
+            mode: 'default',
+            options: ['allowBluetoothHFP', 'bluetoothHighQualityRecording'],
+        },
     });
     await AudioManager.setAudioSessionActivity(true);
 };

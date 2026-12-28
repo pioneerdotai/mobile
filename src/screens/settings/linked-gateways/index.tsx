@@ -211,7 +211,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
     const { theme, rt } = useUnistyles();
     const { t } = useTranslation('settings');
     const label = (key: string, args?: Record<string, string | number>) =>
-        t(('links.' + key) as 'links.title', args);
+        t(('links.' + key) as 'links.title', args ?? {});
     const navigation = useNavigation();
     const [selected, setSelected] = useState<string>();
     const [step, setStep] = useState<Step>();

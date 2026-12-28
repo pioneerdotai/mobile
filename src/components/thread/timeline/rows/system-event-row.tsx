@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Info, TriangleAlert } from 'lucide-react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import type { TimelineRow } from '@/services/threads/conversation/timeline';
@@ -257,7 +258,7 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
 
 const presentationMessage = (
     row: Extract<TimelineRow, { type: 'system-event' }>,
-    t: (key: string, options?: Record<string, unknown>) => string,
+    t: TFunction<'threads'>,
 ): string => {
     switch (row.code) {
         case 'item_timeout_detected':
@@ -323,7 +324,7 @@ const presentationMessage = (
 
 const permissionAuditMessage = (
     row: Extract<TimelineRow, { type: 'system-event' }>,
-    t: (key: string, options?: Record<string, unknown>) => string,
+    t: TFunction<'threads'>,
 ): string => {
     const decision = detailString(row.details, 'decision');
     const eventKind = detailString(row.details, 'event_kind');
