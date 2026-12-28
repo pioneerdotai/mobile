@@ -391,6 +391,44 @@ describe('mobile Composer interactions', () => {
         expect(onRemoveAttachment).not.toHaveBeenCalled();
     });
 
+    it('allows a file-only workflow answer and keeps a stale draft unsent', async () => {
+        const onSend = jest.fn();
+        const render = (canSend: boolean) => (
+            <ThreadComposer
+                {...composerProps({
+                    composerMode: 'Message',
+                    messageMode: true,
+                    canSend,
+                    onSend,
+                    replyTarget: {
+                        turn_id: 'req',
+                        workflow_request_id: 'req',
+                        workflow_message_version: 2,
+                    },
+                    attachments: [
+                        {
+                            file_name: 'report.png',
+                            path: '/local/report.png',
+                            kind: 'Image',
+                            upload_state: 'Local',
+                        },
+                    ],
+                })}
+            />
+        );
+        let tree!: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(render(false));
+            mountedTrees.push(tree);
+        });
+        const send = () => tree.root.find((n) => n.props.accessibilityLabel === 'Send');
+        expect(send().props.disabled).toBe(true);
+        await act(async () => tree.update(render(true)));
+        expect(send().props.disabled).toBe(false);
+        act(() => send().props.onPress());
+        expect(onSend).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps ordered source images and Send available in Image mode without agent controls', async () => {
         let tree: ReactTestRenderer;
         await act(async () => {

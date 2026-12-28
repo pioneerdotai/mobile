@@ -12,12 +12,11 @@ describe('timeline semantic binding lifecycle', () => {
     it('delivers viewability, exits in background, reacquires and releases only its scope', async () => {
         let appStateChanged!: (state: AppStateStatus) => void;
         const remove = jest.fn();
-        const subscription = jest
-            .spyOn(AppState, 'addEventListener')
-            .mockImplementation((_event, listener) => {
-                appStateChanged = listener;
-                return { remove };
-            });
+        // Preserve the React Native mock's subscription for the next timeline mount.
+        jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((_event, listener) => {
+            appStateChanged = listener;
+            return { remove };
+        });
         Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
         let publish!: ReturnType<typeof useTimelineDemand>;
         function Probe({ thread = 'a' }: { thread?: string }) {
@@ -110,7 +109,6 @@ describe('timeline semantic binding lifecycle', () => {
         // The shared Rust viewport path owns personal inbox receipts. Navigation
         // and JS prefetch never dispatch an optimistic inbox dismissal.
         expect(remove).toHaveBeenCalledTimes(1);
-        subscription.mockRestore();
     });
     it('retires viewability while the screen is disabled and republishes it on completion revisions', async () => {
         Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });

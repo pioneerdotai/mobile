@@ -463,6 +463,15 @@
         "working": "В работе",
         "recent": "Недавние"
     },
+    "workflowMessage": {
+        "from": "Workflow · {{title}}",
+        "updated": "Обновлено в {{time}}",
+        "answer": "Ответить",
+        "quote": "Цитировать агенту",
+        "placeholder": "Ответить в workflow…",
+        "changed": "Отчёт изменился. Проверьте его и снова нажмите «Ответить».",
+        "closed": "Запрос закрыт."
+    },
     "questionnaire": {
         "cancel": "Отменить",
         "back": "Назад",

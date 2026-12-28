@@ -463,6 +463,15 @@
         "working": "Working",
         "recent": "Recent"
     },
+    "workflowMessage": {
+        "from": "Workflow · {{title}}",
+        "updated": "Updated at {{time}}",
+        "answer": "Answer",
+        "quote": "Quote to agent",
+        "placeholder": "Write a reply to the workflow…",
+        "changed": "The report changed. Review it and tap Answer again.",
+        "closed": "This request is closed."
+    },
     "questionnaire": {
         "cancel": "Cancel",
         "back": "Back",

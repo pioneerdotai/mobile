@@ -10,6 +10,8 @@ import { threadOpening, threadOpeningScope } from '@/services/telemetry/thread-o
 import { threadOpeningReadinessOutcome } from '@/services/telemetry/thread-opening-readiness';
 import { composerResourcesAvailable } from '@/client/composer-resources';
 import { dispatchComposerCatalog, useComposerCatalog } from '@/client/composer-catalog';
+import type { ComposerReplyTarget } from '@/client/generated/composer_reply_target';
+import { matchesWorkflowTarget } from '@/services/threads/conversation/workflow-message';
 import { beginMessageDeletion } from '@/client/message-deletion';
 import { artifactActionPresentation } from '@/services/artifacts/mobile-action-state';
 import { useThreadArtifacts } from '@/client/thread-artifacts';
@@ -77,6 +79,7 @@ import {
 } from '@/services/artifacts/mobile-actions';
 import { registerThreadFileIntent, releaseThreadFileIntent } from '@/services/thread-files/intent';
 import { useActiveThreadStore } from '@/stores/active-thread';
+import { WorkflowDraftScope, pruneWorkflowForms } from '@/components/thread/workflow-form-drafts';
 import { useGatewayStore } from '@/stores/gateway';
 import { useThreadTreeStore } from '@/stores/thread-tree';
 import { useWorkspaceStore } from '@/stores/workspace';
@@ -199,26 +202,50 @@ const ThreadScreen = ({
     const removeComposerMention = useActiveThreadStore((state) => state.removeComposerMention);
     const visibleSnapshot = snapshot?.thread_id === threadId ? snapshot : null;
     const visibleThreadId = visibleSnapshot?.thread_id ?? threadId;
+    const draftScope = useGatewayStore((s) =>
+        s.sessionId && s.sessionPrincipalId
+            ? JSON.stringify([s.registry.active_gateway_id, s.sessionPrincipalId, s.sessionId])
+            : null,
+    );
+    useEffect(() => {
+        if (visibleSnapshot)
+            pruneWorkflowForms(
+                draftScope,
+                visibleSnapshot.thread_id,
+                visibleSnapshot.pending_requests,
+            );
+    }, [draftScope, visibleSnapshot]);
     const composerPublication = useComposerPublication(visibleThreadId);
+    const workflowId = composerReplyTarget?.workflow_request_id;
+    const workflowReply = !!workflowId;
+    const replyRequest = workflowId
+        ? visibleSnapshot?.pending_requests.find((request) => request.request_id === workflowId)
+        : null;
+    const workflowStale =
+        workflowReply && !matchesWorkflowTarget(composerReplyTarget, replyRequest);
+    const composerMode = workflowReply ? 'Message' : composerSelectedMode;
     const policy =
-        composerPublication?.mode_policy?.mode === composerSelectedMode
+        composerPublication?.mode_policy?.mode === composerMode
             ? composerPublication.mode_policy
             : undefined;
-    const messageMode = policy ? !policy.uses_model : composerSelectedMode === 'Message';
-    const agentMode = policy?.allows_tools ?? composerSelectedMode === 'Agent';
-    const allowsSteering = policy?.allows_steering ?? (agentMode || messageMode);
-    const speechMode = composerSelectedMode === 'Speech';
+    const messageMode = policy ? !policy.uses_model : composerMode === 'Message';
+    const agentMode = policy?.allows_tools ?? composerMode === 'Agent';
+    const allowsSteering =
+        !workflowReply &&
+        !composerReplyTarget?.workflow_quote &&
+        (policy?.allows_steering ?? (agentMode || messageMode));
+    const speechMode = composerMode === 'Speech';
     const allowsAttachments = policy?.allows_attachments ?? !speechMode;
     const speech = speechMode ? speechSelection(composerPublication) : null;
     const showsPermissions = policy?.shows_permissions ?? agentMode;
-    const askMode = composerSelectedMode === 'Chat';
-    const videoMode = composerSelectedMode === 'Video';
-    const imageMode = composerSelectedMode === 'Image';
+    const askMode = composerMode === 'Chat';
+    const videoMode = composerMode === 'Video';
+    const imageMode = composerMode === 'Image';
     const invalidImageAttachment =
         (speechMode && composerAttachments.length > 0) ||
         ((imageMode || videoMode) &&
             composerAttachments.some((attachment) => attachment.kind !== 'Image'));
-    const composerModeLabel = t(`mode${composerSelectedMode ?? 'Message'}Label` as const);
+    const composerModeLabel = t(`mode${composerMode ?? 'Message'}Label` as const);
     const targets = agentMode || askMode ? composerPublication?.targets : null;
     const remote = targets?.saved;
     const remoteModel = remote?.destination;
@@ -667,7 +694,9 @@ const ThreadScreen = ({
     const composerDisabled = Boolean(
         !connected ||
         closed ||
-        (messageMode && !canWriteInActiveThread) ||
+        (workflowReply
+            ? !threadAgentCapabilities?.can_respond_to_agent_requests
+            : messageMode && !canWriteInActiveThread) ||
         (!messageMode && visibleSnapshot?.projection.composer_locked) ||
         (!messageMode && !canUseAgentModels) ||
         sending,
@@ -772,7 +801,8 @@ const ThreadScreen = ({
         voiceStatus,
     });
     const voiceReady = voiceAvailability.kind === 'ready';
-    const voiceVisible = voiceReady && !speechMode;
+    const voiceVisible =
+        voiceReady && !speechMode && !workflowReply && !composerReplyTarget?.workflow_quote;
     const voiceEnabled = Boolean(
         !askRuntimeUnavailable &&
         !invalidImageAttachment &&
@@ -975,7 +1005,7 @@ const ThreadScreen = ({
     }, [visibleThreadId]);
 
     const handleSend = useCallback(() => {
-        if (askRuntimeUnavailable || invalidImageAttachment) return;
+        if (workflowStale || askRuntimeUnavailable || invalidImageAttachment) return;
         if (messageEditTarget) {
             void submitMessageEdit();
             return;
@@ -991,6 +1021,7 @@ const ThreadScreen = ({
 
         void sendText();
     }, [
+        workflowStale,
         askRuntimeUnavailable,
         invalidImageAttachment,
         composerSkillSelections.length,
@@ -1000,6 +1031,18 @@ const ThreadScreen = ({
         sendText,
         submitMessageEdit,
     ]);
+
+    const handleWorkflowCompose = useCallback(
+        (target: ComposerReplyTarget) => {
+            const store = useActiveThreadStore.getState();
+            if (store.activeComposerThreadId !== visibleThreadId || messageEditPending || sending)
+                return;
+            if (messageEditTarget) store.clearComposerPayload();
+            store.setComposerError(null);
+            store.setComposerReplyTarget(target);
+        },
+        [visibleThreadId, messageEditPending, messageEditTarget, sending],
+    );
 
     const handleReplyToMessage = useCallback(
         (row: Extract<TimelineRow, { type: 'user-message' }>) => {
@@ -1369,76 +1412,80 @@ const ThreadScreen = ({
                             color={theme.colors.typography}
                         />
                     ) : visibleSnapshot ? (
-                        <ThreadTimeline
-                            ref={timelineRef}
-                            conversation={visibleSnapshot}
-                            pioneerAvatar={
-                                (personal || pioneerChild) &&
-                                treeSnapshot?.workspace_id === visibleSnapshot.workspace_id
-                                    ? treeSnapshot?.pioneer_avatar
-                                    : null
-                            }
-                            timelineIdentityKey={timelineIdentityKey}
-                            loading={false}
-                            closed={closed}
-                            connected={connected}
-                            emptyLabel={
-                                visibleThreadId.startsWith('linked/')
-                                    ? t('remoteTaskHistoryUnavailable')
-                                    : t('threadEmpty')
-                            }
-                            closedLabel={t('threadClosed')}
-                            disconnectedLabel={t('disconnected')}
-                            loadingLabel={t('loadingThread')}
-                            presentationActive={focused}
-                            contentTopInset={contentTopInset}
-                            avatarRailTopInset={avatarRailTopInset}
-                            contentBottomInset={timelineContentBottomInset}
-                            emptyReady={composerMeasured}
-                            ListHeaderComponent={
-                                screenError ? (
-                                    <View style={styles.screenErrorWrap}>
-                                        <Text numberOfLines={2} style={styles.error}>
-                                            {screenError}
-                                        </Text>
-                                    </View>
-                                ) : null
-                            }
-                            keyboardOffset={keyboardOffset}
-                            contentInsetEndAdjustment={contentInsetEndAdjustment}
-                            mcpServerIdByName={EMPTY_MCP_SERVER_ID_BY_NAME}
-                            artifactWorkspaceId={artifactWorkspaceId}
-                            artifactActionStateByKey={artifactActionStateByKey}
-                            currentPrincipalId={currentPrincipalId}
-                            canReviewTasks={threadAgentCapabilities?.can_review_tasks ?? false}
-                            canCancelTasks={threadAgentCapabilities?.can_cancel_tasks ?? false}
-                            canRespondToAgentRequests={
-                                threadAgentCapabilities?.can_respond_to_agent_requests ?? false
-                            }
-                            presentationContext={
-                                taskChildThread
-                                    ? TASK_CHILD_TIMELINE_PRESENTATION_CONTEXT
-                                    : DEFAULT_TIMELINE_PRESENTATION_CONTEXT
-                            }
-                            onOpenArtifact={
-                                artifactPresentationPolicy.can_open ? handleOpenArtifact : undefined
-                            }
-                            onOpenThreadFile={handleOpenThreadFile}
-                            onShareArtifact={
-                                artifactPresentationPolicy.can_share
-                                    ? handleShareArtifact
-                                    : undefined
-                            }
-                            onCancelArtifactDownload={handleCancelArtifactDownload}
-                            onExpandedKeysChange={setExpandedKeys}
-
-                            onOpenTaskThread={handleOpenTaskThread}
-                            onOpenMessageRevisions={handleOpenMessageRevisions}
-                            onReplyToMessage={personal ? undefined : handleReplyToMessage}
-                            onEditMessage={handleEditMessage}
-                            onDeleteMessage={handleDeleteMessage}
-                            onRefresh={refreshThreadTimeline}
-                        />
+                        <WorkflowDraftScope.Provider value={draftScope}>
+                            <ThreadTimeline
+                                ref={timelineRef}
+                                conversation={visibleSnapshot}
+                                pioneerAvatar={
+                                    (personal || pioneerChild) &&
+                                    treeSnapshot?.workspace_id === visibleSnapshot.workspace_id
+                                        ? treeSnapshot?.pioneer_avatar
+                                        : null
+                                }
+                                timelineIdentityKey={timelineIdentityKey}
+                                loading={false}
+                                closed={closed}
+                                connected={connected}
+                                emptyLabel={
+                                    visibleThreadId.startsWith('linked/')
+                                        ? t('remoteTaskHistoryUnavailable')
+                                        : t('threadEmpty')
+                                }
+                                closedLabel={t('threadClosed')}
+                                disconnectedLabel={t('disconnected')}
+                                loadingLabel={t('loadingThread')}
+                                presentationActive={focused}
+                                contentTopInset={contentTopInset}
+                                avatarRailTopInset={avatarRailTopInset}
+                                contentBottomInset={timelineContentBottomInset}
+                                emptyReady={composerMeasured}
+                                ListHeaderComponent={
+                                    screenError ? (
+                                        <View style={styles.screenErrorWrap}>
+                                            <Text numberOfLines={2} style={styles.error}>
+                                                {screenError}
+                                            </Text>
+                                        </View>
+                                    ) : null
+                                }
+                                keyboardOffset={keyboardOffset}
+                                contentInsetEndAdjustment={contentInsetEndAdjustment}
+                                mcpServerIdByName={EMPTY_MCP_SERVER_ID_BY_NAME}
+                                artifactWorkspaceId={artifactWorkspaceId}
+                                artifactActionStateByKey={artifactActionStateByKey}
+                                currentPrincipalId={currentPrincipalId}
+                                canReviewTasks={threadAgentCapabilities?.can_review_tasks ?? false}
+                                canCancelTasks={threadAgentCapabilities?.can_cancel_tasks ?? false}
+                                canRespondToAgentRequests={
+                                    threadAgentCapabilities?.can_respond_to_agent_requests ?? false
+                                }
+                                presentationContext={
+                                    taskChildThread
+                                        ? TASK_CHILD_TIMELINE_PRESENTATION_CONTEXT
+                                        : DEFAULT_TIMELINE_PRESENTATION_CONTEXT
+                                }
+                                onOpenArtifact={
+                                    artifactPresentationPolicy.can_open
+                                        ? handleOpenArtifact
+                                        : undefined
+                                }
+                                onOpenThreadFile={handleOpenThreadFile}
+                                onShareArtifact={
+                                    artifactPresentationPolicy.can_share
+                                        ? handleShareArtifact
+                                        : undefined
+                                }
+                                onCancelArtifactDownload={handleCancelArtifactDownload}
+                                onExpandedKeysChange={setExpandedKeys}
+                                onOpenTaskThread={handleOpenTaskThread}
+                                onOpenMessageRevisions={handleOpenMessageRevisions}
+                                onWorkflowCompose={handleWorkflowCompose}
+                                onReplyToMessage={personal ? undefined : handleReplyToMessage}
+                                onEditMessage={handleEditMessage}
+                                onDeleteMessage={handleDeleteMessage}
+                                onRefresh={refreshThreadTimeline}
+                            />
+                        </WorkflowDraftScope.Provider>
                     ) : (
                         <ThreadState
                             loading={false}
@@ -1455,15 +1502,17 @@ const ThreadScreen = ({
                                 preparingSend={composerPublication?.preparing_send ?? null}
                                 preparingSendLabel={t('composerPreparingSend')}
                                 placeholder={
-                                    speechMode
-                                        ? t('speechPlaceholder')
-                                        : videoMode
-                                          ? t('videoPlaceholder')
-                                          : imageMode
-                                            ? t('imagePlaceholder')
-                                            : askMode
-                                              ? t('askPlaceholder')
-                                              : t('inputPlaceholder')
+                                    workflowReply
+                                        ? t('workflowMessage.placeholder')
+                                        : speechMode
+                                          ? t('speechPlaceholder')
+                                          : videoMode
+                                            ? t('videoPlaceholder')
+                                            : imageMode
+                                              ? t('imagePlaceholder')
+                                              : askMode
+                                                ? t('askPlaceholder')
+                                                : t('inputPlaceholder')
                                 }
                                 sendLabel={t('sendMessage')}
                                 stopLabel={t('stopTurn')}
@@ -1472,16 +1521,17 @@ const ThreadScreen = ({
                                 sending={sending || messageEditPending}
                                 canSend={
                                     canSend &&
+                                    !workflowStale &&
                                     !askRuntimeUnavailable &&
                                     !invalidImageAttachment &&
                                     (!(videoMode || speechMode) || !!composerText.trim())
                                 }
                                 canSteerTurn={canSteerCliRuntimeTurn}
                                 steering={steering}
-                                hasInFlightTurn={hasInFlightTurn}
+                                hasInFlightTurn={!workflowReply && hasInFlightTurn}
                                 canStopTurn={canStopTurn && agentActionCapabilities.canCancel}
                                 turnCancelling={turnCancelling}
-                                composerMode={composerSelectedMode}
+                                composerMode={composerMode}
                                 modePolicy={policy}
                                 speechSettings={
                                     speech
@@ -1496,9 +1546,16 @@ const ThreadScreen = ({
                                 }
                                 modeLabel={composerModeLabel}
                                 modeAccessibilityLabel={composerModeLabel}
-                                modeSwitcherDisabled={composerDisabled}
+                                modeSwitcherDisabled={workflowReply || composerDisabled}
                                 messageMode={messageMode}
                                 error={
+                                    (workflowStale
+                                        ? t(
+                                              replyRequest
+                                                  ? 'workflowMessage.changed'
+                                                  : 'workflowMessage.closed',
+                                          )
+                                        : null) ??
                                     messageEditError ??
                                     voiceResultError ??
                                     steerError ??
@@ -1511,7 +1568,7 @@ const ThreadScreen = ({
                                           ? t('askRuntimeUnavailable')
                                           : composerError)
                                 }
-                                modeNotice={composerModeNotice}
+                                modeNotice={workflowReply ? null : composerModeNotice}
                                 replyTarget={composerReplyTarget}
                                 editTarget={
                                     messageEditTarget
@@ -1522,7 +1579,7 @@ const ThreadScreen = ({
                                         : null
                                 }
                                 selectedMentions={composerSelectedMentions}
-                                mentionCandidates={mentionCandidates}
+                                mentionCandidates={workflowReply ? [] : mentionCandidates}
                                 attachments={composerAttachments}
                                 onPreviewImage={
                                     artifactPresentationPolicy.can_open ? previewImage : undefined

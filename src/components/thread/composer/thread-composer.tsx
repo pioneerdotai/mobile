@@ -350,7 +350,7 @@ export const ThreadComposer = ({
     const composerContextFocusKey = editTarget
         ? `edit:${editTarget.turnId}`
         : replyTarget
-          ? `reply:${replyTarget.turn_id}`
+          ? `reply:${replyTarget.turn_id}:${replyTarget.workflow_request_id ?? ''}:${replyTarget.workflow_message_version ?? ''}`
           : null;
     const composerContext = editTarget
         ? {
@@ -378,7 +378,11 @@ export const ThreadComposer = ({
             voiceMode,
             messageMode,
             composerTextEmpty:
-                composerTextEmpty && !(composerMode === 'Image' && attachments.length > 0),
+                composerTextEmpty &&
+                !(
+                    (composerMode === 'Image' || replyTarget?.workflow_request_id) &&
+                    attachments.length > 0
+                ),
             modelSelectionComplete,
             disabled,
             sending,

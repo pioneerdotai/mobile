@@ -1,3 +1,6 @@
+import type { ComposerReplyTarget } from '@/client/generated/composer_reply_target';
+import { workflowMessage } from '@/services/threads/conversation/workflow-message';
+import { WorkflowMessageRow } from './rows/workflow-message-row';
 import type { ViewInstance } from 'react-native';
 import { HtmlViewportContext } from './html-viewport';
 import type { PioneerAvatar } from '@/client/generated/thread_tree_publication';
@@ -109,6 +112,7 @@ type ThreadTimelineProps = {
     canReviewTasks?: boolean;
     canCancelTasks?: boolean;
     canRespondToAgentRequests?: boolean;
+    onWorkflowCompose?: (target: ComposerReplyTarget) => void;
     presentationContext?: TimelinePresentationContext;
     onOpenMessageRevisions?: (turnId: string) => void;
     onReplyToMessage?: (row: Extract<TimelineRow, { type: 'user-message' }>) => void;
@@ -175,6 +179,7 @@ const ThreadTimelineContent = ({
     canReviewTasks = false,
     canCancelTasks = false,
     canRespondToAgentRequests = false,
+    onWorkflowCompose,
     presentationContext,
     onOpenMessageRevisions,
     onReplyToMessage,
@@ -397,6 +402,7 @@ const ThreadTimelineContent = ({
             canReviewTasks,
             canCancelTasks,
             canRespondToAgentRequests,
+            onWorkflowCompose,
             messageActionsRowKey,
             timelineGrouping,
         }),
@@ -407,6 +413,7 @@ const ThreadTimelineContent = ({
             canReviewTasks,
             canCancelTasks,
             canRespondToAgentRequests,
+            onWorkflowCompose,
             expandedRows,
             messageActionsRowKey,
             mcpServerIdByName,
@@ -459,6 +466,7 @@ const ThreadTimelineContent = ({
                 canReviewTasks={canReviewTasks}
                 canCancelTasks={canCancelTasks}
                 canRespondToAgentRequests={canRespondToAgentRequests}
+                onWorkflowCompose={onWorkflowCompose}
                 presentationContext={presentationContext}
                 messageActionsRowKey={messageActionsRowKey}
                 onOpenMessageActions={openMessageActions}
@@ -483,6 +491,7 @@ const ThreadTimelineContent = ({
             canReviewTasks,
             canCancelTasks,
             canRespondToAgentRequests,
+            onWorkflowCompose,
             presentationContext,
             messageActionsRowKey,
             openMessageActions,
@@ -683,6 +692,7 @@ const TimelineRowContainer = ({
     canReviewTasks,
     canCancelTasks,
     canRespondToAgentRequests,
+    onWorkflowCompose,
     presentationContext,
     messageActionsRowKey,
     onOpenMessageActions,
@@ -712,6 +722,7 @@ const TimelineRowContainer = ({
     canReviewTasks: boolean;
     canCancelTasks: boolean;
     canRespondToAgentRequests: boolean;
+    onWorkflowCompose?: (target: ComposerReplyTarget) => void;
     presentationContext?: TimelinePresentationContext;
     messageActionsRowKey: string | null;
     onOpenMessageActions: (row: MessageActionsTimelineRow) => void;
@@ -769,6 +780,7 @@ const TimelineRowContainer = ({
                 canReviewTasks={canReviewTasks}
                 canCancelTasks={canCancelTasks}
                 canRespondToAgentRequests={canRespondToAgentRequests}
+                onWorkflowCompose={onWorkflowCompose}
                 presentationContext={presentationContext}
                 messageActionsRowKey={messageActionsRowKey}
                 onOpenMessageActions={onOpenMessageActions}
@@ -799,6 +811,7 @@ const TimelineRowRenderer = ({
     canReviewTasks,
     canCancelTasks,
     canRespondToAgentRequests,
+    onWorkflowCompose,
     presentationContext,
     messageActionsRowKey,
     onOpenMessageActions,
@@ -827,6 +840,7 @@ const TimelineRowRenderer = ({
     canReviewTasks: boolean;
     canCancelTasks: boolean;
     canRespondToAgentRequests: boolean;
+    onWorkflowCompose?: (target: ComposerReplyTarget) => void;
     presentationContext?: TimelinePresentationContext;
     messageActionsRowKey: string | null;
     onOpenMessageActions: (row: MessageActionsTimelineRow) => void;
@@ -910,7 +924,21 @@ const TimelineRowRenderer = ({
             return <ToolGroupRow row={row} expanded={expanded} onToggle={onToggleExpanded} />;
         case 'running':
             return <RunningRow row={row} showDino={!presentationContext?.taskChildThread} />;
-        case 'pending-request':
+        case 'pending-request': {
+            const message = workflowMessage(row.entry.request);
+            if (message) {
+                return (
+                    <WorkflowMessageRow
+                        key={JSON.stringify([row.key, message.question.messageVersion])}
+                        message={message}
+                        threadId={threadId}
+                        currentPrincipalId={currentPrincipalId}
+                        canRespond={canRespondToAgentRequests}
+                        onCompose={onWorkflowCompose}
+                        onOpenArtifact={onOpenArtifact}
+                    />
+                );
+            }
             return (
                 <PendingRequestCard
                     threadId={threadId}
@@ -918,6 +946,7 @@ const TimelineRowRenderer = ({
                     canRespond={canRespondToAgentRequests}
                 />
             );
+        }
         case 'artifact':
             return (
                 <ArtifactRow
