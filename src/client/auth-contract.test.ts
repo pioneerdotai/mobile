@@ -9,6 +9,7 @@ describe('versioned Mobile boundary', () => {
     const nitro = {
         initializeJson: jest.fn<() => string>(),
         clientIntentDispatchJson: jest.fn<(input: string) => string>(),
+        clientChangeBatchJson: jest.fn<(input: string) => string>(),
         clientScopeAcquireJson: jest.fn<(input: string) => string>(),
         clientScopeReleaseJson: jest.fn<(input: string) => string>(),
     };
@@ -25,6 +26,28 @@ describe('versioned Mobile boundary', () => {
         }
         nitro.initializeJson.mockReturnValue(ok({ initialized: true, boundary_version: 3 }));
         expect(pioneerClient.initialize()).toEqual({ initialized: true, boundary_version: 3 });
+    });
+    it('only sends the installed scope sequence to binaries that support it', () => {
+        const request = {
+            schema_version: 1,
+            scope: { kind: 'timeline', thread_id: 'a' },
+            maximum_items: 64,
+        } as const;
+        nitro.clientChangeBatchJson.mockReturnValue(ok({ schema_version: 1, changes: [] }));
+        for (const supported of [true, undefined]) {
+            nitro.initializeJson.mockReturnValue(
+                ok({
+                    initialized: true,
+                    boundary_version: 3,
+                    supports_change_batch_after_sequence: supported,
+                }),
+            );
+            pioneerClient.initialize();
+            pioneerClient.clientChangeBatch({ ...request, after_sequence: 42 });
+            expect(JSON.parse(nitro.clientChangeBatchJson.mock.calls.at(-1)![0])).toEqual(
+                supported ? { ...request, after_sequence: 42 } : request,
+            );
+        }
     });
     it('preserves every typed outcome without inventing a revision', () => {
         const request = {

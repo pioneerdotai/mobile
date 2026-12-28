@@ -23,11 +23,12 @@ const nativeMobileClientBridge: MobileClientBridge = {
             scope,
             after_revision: afterRevision,
         }),
-    changes: (scope, maximumItems) =>
+    changes: (scope, maximumItems, afterSequence) =>
         pioneerClient.clientChangeBatch({
             schema_version: CLIENT_BINDING_SCHEMA_VERSION,
             scope,
             maximum_items: maximumItems,
+            after_sequence: afterSequence,
         }),
     completeEffect: (request) => pioneerClient.clientEffectComplete(request),
     cancelEffect: (request) => pioneerClient.clientEffectCancel(request),

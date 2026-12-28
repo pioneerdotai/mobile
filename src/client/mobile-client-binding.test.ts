@@ -652,6 +652,138 @@ describe('MobileClientBinding', () => {
     });
 });
 
+describe('synchronous composer text publication', () => {
+    const owner = { kind: 'composer', thread_id: 'a' } as const;
+    const timeline = { kind: 'timeline', thread_id: 'a' } as const;
+    const edit = (text: string) =>
+        ({
+            schema_version: 1,
+            intent: {
+                kind: 'composer',
+                intent: { kind: 'edit_text', thread_id: 'a', draft_id: 7, text },
+            },
+        }) as const;
+    const draft = (sequence: number, text: string, draftId = 7) => ({
+        ...snapshot(sequence, [], owner),
+        payload: { thread_id: 'a', draft_id: draftId, revision: sequence, draft: { text } },
+    });
+
+    test('only touches the edited composer and keeps the process journal independent', () => {
+        const fixture = bridgeFixture(null);
+        const calls: string[] = [];
+        const drains: unknown[] = [];
+        const edits = [draft(3, 'first'), draft(4, 'последний 👋')];
+        let index = 0;
+        const binding = new MobileClientBinding({
+            ...fixture.bridge,
+            snapshot: (scope) => {
+                calls.push('snapshot/' + scope.kind);
+                return scope.kind === 'composer' ? draft(1, '') : snapshot(1, [], scope);
+            },
+            dispatch: ({ intent }) => {
+                calls.push(intent.kind);
+                return {
+                    schema_version: 1,
+                    sequence: 99,
+                    outcome: 'changed',
+                    effects: [],
+                    composer_edit_snapshot: intent.kind === 'composer' ? edits[index++] : undefined,
+                };
+            },
+            changes: (scope, _limit, after) => {
+                calls.push('changes/' + scope.kind);
+                drains.push([scope.kind, after]);
+                return { schema_version: 1, changes: [] };
+            },
+            resnapshot: () => {
+                throw new Error('unexpected recovery');
+            },
+        });
+        const store = binding.scope(owner);
+        const seen: unknown[] = [];
+        store.subscribe(() => seen.push(store.getSnapshot()?.payload));
+        const other = binding.scope(timeline);
+        other.subscribe(() => {});
+        binding.scope({ kind: 'thread', thread_id: 'a' }).subscribe(() => {});
+        for (let i = 0; i < 5; i++) {
+            binding.scope({ kind: 'avatar', principal_id: String(i) }).subscribe(() => {});
+        }
+        calls.length = 0;
+        for (const value of edits) {
+            binding.dispatch(edit(value.payload.draft.text));
+            expect(store.getSnapshot()?.payload).toBe(value.payload);
+            expect(Object.isFrozen(value.payload.draft)).toBe(true);
+        }
+        expect(calls).toEqual(['composer', 'composer']);
+        const retained = store.getSnapshot();
+        const effect = {
+            effect: 'RefreshWorkspaceList',
+            generation: 1,
+            operation_id: 'e',
+        } as const;
+        const delivered: unknown[] = [];
+        binding.attachPlatformEffects((plans) => delivered.push(...plans));
+
+        // A delayed journal batch with a timeline update and both echoes cannot
+        // restore the earlier text, notify twice, or lose the timeline entry.
+        const next = snapshot(2, [{ id: 'answer', revision: 1 }], timeline);
+        binding.applyProcessBatch({
+            schema_version: 1,
+            closed: false,
+            effects: [effect],
+            sequence: 4,
+            resnapshot: false,
+            changes: [draft(1, ''), next, ...edits].map((value, i) => ({
+                sequence: i + 1,
+                predecessor: i,
+                snapshots: [value],
+            })),
+        });
+        expect(other.getSnapshot()?.payload).toEqual(next.payload);
+        expect(delivered).toEqual([effect]);
+        expect(store.getSnapshot()).toBe(retained);
+        expect(seen).toEqual(edits.map((value) => value.payload));
+        binding.drain(owner);
+        expect(drains).toContainEqual(['composer', 4]);
+        expect(drains).toContainEqual(['timeline', 2]);
+    });
+
+    test('recovers only the owner on legacy, stale, or mismatched edit responses', () => {
+        const fixture = bridgeFixture(draft(1, 'before'));
+        const replacement = draft(5, 'new draft', 8);
+        const reads: ClientScope[] = [];
+        const bad = [
+            undefined,
+            { ...draft(2, 'incorrect'), scope: { kind: 'composer' as const, thread_id: 'b' } },
+            draft(3, 'incorrect', 9),
+            draft(4, 'incorrect'),
+        ];
+        let index = 0;
+        const binding = new MobileClientBinding({
+            ...fixture.bridge,
+            dispatch: () => ({
+                schema_version: 1,
+                sequence: 10,
+                outcome: index === 3 ? 'stale' : 'changed',
+                effects: [],
+                composer_edit_snapshot: bad[index++],
+            }),
+            resnapshot: (scope) => {
+                reads.push(scope);
+                return index === bad.length ? replacement : draft(index + 1, 'recovered');
+            },
+        });
+        const store = binding.scope(owner);
+        for (let i = 0; i < bad.length; i++) {
+            binding.dispatch(edit('edited'));
+            expect(store.getSnapshot()?.payload).toEqual(
+                index === bad.length ? replacement.payload : draft(index + 1, 'recovered').payload,
+            );
+        }
+        expect(reads).toEqual(bad.map(() => owner));
+    });
+});
+
 test('process change set installs every protected scope before invoking observers', () => {
     const fixture = bridgeFixture(null);
     const binding = new MobileClientBinding(fixture.bridge);

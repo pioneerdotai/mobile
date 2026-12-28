@@ -283,6 +283,10 @@ export type SkillId = string;
 export type SettingsPage = 'general' | 'remote_access' | 'voice' | 'memory' | 'self_improvement';
 
 export interface ClientChangeBatchRequestDto {
+  /**
+   * The caller has already installed this scope through this publication.
+   */
+  after_sequence?: number | null;
   maximum_items: number;
   schema_version: number;
   scope: ClientScope;

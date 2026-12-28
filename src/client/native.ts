@@ -429,6 +429,7 @@ export type PioneerClientConfig = {
 export type PioneerClientInitializeResult = {
     initialized: boolean;
     boundary_version: number;
+    supports_change_batch_after_sequence?: boolean;
 };
 
 export type MobileStartupStageTiming = {
@@ -472,6 +473,9 @@ export type VoiceAudioChunkResult = {
     drained: boolean;
 };
 
+// Earlier v3 binaries reject unknown request fields. Negotiate on each initialization.
+let supportsChangeBatchAfterSequence = false;
+
 export const pioneerClient = {
     version(): string {
         return parsePioneerClientResponse<string>(getPioneerClientNitro().versionJson());
@@ -489,6 +493,7 @@ export const pioneerClient = {
         );
         if (result.boundary_version !== 3)
             throw new Error('Client native boundary version mismatch');
+        supportsChangeBatchAfterSequence = result.supports_change_batch_after_sequence === true;
         return result;
     },
 
@@ -522,8 +527,11 @@ export const pioneerClient = {
     },
 
     clientChangeBatch(input: ClientChangeBatchRequestDto): ClientChangeBatchDto {
+        const request = supportsChangeBatchAfterSequence
+            ? input
+            : { ...input, after_sequence: undefined };
         return parsePioneerClientResponse<ClientChangeBatchDto>(
-            getPioneerClientNitro().clientChangeBatchJson(JSON.stringify(input)),
+            getPioneerClientNitro().clientChangeBatchJson(JSON.stringify(request)),
         );
     },
 

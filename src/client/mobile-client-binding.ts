@@ -7,10 +7,14 @@ import type {
 import type { ClientChangeBatchDto } from './generated/client_change_batch_dto';
 import type { ClientEffectCancellationDto } from './generated/client_effect_cancellation_dto';
 import type { ClientEffectCompletionDto } from './generated/client_effect_completion_dto';
-import type { ClientIntentDispatchDto } from './generated/client_intent_dispatch_dto';
+import type {
+    ClientIntentDispatchDto,
+    ComposerIntent,
+} from './generated/client_intent_dispatch_dto';
 import type { ClientScope } from './generated/client_scope';
 import type { ClientScopedSnapshotDto } from './generated/client_scoped_snapshot_dto';
 import type { ClientTransitionDto } from './generated/client_transition_dto';
+import type { ComposerPublication } from './generated/composer_publication';
 
 export const CLIENT_BINDING_SCHEMA_VERSION = 1;
 
@@ -33,7 +37,11 @@ export type MobileClientBridge = Readonly<{
     acquireScope?: (scope: ClientScope) => void;
     dispatch: (request: ClientIntentDispatchDto) => ClientTransitionDto;
     snapshot: (scope: ClientScope, afterRevision: number | null) => ClientScopedSnapshotDto | null;
-    changes: (scope: ClientScope, maximumItems: number) => ClientChangeBatchDto;
+    changes: (
+        scope: ClientScope,
+        maximumItems: number,
+        afterSequence: number | null,
+    ) => ClientChangeBatchDto;
     completeEffect: (request: ClientEffectCompletionDto) => ClientTransitionDto;
     cancelEffect: (request: ClientEffectCancellationDto) => ClientTransitionDto;
     resnapshot: (
@@ -268,7 +276,8 @@ const configuredBridge: MobileClientBridge = {
     },
     dispatch: (request) => requireProcessBridge().dispatch(request),
     snapshot: (scope, afterRevision) => requireProcessBridge().snapshot(scope, afterRevision),
-    changes: (scope, maximumItems) => requireProcessBridge().changes(scope, maximumItems),
+    changes: (scope, maximumItems, afterSequence) =>
+        requireProcessBridge().changes(scope, maximumItems, afterSequence),
     completeEffect: (request) => requireProcessBridge().completeEffect(request),
     cancelEffect: (request) => requireProcessBridge().cancelEffect(request),
     resnapshot: (scope, receivedPredecessor, lastAppliedSequence) =>
@@ -640,7 +649,49 @@ export class MobileClientBinding {
         assertSchemaVersion(request);
         const transition = this.#bridge.dispatch(request);
         assertSchemaVersion(transition);
+        const { intent } = request;
+        if (intent.kind === 'composer' && intent.intent.kind === 'edit_text') {
+            this.#applyComposerEdit(intent.intent, transition);
+        }
         return transition;
+    }
+
+    #applyComposerEdit(
+        edit: Extract<ComposerIntent, { kind: 'edit_text' }>,
+        transition: ClientTransitionDto,
+    ): void {
+        const scope = { kind: 'composer', thread_id: edit.thread_id } as const;
+        const state = this.#scopes.get(scopeKey(scope));
+        if (this.#closed || !state || state.needsResnapshot) return;
+
+        const snapshot = transition.composer_edit_snapshot;
+        const composer = snapshot?.payload as ComposerPublication | null;
+        const current = state.snapshot?.payload as ComposerPublication | null;
+        if (
+            transition.outcome !== 'changed' ||
+            !snapshot ||
+            snapshot.schema_version !== CLIENT_BINDING_SCHEMA_VERSION ||
+            snapshot.scope?.kind !== 'composer' ||
+            snapshot.scope.thread_id !== edit.thread_id ||
+            composer?.thread_id !== edit.thread_id ||
+            composer.draft_id !== edit.draft_id ||
+            (current && current.draft_id !== edit.draft_id) ||
+            !Number.isSafeInteger(composer.revision) ||
+            composer.revision !== snapshot.revisions?.scoped ||
+            !Number.isSafeInteger(snapshot.sequence) ||
+            snapshot.sequence <= 0
+        ) {
+            // Older binaries omit the receipt. A rejected edit may also mean the
+            // draft was replaced. Refresh only its owner, never the timeline.
+            this.#resnapshot(scope, state, null, state.lastAppliedSequence ?? 0);
+            return;
+        }
+
+        // This is a full value for one scope. Its change sequence is independent
+        // of the command sequence and must not skip other scopes or effects.
+        if (snapshot.sequence <= (state.lastAppliedSequence ?? 0)) return;
+        state.lastAppliedSequence = snapshot.sequence;
+        this.#applySnapshot(state, snapshot);
     }
 
     completeEffect(request: ClientEffectCompletionDto): ClientTransitionDto {
@@ -705,7 +756,7 @@ export class MobileClientBinding {
             this.#resnapshot(scope, state, null, state.lastAppliedSequence ?? 0);
             return;
         }
-        const batch = this.#bridge.changes(scope, maximumItems);
+        const batch = this.#bridge.changes(scope, maximumItems, state.lastAppliedSequence);
         assertSchemaVersion(batch);
         for (const change of batch.changes) {
             if (change.kind === 'resnapshot_required') {

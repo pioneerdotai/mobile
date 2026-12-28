@@ -35,7 +35,8 @@ export const dispatchComposer = (intent: ComposerIntent) => {
         schema_version: 1,
         intent: { kind: 'composer', intent },
     });
-    if (intent.kind !== 'clear_all') {
+    // EditText installs its own publication synchronously inside the binding.
+    if (intent.kind !== 'clear_all' && intent.kind !== 'edit_text') {
         const threadId =
             intent.kind === 'complete_operation' ||
             intent.kind === 'prepare_operation' ||

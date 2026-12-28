@@ -89,6 +89,15 @@ beforeEach(() => {
 });
 
 describe('native composer operation adapter', () => {
+    it('dispatches text immediately without draining unrelated subscriptions', () => {
+        const intent = { kind: 'edit_text', thread_id: 'a', draft_id: 12, text: 'next' } as const;
+        dispatchComposer(intent);
+        expect(dispatch.mock.calls).toEqual([
+            [{ schema_version: 1, intent: { kind: 'composer', intent } }],
+        ]);
+        expect(drain).not.toHaveBeenCalled();
+    });
+
     it('matches the captured plan by draft and generation before native completion', () => {
         const identity = fixture.operation!.identity;
         expect(composerOperationPlan(identity)).toBe(fixture.operation!.plan);
