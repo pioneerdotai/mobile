@@ -133,8 +133,6 @@ jest.mock('@/stores/gateway', () => ({
         }),
 }));
 
-jest.mock('./components/voice-input', () => ({ VoiceInputSettings: () => null }));
-
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const SettingsScreen = require('./index').default as typeof import('./index').default;
 
@@ -219,7 +217,9 @@ describe('SettingsScreen', () => {
         await act(async () => {
             tree!.update(<SettingsScreen />);
         });
-        expect(renderedLabels(tree!)).toContain('links.gateway');
+        const adminLabels = renderedLabels(tree!);
+        expect(adminLabels).toContain('links.gateway');
+        expect(adminLabels).not.toContain('voice.title');
         const linkRow = pressableWithLabel(tree!, 'links.title')!;
         await act(async () => linkRow.props.onPress());
         expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/settings/linked-gateways' });
@@ -271,9 +271,14 @@ describe('SettingsScreen', () => {
             tree = renderer.create(<SettingsScreen />);
         });
 
-        expect(renderedLabels(tree!)).toEqual(
+        const labels = renderedLabels(tree!);
+        expect(labels).toEqual(
             expect.arrayContaining(['language.eyebrow', 'theme.eyebrow', 'devices.eyebrow']),
         );
+        expect(labels).not.toContain('apps.title');
+        expect(labels).not.toContain('plugins.title');
+        await act(async () => pressableWithLabel(tree!, 'devices.eyebrow')!.props.onPress());
+        expect(mockNavigate).toHaveBeenCalledWith({ pathname: '/settings/devices' });
     });
 
     it('keeps Language and Theme usable but hides Devices after session revocation', async () => {

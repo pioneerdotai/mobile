@@ -24,6 +24,9 @@ jest.setMock('expo-router', {
     useRouter: () => ({ push: jest.fn() }),
 });
 
+jest.mock('@/client/avatars', () => ({ useAuthenticatedAvatar: () => null }));
+jest.mock('@/services/telemetry/thread-opening', () => ({ beginThreadOpening: jest.fn() }));
+
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -192,6 +195,7 @@ describe('ThreadTree', () => {
         expect(list.props.runningTaskThreadIds).toEqual(['t']);
         expect(list.props.runningTaskFolderIds).toEqual(['folder']);
         expect(list.props.header).not.toBeNull();
+        expect(list.props.preserveScrollPosition).toBe(true);
         expect(list.props.hideEmptyState).toBe(false);
         expect(tree!.root.findAllByType(mockCreateButton)).toHaveLength(0);
     });

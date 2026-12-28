@@ -1,7 +1,6 @@
 import { useThreadOpeningRoute } from '@/services/telemetry/thread-opening';
 import { useCallback, useMemo, useState } from 'react';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import ThreadScreen from '@/screens/thread';
@@ -40,31 +39,30 @@ export const ExistingThreadRoute = ({ backToInbox = false }: { backToInbox?: boo
             params: { threadId },
         });
     }, [threadId, backToInbox]);
-    const { data: callThread } = useActiveThreadSnapshotQuery(threadId);
-    const callWorkspace = callThread?.workspace_id;
-    const callTitle = callThread?.thread?.name?.trim() || callThread?.thread?.preview.trim();
-    const callable =
-        callThread?.thread_id === threadId &&
-        callThread?.thread != null &&
-        callThread.thread.origin_kind !== 'pioneer' &&
-        callThread.thread.status !== 'Closed';
+    const { data: snapshot } = useActiveThreadSnapshotQuery(threadId);
+    const thread = snapshot?.thread_id === threadId ? snapshot?.thread : null;
+    const showActions = Boolean(
+        thread && thread.origin_kind !== 'pioneer' && !normalizeRouteParam(params.parentThreadId),
+    );
+    const callWorkspace = snapshot?.workspace_id;
+    const callTitle = thread?.name?.trim() || thread?.preview.trim();
+    const callable = showActions && thread?.status !== 'Closed';
     const callTarget = useMemo(
         () =>
-            callable && callWorkspace && threadId && !normalizeRouteParam(params.parentThreadId)
+            callable && callWorkspace && threadId
                 ? {
                       workspace_id: callWorkspace,
                       thread_id: threadId,
                       title: callTitle ?? undefined,
                   }
                 : null,
-        [callable, callWorkspace, threadId, params.parentThreadId, callTitle],
+        [callable, callWorkspace, threadId, callTitle],
     );
     const { options } = useThreadScreen({
-        navigation: 'stack',
         backToInbox,
         threadId,
         callTarget,
-        onActionsPress: threadId ? openActions : undefined,
+        onActionsPress: showActions ? openActions : undefined,
     });
 
     return (
@@ -74,9 +72,9 @@ export const ExistingThreadRoute = ({ backToInbox = false }: { backToInbox?: boo
                 <ThreadScreen
                     threadId={threadId}
                     openingAttempt={openingAttempt}
-                    threadActionsOpen={actionsOpen}
-                    onThreadActionsClose={closeActions}
-                    onOpenMembers={openMembers}
+                    threadActionsOpen={showActions && actionsOpen}
+                    onThreadActionsClose={showActions ? closeActions : undefined}
+                    onOpenMembers={showActions ? openMembers : undefined}
                 />
             ) : (
                 <InvalidThreadRoute />

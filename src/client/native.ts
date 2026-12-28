@@ -231,8 +231,6 @@ export type { GatewayConnectionState } from './generated/gateway_connection_stat
 export type { GatewayEndpoint } from './generated/gateway_endpoint';
 export type { GatewayEndpointKind } from './generated/gateway_endpoint_kind';
 export type { GatewayRegistry } from './generated/gateway_registry';
-export type { GatewaySettingsGetResponse } from './generated/gateway_settings_get_response';
-export type { GatewaySettingsUpdateResponse } from './generated/gateway_settings_update_response';
 export type { ProviderListModelsParams } from './generated/provider_list_models_params';
 export type {
     ProviderListModelsResponse,
@@ -845,10 +843,21 @@ export const pioneerClient = {
         );
     },
 
-    pluginShell(request: PluginShellRequest): PluginShellResponse {
+    composerPackagePicker(input: {
+        kind: 'apps' | 'plugins';
+        thread_id: string;
+        draft_id: number;
+        query: string;
+    }): PluginShellResponse['picker'] {
+        const request = {
+            kind: input.kind === 'apps' ? 'app_composer_picker' : 'composer_picker',
+            thread_id: input.thread_id,
+            draft_id: input.draft_id,
+            query: input.query,
+        } satisfies PluginShellRequest;
         return parsePioneerClientResponse<PluginShellResponse>(
             getPioneerClientNitro().pluginShellJson(JSON.stringify(request)),
-        );
+        ).picker;
     },
 
     composerSkillChips(input: ClientComposerSkillChipsRequest): ComposerSkillChip[] {

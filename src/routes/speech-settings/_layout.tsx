@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router/js-stack';
+import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { ComposerSelectorStack } from '@/components/thread/composer/selector-stack';

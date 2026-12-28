@@ -1,13 +1,13 @@
-import { router } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { leftHeaderButton } from '@/components/navigation/header-buttons';
 import { BackButton } from '@/components/buttons/back';
-import { useSettingScreen } from '@/screens/settings/hooks';
+import { transparentHeader, useScreen } from '@/hooks/use-screen';
 
 export default function SettingsStackLayout() {
     const { t } = useTranslation('settings');
-    const { options } = useSettingScreen();
+    const { options } = useScreen();
 
     const handleBack = () => {
         router.back();
@@ -17,14 +17,11 @@ export default function SettingsStackLayout() {
         <Stack
             screenOptions={{
                 ...options,
-                headerShown: true,
-                headerMode: 'screen',
-                headerLeft: () => <BackButton onPressHandler={handleBack} />,
+                ...transparentHeader,
+                ...leftHeaderButton(<BackButton onPressHandler={handleBack} />),
             }}
         >
             <Stack.Screen name="linked-gateways" options={{ headerTitle: t('links.title') }} />
-            <Stack.Screen name="apps" options={{ headerTitle: t('apps.title') }} />
-            <Stack.Screen name="plugins" options={{ headerTitle: t('plugins.title') }} />
             <Stack.Screen
                 name="language"
                 options={{

@@ -1,3 +1,4 @@
+import { rightHeaderButton } from '@/components/navigation/header-buttons';
 import type { AdministrationInvitationPresentation } from '@/services/administration/invitations';
 import {
     copyAdministrationActivation,
@@ -178,16 +179,16 @@ const InvitationsSettingsScreen = () => {
     const headerDisabled = canCreate !== true || createPending;
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerRight: headerVisible
-                ? () => (
-                      <CreateButton
-                          variant="primary"
-                          accessibilityLabel={t('invitations.create')}
-                          disabled={headerDisabled}
-                          onPressHandler={openFromHeader}
-                      />
-                  )
-                : () => null,
+            ...rightHeaderButton(
+                headerVisible ? (
+                    <CreateButton
+                        variant="primary"
+                        accessibilityLabel={t('invitations.create')}
+                        disabled={headerDisabled}
+                        onPressHandler={openFromHeader}
+                    />
+                ) : null,
+            ),
         });
     }, [headerVisible, headerDisabled, navigation, openFromHeader, t]);
 

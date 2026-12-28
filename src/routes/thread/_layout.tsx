@@ -1,27 +1,25 @@
-import { Stack } from 'expo-router/js-stack';
+import { Stack } from 'expo-router';
 
-import { useScreen } from '@/hooks/use-screen';
+import { transparentHeader, useScreen } from '@/hooks/use-screen';
 
 export default function ThreadStackLayout({ inbox = false }: { inbox?: boolean } = {}) {
     const { options } = useScreen();
 
     return (
         <Stack
-            screenOptions={{
+            screenOptions={({ route }) => ({
                 ...options,
-                headerShown: true,
-                headerMode: 'screen',
-                headerTransparent: true,
-                headerStyle: {
-                    ...options.headerStyle,
-                    backgroundColor: 'transparent',
-                },
+                ...(inbox && route.name === 'index' ? {} : transparentHeader),
                 animation: 'slide_from_right',
                 animationTypeForReplace: 'pop',
-                cardOverlayEnabled: false,
-            }}
+                title: '',
+            })}
         >
-            {inbox ? <Stack.Screen name="index" /> : <Stack.Screen name="new" />}
+            {inbox ? (
+                <Stack.Screen name="index" />
+            ) : (
+                <Stack.Screen name="new" options={{ animation: 'slide_from_bottom' }} />
+            )}
             <Stack.Screen name={inbox ? 'thread/[threadId]' : '[threadId]'} />
             <Stack.Screen name="child/[threadId]" />
             <Stack.Screen name="members/[threadId]" />

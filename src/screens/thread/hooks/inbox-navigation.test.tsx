@@ -16,7 +16,6 @@ jest.mock('@/client/navigation', () => ({
 jest.mock('@/components/buttons/back', () => ({ BackButton: mockButton }));
 jest.mock('@/components/buttons/collapse', () => ({ CollapseButton: () => null }));
 jest.mock('@/components/buttons/actions', () => ({ ActionsButton: () => null }));
-jest.mock('@/hooks/use-screen', () => ({ useScreen: () => ({ options: {} }) }));
 jest.mock('react-native-unistyles', () => ({
     useUnistyles: () => ({ theme: { colors: { background: 'white' } } }),
 }));
@@ -29,8 +28,7 @@ describe('inbox thread visual back versus real task lineage', () => {
         mockParams = child
             ? { threadId: 'child', parentThreadId: 'result' }
             : { threadId: 'result' };
-        const Header = () =>
-            useThreadScreen({ navigation: 'stack', backToInbox: true }).options.headerLeft();
+        const Header = () => useThreadScreen({ backToInbox: true }).options.headerLeft();
         let tree: ReactTestRenderer;
         act(() => {
             tree = create(<Header />);

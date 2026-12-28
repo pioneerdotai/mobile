@@ -15,7 +15,6 @@ import {
     useAdministrationCapabilities,
     useAdministrationPrincipal,
 } from '@/hooks/use-administration-capabilities';
-import { VoiceInputSettings } from './components/voice-input';
 import { useGatewayStore } from '@/stores/gateway';
 
 const styles = StyleSheet.create((theme, rt) => ({
@@ -33,11 +32,6 @@ const styles = StyleSheet.create((theme, rt) => ({
         backgroundColor: theme.colors.muted,
         borderRadius: theme.radius['4xl'],
         padding: theme.space(3),
-    },
-    settingsContainerGeneral: {
-        borderTopLeftRadius: 0,
-        borderTopRightRadius: 0,
-        paddingTop: 0,
     },
     settingsWrapper: {
         flex: 1,
@@ -79,11 +73,6 @@ const styles = StyleSheet.create((theme, rt) => ({
     profileCard: {
         alignItems: 'center',
         gap: theme.space(3),
-        backgroundColor: theme.colors.muted,
-        borderTopLeftRadius: theme.radius['4xl'],
-        borderTopRightRadius: theme.radius['4xl'],
-        paddingHorizontal: theme.space(3),
-        paddingTop: theme.space(3),
         paddingBottom: theme.space(2),
     },
     profileText: { flex: 1 },
@@ -107,28 +96,6 @@ const SettingsScreen = () => {
     const auth = useAdministrationPrincipal();
     const principal = auth.data?.principal;
     const role = capabilities.capabilitySnapshot?.role;
-
-    const general = [
-        {
-            icon: Globe,
-            title: t('apps.title'),
-            onPress: () => router.navigate({ pathname: '/settings/apps' }),
-        },
-        {
-            icon: Globe,
-            title: t('plugins.title'),
-            onPress: () => router.navigate({ pathname: '/settings/plugins' }),
-        },
-        ...(canManageDevices
-            ? [
-                  {
-                      icon: Smartphone,
-                      title: t('devices.eyebrow'),
-                      onPress: () => router.navigate({ pathname: '/settings/devices' }),
-                  },
-              ]
-            : []),
-    ];
 
     const linksAllowed = capabilities.capabilitySnapshot?.global?.can_manage_gateway_settings;
 
@@ -168,7 +135,7 @@ const SettingsScreen = () => {
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
             {principal ? (
-                <VStack>
+                <VStack style={styles.settingsContainer}>
                     <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={
@@ -199,49 +166,36 @@ const SettingsScreen = () => {
                             />
                         </HStack>
                     </Pressable>
-                    <VStack style={[styles.settingsContainer, styles.settingsContainerGeneral]}>
-                        <VStack style={styles.settingsWrapper}>
+                    {canManageDevices ? (
+                        <>
                             <Box style={[styles.divider, styles.dividerWide]} />
-                            {general.map((setting, index) => (
-                                <VStack key={setting.title}>
-                                    <Pressable accessibilityRole="button" onPress={setting.onPress}>
-                                        <HStack style={styles.settingContainer}>
-                                            <Box style={styles.iconContainer}>
-                                                <setting.icon
-                                                    size={theme.space(5)}
-                                                    strokeWidth={theme.space(0.375)}
-                                                    opacity={0.8}
-                                                    color={theme.colors.typography}
-                                                />
-                                            </Box>
-                                            <HStack style={styles.settingContentContainer}>
-                                                <VStack style={styles.settingTitleContainer}>
-                                                    <Box>
-                                                        <Text
-                                                            fontWeight="medium"
-                                                            style={styles.settingTitle}
-                                                        >
-                                                            {setting.title}
-                                                        </Text>
-                                                    </Box>
-                                                </VStack>
-                                                <Box>
-                                                    <ChevronRight
-                                                        size={theme.space(5)}
-                                                        opacity={0.8}
-                                                        color={theme.colors.typography}
-                                                    />
-                                                </Box>
-                                            </HStack>
-                                        </HStack>
-                                    </Pressable>
-                                    {index < general.length - 1 ? (
-                                        <Box style={styles.divider} />
-                                    ) : null}
-                                </VStack>
-                            ))}
-                        </VStack>
-                    </VStack>
+                            <Pressable
+                                accessibilityRole="button"
+                                onPress={() => router.navigate({ pathname: '/settings/devices' })}
+                            >
+                                <HStack style={styles.settingContainer}>
+                                    <Box style={styles.iconContainer}>
+                                        <Smartphone
+                                            size={theme.space(5)}
+                                            strokeWidth={theme.space(0.375)}
+                                            opacity={0.8}
+                                            color={theme.colors.typography}
+                                        />
+                                    </Box>
+                                    <HStack style={styles.settingContentContainer}>
+                                        <Text fontWeight="medium" style={styles.settingTitle}>
+                                            {t('devices.eyebrow')}
+                                        </Text>
+                                        <ChevronRight
+                                            size={theme.space(5)}
+                                            opacity={0.8}
+                                            color={theme.colors.typography}
+                                        />
+                                    </HStack>
+                                </HStack>
+                            </Pressable>
+                        </>
+                    ) : null}
                 </VStack>
             ) : null}
             {linksAllowed ? (
@@ -317,7 +271,6 @@ const SettingsScreen = () => {
                     </VStack>
                 </VStack>
             ) : null}
-            <VoiceInputSettings />
             <VStack style={styles.fieldContainer}>
                 <Label>{t('title')}</Label>
                 <VStack style={styles.settingsContainer}>

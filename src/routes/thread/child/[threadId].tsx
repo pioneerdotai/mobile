@@ -1,5 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import ThreadScreen from '@/screens/thread';
@@ -20,7 +19,7 @@ const InvalidThreadRoute = () => {
 };
 
 const ChildThreadRoute = () => {
-    const { options } = useThreadScreen({ navigation: 'stack' });
+    const { options } = useThreadScreen();
     const params = useLocalSearchParams<{
         threadId?: string | string[];
         parentThreadId?: string | string[];

@@ -1,9 +1,9 @@
+import { rightHeaderButton } from '@/components/navigation/header-buttons';
 import { InboxButton } from '@/components/buttons/inbox';
 import { useUnistyles, StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
-import { useScreen } from '@/hooks/use-screen';
 import { useGatewayStore } from '@/stores/gateway';
 import { VStack } from '@/components/primitives/vstack';
 import { HStack } from '@/components/primitives/hstack';
@@ -18,7 +18,6 @@ const isProgressConnectionState = (state: GatewayConnectionState) => {
 };
 
 const useHomeTab = () => {
-    const { options } = useScreen();
     const { theme } = useUnistyles();
     const { t } = useTranslation('gateway');
 
@@ -88,23 +87,8 @@ const useHomeTab = () => {
     return {
         name: 'index',
         options: {
-            ...options,
-            headerShown: true,
-            headerRight: () => <InboxButton />,
+            ...rightHeaderButton(<InboxButton />),
             headerTitle: gateway,
-            headerTransparent: true,
-            headerStyle: {
-                ...options.headerStyle,
-                backgroundColor: 'transparent',
-            },
-            cardStyle: {
-                ...options.cardStyle,
-                backgroundColor: theme.colors.background,
-            },
-            sceneStyle: {
-                ...options.sceneStyle,
-                backgroundColor: theme.colors.background,
-            },
         },
     };
 };

@@ -22,10 +22,20 @@ import {
     WifiOff,
 } from 'lucide-react-native';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard, PanResponder, View } from 'react-native';
+import {
+    type PropsWithChildren,
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
+import { Keyboard, PanResponder, Platform, View } from 'react-native';
+import { ScrollViewMarker } from 'react-native-screens/experimental';
 import { useTranslation } from 'react-i18next';
 import { useUnistyles } from 'react-native-unistyles';
+import { leftHeaderButton, rightHeaderButton } from '@/components/navigation/header-buttons';
 import type {
     Link,
     Machine,
@@ -44,6 +54,7 @@ import { Pressable } from '@/components/primitives/pressable';
 import { ScrollView } from '@/components/primitives/scrollview';
 import { Text } from '@/components/primitives/text';
 import { useAdministrationCapabilities } from '@/hooks/use-administration-capabilities';
+import { screenScrollEdgeEffects } from '@/hooks/use-screen';
 import { useGatewayStore } from '@/stores/gateway';
 import { styles as s } from './styles';
 import { useLinks } from './use-links';
@@ -183,6 +194,19 @@ function useLinkSheet(step: Step | undefined) {
     return { sheet, scroll, focusTop, focusBottom, blurBottom, close };
 }
 
+// Each page owns a new scroll view. The stack only configures the one present
+// when the controller attaches, so the marker must share the page's lifetime.
+function GatewayPage({ children }: PropsWithChildren) {
+    const content = <ScrollView contentContainerStyle={s.page}>{children}</ScrollView>;
+    return Platform.OS === 'ios' ? (
+        <ScrollViewMarker style={s.shell} scrollEdgeEffects={screenScrollEdgeEffects}>
+            {content}
+        </ScrollViewMarker>
+    ) : (
+        <View style={s.shell}>{content}</View>
+    );
+}
+
 function GatewayLinks({ allowed }: { allowed: boolean }) {
     const { theme, rt } = useUnistyles();
     const { t } = useTranslation('settings');
@@ -251,8 +275,8 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
     useLayoutEffect(() => {
         navigation.setOptions({
             headerTitle: accessTitle ?? (link ? t('links.details') : t('links.title')),
-            headerLeft: () => <BackButton onPressHandler={back} />,
-            headerRight: () =>
+            ...leftHeaderButton(<BackButton onPressHandler={back} />),
+            ...rightHeaderButton(
                 !link && allowed ? (
                     <CreateButton
                         variant="primary"
@@ -260,6 +284,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                         onPressHandler={start}
                     />
                 ) : null,
+            ),
         });
     }, [navigation, t, start, allowed, link, accessTitle, back]);
     useEffect(() => {
@@ -1013,14 +1038,13 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
             </View>
         );
     return (
-        <View style={s.shell}>
-            <ScrollView
+        <>
+            <GatewayPage
                 key={
                     typeof accessScreen === 'object'
                         ? accessScreen.id
                         : (accessScreen ?? selected ?? 'list')
                 }
-                contentContainerStyle={s.page}
             >
                 {link && accessScreen ? (
                     <ResourceAccess
@@ -1041,7 +1065,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                         {action('retry', () => send({ action: 'list' }))}
                     </>
                 ) : null}
-            </ScrollView>
+            </GatewayPage>
             <BottomSheetModal
                 ref={sheet}
                 stackBehavior="push"
@@ -1067,6 +1091,6 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                     {error ? <Text style={s.error}>{problem}</Text> : null}
                 </BottomSheetScrollView>
             </BottomSheetModal>
-        </View>
+        </>
     );
 }

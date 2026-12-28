@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
 
+import { leftHeaderButton } from '@/components/navigation/header-buttons';
 import { CollapseButton } from '@/components/buttons/collapse';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
-import { useScreen } from '@/hooks/use-screen';
 
 type AgentsDocHeaderState = {
     label: string;
@@ -18,8 +18,6 @@ type UseAgentsDocScreenParams = {
 };
 
 const useAgentsDocScreen = ({ onClose, saveStatus }: UseAgentsDocScreenParams) => {
-    const { options } = useScreen();
-    const { theme } = useUnistyles();
     const { t } = useTranslation('editor');
 
     const close = () => {
@@ -46,24 +44,8 @@ const useAgentsDocScreen = ({ onClose, saveStatus }: UseAgentsDocScreenParams) =
 
     return {
         options: {
-            ...options,
-            presentation: 'card' as const,
-            animationTypeForReplace: 'pop' as const,
-            cardOverlayEnabled: false,
-            animation: 'slide_from_bottom' as const,
-            headerMode: 'screen' as const,
-            headerShown: true,
             headerTitle: title,
-            headerTransparent: true,
-            headerStyle: {
-                ...options.headerStyle,
-                backgroundColor: 'transparent',
-            },
-            headerLeft: () => <CollapseButton onPressHandler={close} />,
-            cardStyle: {
-                ...options.cardStyle,
-                backgroundColor: theme.colors.background,
-            },
+            ...leftHeaderButton(<CollapseButton onPressHandler={close} />),
         },
     };
 };

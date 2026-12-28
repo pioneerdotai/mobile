@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native-unistyles';
 
+import { rightHeaderButton } from '@/components/navigation/header-buttons';
 import { dispatchProfile, useProfileEditor } from '@/client/settings';
 import { HeaderCheckButton } from '@/components/buttons/header-action';
 import {
@@ -74,13 +75,13 @@ const ProfileSettingsScreen = () => {
 
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerRight: () => (
+            ...rightHeaderButton(
                 <HeaderCheckButton
                     accessibilityLabel={t('profile.done')}
                     disabled={!dirty || !valid}
                     loading={isSaving}
                     onPress={save}
-                />
+                />,
             ),
         });
     }, [dirty, isSaving, navigation, save, t, valid]);

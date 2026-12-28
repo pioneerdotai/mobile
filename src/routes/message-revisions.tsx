@@ -1,5 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, useLocalSearchParams } from 'expo-router';
 
 import MessageRevisionsScreen from '@/screens/message-revisions';
 import { useThreadScreen } from '@/screens/thread/hooks';
@@ -17,10 +16,7 @@ const MessageRevisionsRoute = () => {
     }>();
     const threadId = normalizeRouteParam(params.threadId);
     const turnId = normalizeRouteParam(params.turnId);
-    const { options } = useThreadScreen({
-        navigation: 'modal',
-        threadId,
-    });
+    const { options } = useThreadScreen({ threadId });
 
     return (
         <>

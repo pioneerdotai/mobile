@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { router, useFocusEffect, useIsFocused } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, router, useFocusEffect, useIsFocused } from 'expo-router';
 import { View, Pressable } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { EyeOff, RefreshCw } from 'lucide-react-native';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
+import { leftHeaderButton } from '@/components/navigation/header-buttons';
 import { Text } from '@/components/primitives/text';
 import Spinner from '@/components/feedback/spinner';
 import { CollapseButton } from '@/components/buttons/collapse';
@@ -208,13 +208,8 @@ export default function InboxScreen() {
             <Stack.Screen
                 options={{
                     ...options,
-                    headerTransparent: false,
-                    headerStyle: {
-                        ...options.headerStyle,
-                        backgroundColor: theme.colors.background,
-                    },
                     headerTitle: t('inbox'),
-                    headerLeft: () => (
+                    ...leftHeaderButton(
                         <CollapseButton
                             variant="secondary"
                             accessibilityLabel={t('inboxClose')}
@@ -222,7 +217,7 @@ export default function InboxScreen() {
                                 interaction.cancel();
                                 router.back();
                             }}
-                        />
+                        />,
                     ),
                 }}
             />

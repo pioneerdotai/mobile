@@ -1,4 +1,5 @@
 import React from 'react';
+import { Platform, ScrollView } from 'react-native';
 import { describe, expect, it, jest } from '@jest/globals';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import type { Command } from '@/client/generated/client_intent';
@@ -6,6 +7,7 @@ import { ResourceAccess, useAccess } from './access';
 import type { Link, Reply } from '@/client/generated/gateway_links_publication';
 import LinkedGateways from './index';
 
+let mockCanManage = true;
 const mockSend = jest.fn((_command: Command, _done: (reply: Reply) => void) => {});
 const mockSheet = { present: jest.fn(), dismiss: jest.fn() };
 jest.mock('./use-links', () => ({
@@ -22,7 +24,7 @@ jest.mock('@/hooks/use-administration-capabilities', () => ({
     useAdministrationCapabilities: () => ({
         capabilitySnapshot: {
             principal_id: 'admin',
-            global: { can_manage_gateway_settings: true },
+            global: { can_manage_gateway_settings: mockCanManage },
         },
     }),
 }));
@@ -58,10 +60,36 @@ jest.mock('@/components/overlays/components/backdrop', () => ({ Backdrop: 'Backd
 jest.mock('@/components/overlays/components/handle', () => ({ Handle: 'Handle' }));
 jest.mock('@/components/feedback/spinner', () => 'Spinner');
 jest.mock('@/components/primitives/pressable', () => ({ Pressable: 'Pressable' }));
-jest.mock('@/components/primitives/scrollview', () => ({ ScrollView: 'ScrollView' }));
 jest.mock('@/components/primitives/text', () => ({ Text: 'Text' }));
 
 describe('Gateway linking sheet', () => {
+    it('configures the scroll view even when access arrives after the screen mounts', () => {
+        let root!: ReactTestRenderer;
+        mockCanManage = false;
+        try {
+            act(() => {
+                root = renderer.create(<LinkedGateways />);
+            });
+            expect(root.root.findAllByType(ScrollView)).toHaveLength(0);
+            mockCanManage = true;
+            act(() => root.update(<LinkedGateways />));
+            const scroll = root.root.findByType(ScrollView);
+            const markers = root.root.findAll(
+                (node) => String(node.type) === 'RNSScrollViewMarker',
+            );
+            if (Platform.OS === 'ios') {
+                expect(markers).toHaveLength(1);
+                expect(markers[0].props.topScrollEdgeEffect).toBe('soft');
+                expect(markers[0].findByType(ScrollView)).toBe(scroll);
+            } else {
+                expect(markers).toHaveLength(0);
+            }
+        } finally {
+            mockCanManage = true;
+            act(() => root?.unmount());
+        }
+    });
+
     it('opens on the first tap, requires confirmation and clears the invitation on dismissal', () => {
         let root!: ReactTestRenderer;
         act(() => {

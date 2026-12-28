@@ -6,6 +6,7 @@ import { Alert } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
+import { rightHeaderButton } from '@/components/navigation/header-buttons';
 import {
     pioneerClient,
     type AuthSessionListItem,
@@ -102,12 +103,12 @@ const DevicesSettingsScreen = () => {
 
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerRight: () => (
+            ...rightHeaderButton(
                 <CreateButton
                     variant="primary"
                     accessibilityLabel={t('devices.createDeviceActivation', { ns: 'gateway' })}
                     onPressHandler={openDeviceActivation}
-                />
+                />,
             ),
         });
     }, [navigation, openDeviceActivation, t]);

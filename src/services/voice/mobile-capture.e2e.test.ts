@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { isArrayBuffer } from 'node:util/types';
 import { AudioManager, AudioRecorder } from 'react-native-audio-api';
 
 import { pioneerClient, type VoiceSessionStartContext, type VoiceTurnContext } from '@/client';
@@ -162,10 +163,10 @@ describe('mobile voice capture with fake native and Client ports', () => {
             buffer: { getChannelData: () => new Float32Array([0.5]), sampleRate: 16000 },
             numFrames: 1,
         });
-        expect(pioneerClient.voiceAudioChunk).toHaveBeenLastCalledWith(
-            expect.objectContaining({ operation }),
-            expect.any(ArrayBuffer),
-        );
+        const [params, pcm] = jest.mocked(pioneerClient.voiceAudioChunk).mock.calls.at(-1)!;
+        expect(params).toMatchObject({ operation, action: 'process', input_sample_rate_hz: 16000 });
+        expect(isArrayBuffer(pcm)).toBe(true);
+        expect(Array.from(new Float32Array(pcm))).toEqual([0.5]);
         await session.cancel('route_restart_complete');
         expect(AudioManager.setAudioSessionActivity).toHaveBeenLastCalledWith(false);
         expect(pioneerClient.gatewayTransportRelease).toHaveBeenCalledTimes(1);
@@ -270,7 +271,8 @@ describe('mobile voice capture with fake native and Client ports', () => {
             action: 'process',
             input_sample_rate_hz: MOBILE_VOICE_AUDIO_FORMAT.sample_rate_hz,
         });
-        expect(pcmChunk).toBeInstanceOf(ArrayBuffer);
+        // Typed arrays in Jest Expo can come from a different JS realm.
+        expect(isArrayBuffer(pcmChunk)).toBe(true);
         expect(Array.from(new Float32Array(pcmChunk))).toEqual([0.25, -0.5, 0.75, -1]);
 
         await session.commit(async () => turnContext);

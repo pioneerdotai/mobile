@@ -10,23 +10,16 @@ const mockOpen =
             ...args: Parameters<typeof import('@/services/threads/active').openOrCreateNewThread>
         ) => Promise<Record<string, unknown>>
     >();
-const mockCache = jest.fn();
-const mockQueryClient = {};
 const mockTranslate = (key: string) => key;
 const mockPush = jest.fn();
 let mockCapabilitySnapshot: Record<string, unknown>;
 
-jest.mock('@tanstack/react-query', () => ({
-    useQueryClient: () => mockQueryClient,
-}));
-jest.mock('expo-router/js-stack', () => ({
+jest.mock('expo-router', () => ({
     __esModule: true,
+    router: { push: mockPush },
     Stack: {
         Screen: (props: Record<string, unknown>) => mockReact.createElement('Screen', props),
     },
-}));
-jest.mock('expo-router', () => ({
-    router: { push: mockPush },
 }));
 jest.mock('react-i18next', () => ({
     useTranslation: () => ({ t: mockTranslate }),
@@ -65,8 +58,8 @@ jest.mock('@/screens/thread/hooks', () => ({
 jest.mock('@/services/threads/active', () => ({
     openOrCreateNewThread: mockOpen,
 }));
-jest.mock('@/services/threads/timeline-query', () => ({
-    cacheActiveThreadSnapshot: mockCache,
+jest.mock('@/services/telemetry/thread-opening', () => ({
+    useThreadOpeningRoute: () => null,
 }));
 jest.mock('@/stores/active-thread', () => ({
     useActiveThreadStore: { getState: () => ({ expandedKeys: [] }) },
@@ -135,6 +128,18 @@ describe('new collaborative thread route', () => {
         expect(tree.root.find((node) => String(node.type) === 'ThreadScreen').props.threadId).toBe(
             'thread-a',
         );
+    });
+
+    it('opens Members inside the current stack for the newly created thread', async () => {
+        mockPlan.mockReturnValue({ default_visibility: 'private', options: ['private'] });
+        const tree = await renderRoute();
+        const thread = tree.root.find((node) => String(node.type) === 'ThreadScreen');
+        act(() => thread.props.onOpenMembers());
+        expect(mockPush).toHaveBeenCalledWith({
+            pathname: './members/[threadId]',
+            params: { threadId: 'thread-a' },
+        });
+        act(() => tree.unmount());
     });
 
     it('creates a Superuser thread immediately with the private default', async () => {

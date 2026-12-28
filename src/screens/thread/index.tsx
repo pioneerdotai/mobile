@@ -71,7 +71,6 @@ import {
     startMobileVoiceCapture,
 } from '@/services/voice/mobile-capture';
 import { resolveVoiceComposerAvailability } from '@/services/voice-input/composer';
-import { useVoiceInputDataSourceState } from '@/services/voice-input/data-source';
 import {
     cancelMobileArtifactDownload,
     downloadAndShareMobileArtifact,
@@ -134,8 +133,6 @@ const ThreadScreen = ({
     const thread = treeSnapshot?.threads_by_id[threadId] ?? null;
     const activeThread = thread ?? initialThread ?? null;
     const { connectionId, connectionState } = useGateway();
-    const voiceInputDataSource = useVoiceInputDataSourceState();
-    const voiceInputTarget = voiceInputDataSource.target;
 
     const {
         snapshot,
@@ -792,13 +789,9 @@ const ThreadScreen = ({
         setComposerModeSwitcherOpen(true);
     }, [composerDisabled, setComposerModeSwitcherOpen]);
     const modelSelectionDisabled = Boolean(sending || !canUseAgentModels);
-    const voiceStatusResponse = voiceInputTarget
-        ? composerPublication?.voice_readiness?.response
-        : null;
-    const voiceStatus = voiceStatusResponse?.status ?? null;
     const voiceAvailability = resolveVoiceComposerAvailability({
-        online: voiceInputDataSource.kind === 'online',
-        voiceStatus,
+        online: connected,
+        voiceStatus: composerPublication?.voice_readiness?.response?.status,
     });
     const voiceReady = voiceAvailability.kind === 'ready';
     const voiceVisible =
@@ -1675,7 +1668,7 @@ const ThreadScreen = ({
                     onClose={() => setMessageMutationTarget(null)}
                 />
             ) : null}
-            {onThreadActionsClose ? (
+            {onThreadActionsClose && !personal ? (
                 <ThreadActionsSheet
                     publication={threadMembers}
                     open={threadActionsOpen}
@@ -1684,7 +1677,7 @@ const ThreadScreen = ({
                     // screen is being focused again after returning from Members.
                     thread={thread ?? visibleSnapshot?.thread ?? initialThread}
                     onClose={onThreadActionsClose}
-                    onOpenMembers={personal ? undefined : onOpenMembers}
+                    onOpenMembers={onOpenMembers}
                 />
             ) : null}
         </View>

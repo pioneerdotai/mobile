@@ -27,28 +27,11 @@ jest.mock('@/components/primitives/vstack', () => ({
     VStack: ({ children }: { children: React.ReactNode }) =>
         mockReact.createElement('VStack', null, children),
 }));
-jest.mock('@/services/threads/scope', () => ({
-    loadThreadScopePresentation: jest.fn(),
-    nextThreadVisibility: () => 'workspace',
-    threadScopeQueryKeys: { detail: (id: string) => ['thread-scope', id] },
-    updateThreadVisibility: jest.fn(),
-}));
-jest.mock('@/hooks/use-administration-capabilities', () => ({
-    useAdministrationPrincipal: () => ({ data: { principal: { id: 'principal-a' } } }),
-}));
-jest.mock('@/services/threads/timeline-query', () => ({
-    timelineQueryKeys: { threadSnapshot: (id: string) => ['timeline', id] },
-}));
-jest.mock('@/services/threads/tree', () => ({
-    applyThreadUpdatedToTreeSnapshot: jest.fn(),
-}));
+jest.mock('@/services/threads/scope', () => ({ nextThreadVisibility: () => 'workspace' }));
 jest.mock('@/stores/gateway', () => ({
     useGatewayStore: (
         selector: (state: { connectionId: number; connectionState: string }) => unknown,
     ) => selector({ connectionId: 1, connectionState: 'Connected' }),
-}));
-jest.mock('@/stores/thread-tree', () => ({
-    useThreadTreeStore: { getState: () => ({ snapshot: null }) },
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports

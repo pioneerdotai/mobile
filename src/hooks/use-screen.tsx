@@ -1,54 +1,35 @@
-import { useState } from 'react';
-import { Platform } from 'react-native';
-import { useUnistyles, StyleSheet } from 'react-native-unistyles';
-import { ChevronLeft } from 'lucide-react-native';
+import type { NativeStackNavigationOptions } from 'expo-router';
+import { useUnistyles } from 'react-native-unistyles';
 
-const styles = StyleSheet.create(() => ({
-    icon: Platform.select({
-        ios: {
-            marginLeft: -8,
-        },
-        default: {
-            marginLeft: -20,
-        },
-    }),
-}));
+// A parent screen can reach the nested screen's first ScrollView when attaching
+// its controller, even when the parent navigation bar is hidden.
+export const screenScrollEdgeEffects = { top: 'soft' } as const;
 
-const useScreen = () => {
-    const [scrollPosition, setScrollPosition] = useState(0);
+export const transparentHeader = {
+    headerTransparent: true,
+    headerStyle: { backgroundColor: 'transparent' },
+    // UIKit uses the scroll-edge appearance even for a regular inline title.
+    headerLargeStyle: { backgroundColor: 'transparent' },
+    headerLargeTitleShadowVisible: false,
+} satisfies NativeStackNavigationOptions;
+
+export const useScreen = () => {
     const { theme } = useUnistyles();
 
     const options = {
-        headerBackButtonDisplayMode: 'minimal' as const,
-        headerShadowVisible: scrollPosition > 10,
-        headerTitleAlign: 'center' as const,
-        headerLeftContainerStyle: {
-            marginStart: 16,
-        },
-        headerRightContainerStyle: {
-            marginEnd: 16,
-        },
-        headerStyle: {
-            height: theme.screenHeaderHeight(),
-            backgroundColor: theme.colors.background,
-        },
+        scrollEdgeEffects: screenScrollEdgeEffects,
+        headerBackButtonDisplayMode: 'minimal',
+        headerShadowVisible: false,
+        headerTintColor: theme.colors.typography,
+        headerTitleAlign: 'center',
+        headerStyle: { backgroundColor: theme.colors.background },
         headerTitleStyle: {
-            fontWeight: 'bold' as const,
+            fontWeight: 'bold',
             fontSize: 18,
             color: theme.colors.typography,
         },
-        headerBackImage: () => (
-            <ChevronLeft size={30} color={theme.colors.typography} style={styles.icon} />
-        ),
-        cardStyle: {
-            backgroundColor: theme.colors.background,
-        },
-        sceneStyle: {
-            backgroundColor: theme.colors.background,
-        },
-    };
+        contentStyle: { backgroundColor: theme.colors.background },
+    } satisfies NativeStackNavigationOptions;
 
-    return { options, scrollPosition, setScrollPosition };
+    return { options };
 };
-
-export { useScreen };

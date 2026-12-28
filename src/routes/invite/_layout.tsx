@@ -1,28 +1,22 @@
-import { router } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useUnistyles } from 'react-native-unistyles';
 
+import { leftHeaderButton } from '@/components/navigation/header-buttons';
 import { BackButton } from '@/components/buttons/back';
-import { useScreen } from '@/hooks/use-screen';
+import { transparentHeader, useScreen } from '@/hooks/use-screen';
 
 const InvitationStackLayout = () => {
     const { t } = useTranslation('gateway');
     const { t: settingsT } = useTranslation('settings');
     const { options } = useScreen();
-    const { theme } = useUnistyles();
 
     return (
         <Stack
             screenOptions={{
                 ...options,
-                headerShown: true,
-                headerMode: 'screen',
+                ...transparentHeader,
                 animation: 'slide_from_right',
-                headerTransparent: true,
-                headerStyle: { backgroundColor: 'transparent' },
-                cardStyle: { backgroundColor: theme.colors.background },
-                headerLeft: () => <BackButton onPressHandler={() => router.back()} />,
+                ...leftHeaderButton(<BackButton onPressHandler={() => router.back()} />),
             }}
         >
             <Stack.Screen

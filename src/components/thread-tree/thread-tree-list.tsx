@@ -30,6 +30,10 @@ type PioneerShortcut = {
 
 type ThreadTreeListRow =
     | {
+          id: 'list-header';
+          type: 'listHeader';
+      }
+    | {
           id: string;
           type: 'agentsDoc';
       }
@@ -140,8 +144,15 @@ const ThreadTreeList = ({
     } | null>(null);
     const runningThreads = useMemo(() => new Set(runningTaskThreadIds), [runningTaskThreadIds]);
     const runningFolders = useMemo(() => new Set(runningTaskFolderIds), [runningTaskFolderIds]);
+    // FlashList anchors data rows only. Keep the visible workspace first so
+    // inserting shortcuts or sections below it cannot scroll Home on startup.
+    const headerAsRow = preserveScrollPosition && header != null;
     const rows = useMemo<ThreadTreeListRow[]>(() => {
         const nextRows: ThreadTreeListRow[] = [];
+
+        if (headerAsRow) {
+            nextRows.push({ id: 'list-header', type: 'listHeader' });
+        }
 
         if (pioneer) {
             nextRows.push({
@@ -192,7 +203,7 @@ const ThreadTreeList = ({
         );
 
         return nextRows;
-    }, [folders, pioneer, sections, showAgentsDoc, threads, threadsLabel]);
+    }, [folders, headerAsRow, pioneer, sections, showAgentsDoc, threads, threadsLabel]);
 
     const rememberVisibleRows = useCallback(() => {
         const list = listRef.current;
@@ -248,6 +259,9 @@ const ThreadTreeList = ({
 
     const renderItem = useCallback<ListRenderItem<ThreadTreeListRow>>(
         ({ item }) => {
+            if (item.type === 'listHeader') {
+                return header ?? null;
+            }
             if (item.type === 'sectionHeader') {
                 return (
                     <VStack style={styles.sectionHeader}>
@@ -297,6 +311,7 @@ const ThreadTreeList = ({
             emptyLabel,
             error,
             errorLabel,
+            header,
             hideEmptyState,
             loading,
             onAgentsDocPress,
@@ -335,7 +350,7 @@ const ThreadTreeList = ({
                     />
                 )
             }
-            ListHeaderComponent={header}
+            ListHeaderComponent={headerAsRow ? null : header}
             maintainVisibleContentPosition={preserveScrollPosition ? undefined : disabledScrollAnchor}
             onCommitLayoutEffect={preserveScrollPosition ? restoreVisibleRows : undefined}
             onScroll={preserveScrollPosition ? rememberVisibleRows : undefined}

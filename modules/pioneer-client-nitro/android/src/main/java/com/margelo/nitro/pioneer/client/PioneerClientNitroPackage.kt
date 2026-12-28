@@ -12,7 +12,6 @@ class PioneerClientNitroPackage : BaseReactPackage() {
         reactContext: ReactApplicationContext,
     ): NativeModule? = when (name) {
         "PioneerHtmlLayout" -> PioneerHtmlLayoutModule(reactContext)
-        "PioneerAppView" -> PioneerAppViewModule(reactContext)
         else -> null
     }
 
@@ -21,10 +20,6 @@ class PioneerClientNitroPackage : BaseReactPackage() {
             hashMapOf(
                 "PioneerHtmlLayout" to ReactModuleInfo(
                     "PioneerHtmlLayout", PioneerHtmlLayoutModule::class.java.name,
-                    false, false, false, false,
-                ),
-                "PioneerAppView" to ReactModuleInfo(
-                    "PioneerAppView", PioneerAppViewModule::class.java.name,
                     false, false, false, false,
                 ),
             )

@@ -137,15 +137,6 @@
         "action_code": "Introduce el código en la otra pasarela",
         "verify_address": "Antes de guardar, {{local}} comprobará que {{peer}} responde en esta dirección."
     },
-    "apps": {
-        "title": "Apps",
-        "openView": "Open App",
-        "closeView": "Close App view",
-        "loading": "Opening App…",
-        "offline": "Reconnect to open this App.",
-        "failed": "The App could not be opened.",
-        "denied": "You do not have access to this App."
-    },
     "title": "Ajustes",
     "subtitle": "Configura el idioma y la apariencia de la app.",
     "profile": {
@@ -302,32 +293,6 @@
                 "label": "Oscuro",
                 "description": "Usar la apariencia oscura."
             }
-        }
-    },
-    "voice": {
-        "title": "Entrada de voz",
-        "enabled": "Activar entrada de voz",
-        "model": "Modelo de reconocimiento",
-        "chooseModel": "Elegir modelo…",
-        "transcribeWhileRecording": "Transcribir durante la grabación",
-        "transcribeWhileRecordingDescription": "Si se desactiva, la transcripción comenzará al terminar la grabación",
-        "saving": "Guardando…",
-        "loadFailed": "No se pudo cargar la configuración de entrada de voz. Inténtalo de nuevo.",
-        "saveFailed": "No se pudo guardar la configuración de voz. Inténtalo de nuevo.",
-        "offline": "Conéctate al gateway para cambiar esta configuración.",
-        "readOnly": "No tienes permiso para cambiar la configuración del gateway.",
-        "retry": "Reintentar",
-        "modelsFailed": "No se pudieron cargar los modelos.",
-        "noModels": "No hay modelos disponibles.",
-        "status": {
-            "disabled": "Desactivada",
-            "model_not_selected": "Elige un modelo",
-            "missing": "Modelo no instalado",
-            "downloading": "Descargando modelo…",
-            "installing": "Instalando modelo…",
-            "loading": "Cargando modelo…",
-            "ready": "Listo",
-            "failed": "Error al preparar el modelo"
         }
     }
 }

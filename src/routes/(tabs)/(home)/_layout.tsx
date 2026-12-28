@@ -1,6 +1,6 @@
-import { Stack } from 'expo-router/js-stack';
+import { Stack } from 'expo-router';
 
-import { useScreen } from '@/hooks/use-screen';
+import { transparentHeader, useScreen } from '@/hooks/use-screen';
 import { useHomeTab } from '@/screens/home/hooks';
 import { useThreadsFolderScreen } from '@/screens/threads/folder/hooks';
 
@@ -18,6 +18,7 @@ export default function HomeStackLayout() {
         <Stack
             screenOptions={{
                 ...options,
+                ...transparentHeader,
             }}
         >
             <Stack.Screen {...home} />

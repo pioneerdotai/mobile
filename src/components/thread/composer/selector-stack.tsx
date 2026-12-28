@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { router } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, router } from 'expo-router';
 
+import { leftHeaderButton } from '@/components/navigation/header-buttons';
 import { CollapseButton } from '@/components/buttons/collapse';
-import { useScreen } from '@/hooks/use-screen';
+import { transparentHeader, useScreen } from '@/hooks/use-screen';
 
 export function ComposerSelectorStack({ title, children }: { title: string; children: ReactNode }) {
     const { options } = useScreen();
@@ -20,13 +20,7 @@ export function ComposerSelectorStack({ title, children }: { title: string; chil
         <Stack
             screenOptions={{
                 ...options,
-                headerShown: true,
-                headerMode: 'screen',
-                headerTransparent: true,
-                headerStyle: {
-                    ...options.headerStyle,
-                    backgroundColor: 'transparent',
-                },
+                ...transparentHeader,
                 animation: 'slide_from_right',
                 animationTypeForReplace: 'pop',
             }}
@@ -35,7 +29,7 @@ export function ComposerSelectorStack({ title, children }: { title: string; chil
                 name="index"
                 options={{
                     title,
-                    headerLeft: () => <CollapseButton onPressHandler={close} />,
+                    ...leftHeaderButton(<CollapseButton onPressHandler={close} />),
                 }}
             />
             {children}

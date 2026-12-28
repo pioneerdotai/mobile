@@ -38,8 +38,6 @@ jest.mock('expo-router', () => ({
             [callback, mockFocused],
         ),
     useIsFocused: () => mockFocused,
-}));
-jest.mock('expo-router/js-stack', () => ({
     Stack: {
         Screen: ({ options }: any) => {
             mockHeader = options;

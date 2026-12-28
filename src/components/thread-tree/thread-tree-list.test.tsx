@@ -84,13 +84,14 @@ const mockListPosition = {
 
 jest.mock('@shopify/flash-list', () => {
     const React = jest.requireActual<typeof import('react')>('react');
-    type Props = {
+    type MockListProps = {
+        ref?: React.Ref<typeof mockListPosition>;
         data: { id: string }[];
         renderItem: (args: object) => React.ReactNode;
     };
     return {
-        FlashList: React.forwardRef<typeof mockListPosition, Props>((props, ref) => {
-            React.useImperativeHandle(ref, () => mockListPosition);
+        FlashList: (props: MockListProps) => {
+            React.useImperativeHandle(props.ref, () => mockListPosition);
             return React.createElement(
                 React.Fragment,
                 null,
@@ -102,13 +103,14 @@ jest.mock('@shopify/flash-list', () => {
                     ),
                 ),
             );
-        }),
+        },
     };
 });
 
 describe('ThreadTreeList', () => {
     let tree: ReactTestRenderer | null = null;
     afterEach(() => {
+        mockListPosition.getAbsoluteLastScrollOffset.mockReturnValue(165);
         act(() => tree?.unmount());
         tree = null;
     });
@@ -172,9 +174,53 @@ describe('ThreadTreeList', () => {
         expect(tree!.root.findByType(FlashList).props.data).toBe(rows);
     });
 
+    it('keeps the workspace at the top while Pioneer and sections arrive after bootstrap', () => {
+        mockListPosition.scrollToOffset.mockClear();
+        mockListPosition.getAbsoluteLastScrollOffset.mockReturnValue(0);
+        const home = {
+            ...props,
+            header: React.createElement('Workspace'),
+            preserveScrollPosition: true,
+            threadsLabel: 'Threads',
+        };
+        const pioneer = { thread: { id: 'mine', origin_kind: 'pioneer' } as Thread, icon: null };
+        const list = () => tree!.root.findByType(FlashList).props;
+        const keys = () => list().data.map(list().keyExtractor);
+        act(() => {
+            tree = renderer.create(<ThreadTreeList {...home} />);
+        });
+        act(() => list().onCommitLayoutEffect());
+        const firstKey = keys()[0];
+        act(() => tree!.update(<ThreadTreeList {...home} pioneer={pioneer} />));
+        act(() => list().onCommitLayoutEffect());
+        expect(keys()[0]).toBe(firstKey);
+        for (const key of ['recent', 'working', 'need_attention']) {
+            const sections = [
+                {
+                    key,
+                    label: key,
+                    rows: [{ thread: threads[0], unread_count: 0, has_running_tasks: false }],
+                },
+            ];
+            act(() =>
+                tree!.update(<ThreadTreeList {...home} pioneer={pioneer} sections={sections} />),
+            );
+            act(() => list().onCommitLayoutEffect());
+            expect(keys().slice(0, 3)).toEqual([firstKey, 'thread:mine', `header:${key}`]);
+            expect(tree!.root.findAll((node) => String(node.type) === 'Workspace')).toHaveLength(1);
+        }
+        expect(list().ListHeaderComponent).toBeFalsy();
+        expect(mockListPosition.scrollToOffset).not.toHaveBeenCalled();
+    });
+
     it('keeps the Threads heading at its visible position when the first row disappears', () => {
         mockListPosition.scrollToOffset.mockClear();
-        const homeProps = { ...props, threadsLabel: 'Threads', preserveScrollPosition: true };
+        const homeProps = {
+            ...props,
+            header: React.createElement('Workspace'),
+            threadsLabel: 'Threads',
+            preserveScrollPosition: true,
+        };
         const sections = [
             {
                 key: 'need_attention',
@@ -188,6 +234,7 @@ describe('ThreadTreeList', () => {
         const list = () => tree!.root.findByType(FlashList).props;
         expect(list().maintainVisibleContentPosition).toBeUndefined();
         expect(list().data.map(({ id }: { id: string }) => id)).toEqual([
+            'list-header',
             'header:need_attention',
             'section:need_attention:thread',
             'header:threads',
@@ -198,6 +245,7 @@ describe('ThreadTreeList', () => {
         act(() => tree!.update(<ThreadTreeList {...homeProps} />));
         act(() => list().onCommitLayoutEffect());
         expect(list().data.map(({ id }: { id: string }) => id)).toEqual([
+            'list-header',
             'header:threads',
             'folder:work',
             'thread:thread',

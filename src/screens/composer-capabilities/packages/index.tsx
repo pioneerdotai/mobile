@@ -49,30 +49,24 @@ export const ComposerPackageCapabilitiesScreen = ({
         JSON.stringify(composer?.targets?.saved?.pair ?? null),
     );
     const [query, setQuery] = useState('');
-    const rows = useMemo(
-        () =>
-            input && composer?.draft_id === target.draft && target.thread && target.draft !== null
-                ? pioneerClient.pluginShell({
-                      kind: kind === 'apps' ? 'app_composer_picker' : 'composer_picker',
-                      thread_id: target.thread,
-                      draft_id: target.draft,
-                      query,
-                  }).picker
-                : EMPTY_ROWS,
-        [input, target.thread, target.draft, query, composer, kind],
-    );
-    const descriptions = useMemo(
-        () =>
-            new Map<string, string | null>(
-                (kind === 'apps' ? input?.apps : input?.plugins)?.map(
-                    (plugin): [string, string | null] => [
-                        plugin.id,
-                        typeof plugin.description === 'string' ? plugin.description : null,
-                    ],
-                ) ?? [],
-            ),
-        [input, kind],
-    );
+    const rows = useMemo(() => {
+        if (
+            !input ||
+            !target.thread ||
+            target.draft === null ||
+            composer?.draft_id !== target.draft
+        )
+            return EMPTY_ROWS;
+        // Keep stale selections removable from the draft even after a desktop uninstall.
+        return pioneerClient
+            .composerPackagePicker({
+                kind,
+                thread_id: target.thread,
+                draft_id: target.draft,
+                query,
+            })
+            .filter((row) => row.selectable || row.selected);
+    }, [input, target.thread, target.draft, query, composer, kind]);
     const state: LoadState = {
         loading:
             capabilities.isPending ||
@@ -83,7 +77,7 @@ export const ComposerPackageCapabilitiesScreen = ({
         error: !activeWorkspaceId
             ? t('modelSelectorNoWorkspace')
             : !enabled && !capabilities.isPending
-              ? t('settings:plugins.readOnly')
+              ? t('composerPackagesUnavailable')
               : (kind === 'apps' ? input?.app_request : input?.plugin_request)?.state.kind ===
                   'failed'
                 ? t(kind === 'apps' ? 'composerAppsFailed' : 'composerPluginsFailed')
@@ -114,12 +108,8 @@ export const ComposerPackageCapabilitiesScreen = ({
                     label={item.label}
                     description={
                         item.stale || !item.selectable
-                            ? t(
-                                  item.stale
-                                      ? 'settings:plugins.staleSelection'
-                                      : 'settings:plugins.unavailable',
-                              )
-                            : descriptions.get(item.plugin_id)
+                            ? t('composerPackageStaleSelection')
+                            : item.description
                     }
                     selected={item.selected}
                     disabled={!identity || (!item.selected && !item.selectable)}
@@ -127,7 +117,7 @@ export const ComposerPackageCapabilitiesScreen = ({
                 />
             </CapabilityCard>
         ),
-        [rows.length, descriptions, identity, t, togglePlugin],
+        [rows.length, identity, t, togglePlugin],
     );
 
     return (

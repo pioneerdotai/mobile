@@ -1,7 +1,8 @@
 import { router, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, useUnistyles } from 'react-native-unistyles';
+import { StyleSheet } from 'react-native-unistyles';
+import { leftHeaderButton, rightHeaderButton } from '@/components/navigation/header-buttons';
 import { dispatchInvitation, useInvitation } from '@/client/onboarding';
 import { BackButton } from '@/components/buttons/back';
 import { HeaderCheckButton } from '@/components/buttons/header-action';
@@ -18,7 +19,6 @@ import { selectProfileAvatar } from '@/services/profile/avatar';
 const InvitationJoinScreen = ({ onCancel }: { onCancel: () => void }) => {
     const { t } = useTranslation('gateway');
     const { t: settingsT } = useTranslation('settings');
-    const { theme } = useUnistyles();
     const navigation = useNavigation();
     const value = useInvitation();
     const owner = value?.owner_generation;
@@ -63,26 +63,19 @@ const InvitationJoinScreen = ({ onCancel }: { onCancel: () => void }) => {
 
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerShown: true,
-            headerMode: 'screen',
-            headerTitle: t('invitation.join.title'),
-            headerTransparent: true,
-            headerStyle: { backgroundColor: 'transparent' },
-            cardStyle: { backgroundColor: theme.colors.background },
-            sceneStyle: { backgroundColor: theme.colors.background },
-            headerLeft: () => (
-                <BackButton disabled={value?.can_cancel === false} onPressHandler={onCancel} />
+            ...leftHeaderButton(
+                <BackButton disabled={value?.can_cancel === false} onPressHandler={onCancel} />,
             ),
-            headerRight: () => (
+            ...rightHeaderButton(
                 <HeaderCheckButton
                     accessibilityLabel={t('invitation.join.accept')}
                     disabled={!valid}
                     loading={isSubmitting}
                     onPress={() => void submit()}
-                />
+                />,
             ),
         });
-    }, [isSubmitting, navigation, onCancel, submit, t, theme.colors, valid, value?.can_cancel]);
+    }, [isSubmitting, navigation, onCancel, submit, t, valid, value?.can_cancel]);
 
     return (
         <ScrollView

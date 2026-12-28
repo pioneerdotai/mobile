@@ -36,10 +36,16 @@ const mockRows = [
 const mockInput = {
     app_request: { state: { kind: 'ready' } },
     plugin_request: { state: { kind: 'ready' } },
-    apps: [{ id: 'package-a', description: 'Apps description' }],
-    plugins: [{ id: 'package-a', description: 'Plugin description' }],
 };
-const mockPluginShell = jest.fn((_request: unknown) => ({ picker: mockRows }));
+const mockPluginShell = jest.fn(
+    (request: { kind: string; thread_id: string; draft_id: number; query: string }) => ({
+        picker: mockRows.map((row) => ({
+            ...row,
+            description:
+                request.kind === 'app_composer_picker' ? 'Apps description' : 'Plugin description',
+        })),
+    }),
+);
 const mockDispatch = jest.fn((_intent: unknown) => undefined);
 const mockUsePicker = jest.fn(
     (
@@ -65,7 +71,13 @@ jest.mock('@shopify/flash-list', () => ({
     },
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-jest.mock('@/client', () => ({ pioneerClient: { pluginShell: mockPluginShell } }));
+jest.mock('@/client', () => jest.requireActual('@/client/native'));
+jest.mock('@pioneer/client-nitro', () => ({
+    getPioneerClientNitro: () => ({
+        pluginShellJson: (request: string) =>
+            JSON.stringify({ status: 'ok', value: mockPluginShell(JSON.parse(request)) }),
+    }),
+}));
 jest.mock('@/client/composer', () => ({
     composerSnapshot: () => ({ draft_id: 17 }),
     useComposerPublication: () => ({ draft_id: 17 }),
@@ -163,15 +175,13 @@ describe('shared Apps and plugin composer picker', () => {
     );
 
     it.each(['apps', 'plugins'] as const)(
-        'blocks unavailable unselected %s rows but allows deselecting stale ones',
+        'only offers selectable %s and lets the user remove a stale selection',
         (kind) => {
             render(kind);
-            expect(rows()[1].props.disabled).toBe(true);
+            expect(rows().map((row) => row.props.label)).toEqual(['First', 'Third']);
+            expect(rows()[1].props.disabled).toBe(false);
+            expect(rows()[1].props.description).toBe('composerPackageStaleSelection');
             act(() => rows()[1].props.onPress());
-            expect(mockDispatch).not.toHaveBeenCalled();
-            expect(rows()[2].props.disabled).toBe(false);
-            expect(rows()[2].props.description).toBe('settings:plugins.staleSelection');
-            act(() => rows()[2].props.onPress());
             expect(mockDispatch).toHaveBeenCalledWith(
                 kind === 'apps'
                     ? { kind: 'toggle_app', app_id: 'package-c', identity: mockIdentity }

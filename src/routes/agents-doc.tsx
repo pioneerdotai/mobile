@@ -1,5 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 
 import AgentsDocScreen from '@/screens/agents-doc';

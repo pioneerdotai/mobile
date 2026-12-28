@@ -2,6 +2,7 @@ import { router, useNavigation } from 'expo-router';
 import { useCallback, useLayoutEffect, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { rightHeaderButton } from '@/components/navigation/header-buttons';
 import { HeaderCheckButton } from '@/components/buttons/header-action';
 import { ProfileUsernameEditor } from '@/components/forms/profile-editor';
 import { dispatchInvitation, useInvitation } from '@/client/onboarding';
@@ -40,12 +41,12 @@ const InvitationUsernameScreen = () => {
 
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerRight: () => (
+            ...rightHeaderButton(
                 <HeaderCheckButton
                     accessibilityLabel={t('profile.done')}
                     disabled={!valid || !dirty}
                     onPress={save}
-                />
+                />,
             ),
         });
     }, [dirty, navigation, save, t, valid]);

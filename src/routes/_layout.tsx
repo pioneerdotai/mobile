@@ -14,7 +14,6 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
-import { Stack } from 'expo-router/js-stack';
 
 import i18n from '@/locale/i18n';
 
@@ -25,7 +24,7 @@ import { useGateway } from '@/hooks/use-gateway';
 import { useGatewaySession } from '@/hooks/use-gateway-session';
 import { useThreadTreeController } from '@/hooks/use-thread-tree';
 import { useWorkspace } from '@/hooks/use-workspace';
-import { useScreen } from '@/hooks/use-screen';
+import { AppStack } from '@/components/navigation/app-stack';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
 import GatewaySwitcherSheet from '@/components/overlays/gateway';
 import WorkspaceSwitcherSheet from '@/components/overlays/workspace';
@@ -36,7 +35,6 @@ import { TerminalGatewaySessionNavigation } from '@/components/gateway/session-t
 import { initializeSentry, isSentryEnabled, Sentry } from '@/services/sentry';
 import { pioneerQueryClient } from '@/services/query/client';
 import { hideAppSplash, preventAppSplashAutoHide } from '@/services/app-splash';
-import { useVoiceInputGatewayLifecycle } from '@/services/voice-input/data-source';
 import { TaskUserNotificationController } from '@/services/tasks/user-notifications';
 import { mobileStartup } from '@/services/telemetry/mobile-startup';
 import { usePathname } from 'expo-router';
@@ -171,7 +169,6 @@ const AppSystemBars = () => {
 
 const RootContent = () => {
     const { registry, bootstrapped, connectionId, connectionState, sessionRevision } = useGateway();
-    useVoiceInputGatewayLifecycle();
 
     const remotes = registry.remotes ?? [];
     const activeGateway = bootstrapped
@@ -199,7 +196,14 @@ const RootContent = () => {
             ) : null}
             <ThreadTreeController />
             <AuthorizationProjectionController />
-            <RootStack />
+            <BottomSheetModalProvider>
+                <AppStack />
+                <GatewaySwitcherSheet />
+                <WorkspaceSwitcherSheet />
+                <ComposerAttachmentMenuSheet />
+                <ThreadModeSwitcherSheet />
+                <ThreadPermissionModeSwitcherSheet />
+            </BottomSheetModalProvider>
             <ThreadCalls />
             <SemanticNavigationController />
             <MobileStartupReadinessController hasActiveGateway={activeGateway !== null} />
@@ -356,118 +360,10 @@ const ThreadTreeController = () => {
     return null;
 };
 
-const RootStack = () => {
-    const { options } = useScreen();
-
-    const threadModalOptions = {
-        presentation: 'card' as const,
-        animationTypeForReplace: 'pop' as const,
-        cardOverlayEnabled: false,
-        animation: 'slide_from_bottom' as const,
-        headerShown: false,
-    };
-
-    return (
-        <BottomSheetModalProvider>
-            <Stack
-                screenOptions={{
-                    ...options,
-                    headerShown: false,
-                }}
-            >
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="thread" options={threadModalOptions} />
-                <Stack.Screen name="inbox" options={threadModalOptions} />
-                <Stack.Screen
-                    name="message-revisions"
-                    options={{
-                        presentation: 'card',
-                        animationTypeForReplace: 'pop',
-                        cardOverlayEnabled: false,
-                        animation: 'slide_from_bottom',
-                    }}
-                />
-                <Stack.Screen
-                    name="agents-doc"
-                    options={{
-                        presentation: 'card',
-                        animationTypeForReplace: 'pop',
-                        cardOverlayEnabled: false,
-                        animation: 'slide_from_bottom',
-                    }}
-                />
-                <Stack.Screen
-                    name="source-file"
-                    options={{
-                        presentation: 'card',
-                        animationTypeForReplace: 'pop',
-                        cardOverlayEnabled: false,
-                        animation: 'slide_from_bottom',
-                    }}
-                />
-                <Stack.Screen
-                    name="editor"
-                    options={{
-                        presentation: 'card',
-                        animationTypeForReplace: 'pop',
-                        cardOverlayEnabled: false,
-                        animation: 'slide_from_bottom',
-                    }}
-                />
-                <Stack.Screen name="model-selector" options={threadModalOptions} />
-                <Stack.Screen name="speech-settings" options={threadModalOptions} />
-                <Stack.Screen name="execution-target" options={threadModalOptions} />
-                <Stack.Screen
-                    name="app-view"
-                    options={{
-                        presentation: 'card',
-                        animation: 'slide_from_bottom',
-                        cardOverlayEnabled: false,
-                        headerShown: true,
-                        gestureEnabled: true,
-                    }}
-                />
-                <Stack.Screen name="settings" />
-                <Stack.Screen
-                    name="activate"
-                    options={{
-                        presentation: 'card',
-                        animationTypeForReplace: 'pop',
-                        cardOverlayEnabled: false,
-                        animation: 'slide_from_bottom',
-                    }}
-                />
-                <Stack.Screen
-                    name="invite"
-                    options={{
-                        presentation: 'card',
-                        animationTypeForReplace: 'pop',
-                        cardOverlayEnabled: false,
-                        animation: 'slide_from_right',
-                    }}
-                />
-                <Stack.Screen
-                    name="composer-capabilities"
-                    options={{
-                        presentation: 'card',
-                        animationTypeForReplace: 'pop',
-                        cardOverlayEnabled: false,
-                        animation: 'slide_from_bottom',
-                    }}
-                />
-            </Stack>
-            <GatewaySwitcherSheet />
-            <WorkspaceSwitcherSheet />
-            <ComposerAttachmentMenuSheet />
-            <ThreadModeSwitcherSheet />
-            <ThreadPermissionModeSwitcherSheet />
-        </BottomSheetModalProvider>
-    );
-};
-
-const styles = StyleSheet.create(() => ({
+const styles = StyleSheet.create((theme) => ({
     root: {
         flex: 1,
+        backgroundColor: theme.colors.background,
     },
 }));
 

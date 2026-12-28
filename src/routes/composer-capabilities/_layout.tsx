@@ -1,9 +1,9 @@
-import { router } from 'expo-router';
-import { Stack } from 'expo-router/js-stack';
+import { Stack, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
+import { leftHeaderButton } from '@/components/navigation/header-buttons';
 import { CollapseButton } from '@/components/buttons/collapse';
-import { useScreen } from '@/hooks/use-screen';
+import { transparentHeader, useScreen } from '@/hooks/use-screen';
 
 export default function ComposerCapabilitiesStackLayout() {
     const { t } = useTranslation('threads');
@@ -21,39 +21,16 @@ export default function ComposerCapabilitiesStackLayout() {
         <Stack
             screenOptions={{
                 ...options,
-                headerShown: true,
-                headerMode: 'screen',
-                headerTransparent: true,
-                headerStyle: {
-                    ...options.headerStyle,
-                    backgroundColor: 'transparent',
-                },
+                ...transparentHeader,
+                ...leftHeaderButton(<CollapseButton onPressHandler={close} />),
                 animation: 'slide_from_right',
                 animationTypeForReplace: 'pop',
             }}
         >
-            <Stack.Screen
-                name="skills"
-                options={{
-                    title: t('composerAddSkill'),
-                    headerLeft: () => <CollapseButton onPressHandler={close} />,
-                }}
-            />
-            <Stack.Screen name="apps" options={{ title: t('composerAddApps'), headerLeft: () => <CollapseButton onPressHandler={close} /> }} />
-            <Stack.Screen
-                name="plugins"
-                options={{
-                    title: t('composerAddPlugins'),
-                    headerLeft: () => <CollapseButton onPressHandler={close} />,
-                }}
-            />
-            <Stack.Screen
-                name="mcp"
-                options={{
-                    title: t('composerAddMcp'),
-                    headerLeft: () => <CollapseButton onPressHandler={close} />,
-                }}
-            />
+            <Stack.Screen name="skills" options={{ title: t('composerAddSkill') }} />
+            <Stack.Screen name="apps" options={{ title: t('composerAddApps') }} />
+            <Stack.Screen name="plugins" options={{ title: t('composerAddPlugins') }} />
+            <Stack.Screen name="mcp" options={{ title: t('composerAddMcp') }} />
         </Stack>
     );
 }

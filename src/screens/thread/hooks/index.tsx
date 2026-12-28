@@ -1,3 +1,4 @@
+import { leftHeaderButton, rightHeaderButton } from '@/components/navigation/header-buttons';
 import { dispatchNavigation, navigationSnapshot } from '@/client/navigation';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -7,19 +8,10 @@ import { ActionsButton } from '@/components/buttons/actions';
 import { CollapseButton } from '@/components/buttons/collapse';
 import { BackButton } from '@/components/buttons/back';
 import { View } from 'react-native';
-import {
-    CallBanner,
-    CALL_BANNER_HEIGHT,
-    ThreadCallButton,
-    useCallBanner,
-} from '@/components/calls';
+import { CallBanner, ThreadCallButton, useCallBanner } from '@/components/calls';
 import type { CallTarget } from '@/services/calls/gateway';
-import { useScreen } from '@/hooks/use-screen';
-
-type ThreadScreenNavigation = 'modal' | 'stack';
 
 type UseThreadScreenOptions = {
-    navigation?: ThreadScreenNavigation;
     threadId?: string | null;
     backToInbox?: boolean;
     onActionsPress?: () => void;
@@ -27,13 +19,11 @@ type UseThreadScreenOptions = {
 };
 
 const useThreadScreen = ({
-    navigation = 'modal',
     backToInbox = false,
     threadId: explicitThreadId,
     onActionsPress,
     callTarget,
 }: UseThreadScreenOptions = {}) => {
-    const { options } = useScreen();
     const { theme, rt } = useUnistyles();
     const { t } = useTranslation('threads');
     const params = useLocalSearchParams<{
@@ -69,47 +59,33 @@ const useThreadScreen = ({
         handleBack();
     };
 
-    const headerLeft = () =>
-        isTaskChildThread ? (
-            <BackButton variant="secondary" onPressHandler={handleTaskBack} />
-        ) : backToInbox ? (
-            <BackButton variant="secondary" onPressHandler={handleBack} />
-        ) : (
-            <CollapseButton variant="secondary" onPressHandler={handleBack} />
-        );
-    const headerRight = () => (
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {callTarget && <ThreadCallButton target={callTarget} />}
-            {onActionsPress && !isTaskChildThread && threadId && (
-                <ActionsButton
-                    accessibilityLabel={t('threadActions')}
-                    onPressHandler={onActionsPress}
-                    variant="secondary"
-                />
-            )}
-        </View>
+    const headerLeft = isTaskChildThread ? (
+        <BackButton variant="secondary" onPressHandler={handleTaskBack} />
+    ) : backToInbox ? (
+        <BackButton variant="secondary" onPressHandler={handleBack} />
+    ) : (
+        <CollapseButton variant="secondary" onPressHandler={handleBack} />
     );
+    const actions = !isTaskChildThread && threadId ? onActionsPress : undefined;
+    const headerRight =
+        callTarget || actions ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {callTarget && <ThreadCallButton target={callTarget} />}
+                {actions && (
+                    <ActionsButton
+                        accessibilityLabel={t('threadActions')}
+                        onPressHandler={actions}
+                        variant="secondary"
+                    />
+                )}
+            </View>
+        ) : null;
 
     return {
         name: 'index',
         options: {
-            ...options,
-            presentation: 'card' as const,
-            animationTypeForReplace: 'pop' as const,
-            cardOverlayEnabled: false,
-            headerMode: 'screen' as const,
-            headerShown: true,
-            headerTitle: () => null,
-            headerTransparent: true,
-            animation:
-                navigation === 'stack'
-                    ? ('slide_from_right' as const)
-                    : ('slide_from_bottom' as const),
-            headerStyle: showCallBanner
-                ? { height: theme.screenHeaderHeight() + CALL_BANNER_HEIGHT }
-                : { ...options.headerStyle, backgroundColor: 'transparent' },
-            headerLeft,
-            headerRight,
+            ...leftHeaderButton(headerLeft),
+            ...rightHeaderButton(headerRight),
             header: showCallBanner
                 ? () => (
                       <View style={{ paddingTop: top, backgroundColor: theme.colors.background }}>
@@ -123,16 +99,12 @@ const useThreadScreen = ({
                                   height: Math.max(44, theme.screenHeaderHeight() - top),
                               }}
                           >
-                              {headerLeft()}
-                              {headerRight()}
+                              {headerLeft}
+                              {headerRight}
                           </View>
                       </View>
                   )
                 : undefined,
-            cardStyle: {
-                ...options.cardStyle,
-                backgroundColor: theme.colors.background,
-            },
         },
     };
 };
