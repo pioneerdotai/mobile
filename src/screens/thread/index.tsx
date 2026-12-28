@@ -305,7 +305,8 @@ const ThreadScreen = ({
     const voiceStartPromiseRef = useRef<Promise<MobileVoiceCaptureSession> | null>(null);
     const voiceReleaseIntentRef = useRef<'commit' | 'cancel' | null>(null);
 
-    const keyboardOffset = rt.insets.bottom;
+    // The composer already includes bottom padding. Leave one gap above the open keyboard.
+    const keyboardOffset = rt.insets.bottom > 0 ? rt.insets.bottom - theme.space(2) : 0;
     const timelineContentBottomInset = composerHeight;
 
     const { contentInsetEndAdjustment, onComposerLayout } = useKeyboardChatComposerInset(
@@ -1717,7 +1718,7 @@ const ThreadState = ({
 const styles = StyleSheet.create((theme) => ({
     container: {
         flex: 1,
-        backgroundColor: theme.colors.muted,
+        backgroundColor: theme.colors.background,
     },
     keyboardWrap: {
         flex: 1,

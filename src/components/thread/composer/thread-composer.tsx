@@ -68,6 +68,7 @@ import {
     resolveThreadComposerActionVisual,
     resolveThreadComposerDraftPresence,
 } from './voice-entry';
+import { stableOutlineWidth } from '@/helpers/styles';
 
 type ThreadComposerProps = {
     value: string;
@@ -1215,8 +1216,8 @@ const styles = StyleSheet.create((theme, rt) => ({
     container: {
         backgroundColor: 'transparent',
         paddingRight: rt.insets.right + theme.space(2),
-        paddingBottom: rt.insets.bottom + theme.space(2),
         paddingLeft: rt.insets.left + theme.space(2),
+        paddingBottom: rt.insets.bottom > 0 ? rt.insets.bottom : rt.insets.bottom + theme.space(2),
     },
     wrapper: {
         backgroundColor:
@@ -1317,6 +1318,8 @@ const styles = StyleSheet.create((theme, rt) => ({
     composer: {
         backgroundColor: theme.colors.background,
         borderRadius: theme.radius['3xl'],
+        borderColor: theme.colors.border,
+        borderWidth: stableOutlineWidth,
         paddingHorizontal: theme.space(2),
         paddingVertical: theme.space(2),
         overflow: 'hidden',
