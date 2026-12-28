@@ -204,7 +204,7 @@ const NewThreadRoute = () => {
 const styles = StyleSheet.create((theme) => ({
     pendingDraft: {
         flex: 1,
-        backgroundColor: theme.colors.muted,
+        backgroundColor: theme.colors.background,
     },
 }));
 
