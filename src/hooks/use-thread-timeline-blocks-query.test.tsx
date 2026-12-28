@@ -8,8 +8,9 @@ let mockSnapshot = { status: 'Idle', has_loaded_page: false } as TimelineSnapsho
 let mockRevision = 1;
 const mockListeners = new Set<() => void>();
 const mockDispatch = jest.fn(() => ({ outcome: 'changed' }));
-jest.mock('./use-thread-presentation', () => ({
-    useThreadPresentation: () => ({ snapshot: mockSnapshot }),
+jest.mock('./use-timeline-selector', () => ({
+    useTimelineSelector: (_id: string, select: (snapshot: TimelineSnapshot) => unknown) =>
+        select(mockSnapshot),
 }));
 jest.mock('@/client/mobile-client-binding', () => ({
     mobileClientBinding: {

@@ -7,16 +7,17 @@ import type {
 } from './generated/client_process_change_batch_dto';
 import type { ClientScopedSnapshotDto } from './generated/client_scoped_snapshot_dto';
 import type { TimelineSnapshot } from './generated/timeline_snapshot';
+import { timelineIndex } from './timeline-index';
 import { MobileClientBinding, type MobileClientBridge } from './mobile-client-binding';
 
 mock.module('@/locale/i18n', () => ({ default: { t: (key: string) => key } }));
 const { localizeTimelineRow } = await import('@/services/threads/conversation/localization');
 
-const fixture = () => {
+const fixture = (initial = wire.initial as ClientScopedSnapshotDto) => {
     let replacement = wire.next as ClientScopedSnapshotDto | null;
     let resnapshots = 0;
     const bridge: MobileClientBridge = {
-        snapshot: () => wire.initial as ClientScopedSnapshotDto,
+        snapshot: (scope) => (scope.kind === 'timeline' ? initial : null),
         resnapshot: () => {
             resnapshots++;
             return replacement;
@@ -49,6 +50,7 @@ const fixture = () => {
     });
     return {
         binding,
+        bridge,
         store,
         resnapshots: () => resnapshots,
         setReplacement: (value: ClientScopedSnapshotDto | null) => {
@@ -76,6 +78,157 @@ describe('shared timeline publication', () => {
         expect(notifications).toBe(1);
         expect(f.resnapshots()).toBe(0);
         unsubscribe();
+    });
+
+    test('shares order across pages and skipped revisions without mutating older snapshots', () => {
+        const seed = (wire.initial.payload as unknown as TimelineSnapshot).rows[0];
+        const rows = Array.from({ length: 150 }, (_, i) => ({ ...seed, id: String(i) }));
+        const f = fixture({
+            ...wire.initial,
+            payload: { ...wire.initial.payload, rows },
+        } as ClientScopedSnapshotDto);
+        const first = f.store.getSnapshot()!.payload as TimelineSnapshot;
+        const index = timelineIndex(first)!;
+        const change = (revision: number, positions: number[]) => {
+            const sequence = wire.initial.sequence + revision - 1;
+            return {
+                sequence,
+                predecessor: sequence - 1,
+                snapshots: [
+                    {
+                        ...wire.header,
+                        sequence,
+                        revisions: { ...wire.header.revisions, scoped: revision },
+                        payload: { ...wire.header.payload, revision },
+                    } as ClientScopedSnapshotDto,
+                ],
+                timeline_changes: [
+                    {
+                        ...wire.delta,
+                        from_revision: revision - 1,
+                        to_revision: revision,
+                        replaced: positions.map((i) => ({ ...rows[i], revision })),
+                    } as TimelineChangeSet,
+                ],
+            };
+        };
+        const publish = (...changes: ReturnType<typeof change>[]) =>
+            f.binding.applyProcessBatch({
+                ...wire.batch,
+                sequence: changes.at(-1)!.sequence,
+                changes,
+            });
+        const observed: TimelineSnapshot[] = [];
+        const unsubscribe = f.store.subscribe(() => {
+            observed.push(f.store.getSnapshot()!.payload as TimelineSnapshot);
+        });
+        publish(change(2, [0, 63, 64]), change(3, [64, 149]));
+        expect(observed).toHaveLength(1);
+        const second = observed[0];
+        const next = timelineIndex(second)!;
+        expect(next.ids).toBe(index.ids);
+        const changed: number[] = [];
+        next.someChanged(index, (row, position) => {
+            expect(row).toBe(next.get(String(position))!);
+            changed.push(position);
+            return false;
+        });
+        expect(changed).toEqual([0, 63, 64, 149]);
+        publish(change(4, [149]));
+        publish(change(5, []));
+        expect(observed[2].rows).toBe(observed[1].rows);
+        expect(observed[2].rows[149].revision).toBe(4);
+        expect(second.rows[149].revision).toBe(3);
+        expect(second.rows[0].revision).toBe(2);
+        expect(second.rows[65]).toBe(first.rows[65]);
+        expect(first.rows[0].revision).toBe(1);
+        expect(Object.isFrozen(second.rows)).toBe(true);
+        expect(Object.isFrozen(second.rows[64].content)).toBe(true);
+        expect(JSON.parse(JSON.stringify(second)).rows).toEqual(second.rows);
+        expect(f.resnapshots()).toBe(0);
+        unsubscribe();
+    });
+
+    test('restores the index and delivery fence after a failed composer read and retries once', () => {
+        const f = fixture();
+        f.binding.scope({ kind: 'composer', thread_id: 'a' });
+        const before = f.store.getSnapshot();
+        const index = timelineIndex(before!.payload)!;
+        let notifications = 0;
+        const unsubscribe = f.store.subscribe(() => notifications++);
+        const read = spyOn(f.bridge, 'snapshot').mockImplementationOnce(() => {
+            throw new Error('composer read failed');
+        });
+        const batch = wire.batch as ClientProcessChangeBatchDto;
+        try {
+            expect(() => f.binding.applyProcessBatch(batch)).toThrow('composer read failed');
+            expect(f.store.getSnapshot()).toBe(before);
+            expect(timelineIndex(f.store.getSnapshot()!.payload)).toBe(index);
+            expect(index.get('user')!.revision).toBe(1);
+            expect(notifications).toBe(0);
+            f.binding.applyProcessBatch(batch);
+            expect(f.store.getSnapshot()).toEqual(wire.next as ClientScopedSnapshotDto);
+            expect(notifications).toBe(1);
+            expect(f.resnapshots()).toBe(0);
+        } finally {
+            read.mockRestore();
+            unsubscribe();
+        }
+    });
+
+    test('reindexes insertion, removal and reordering before the next replacement', () => {
+        const f = fixture();
+        const initial = f.store.getSnapshot()!.payload as TimelineSnapshot;
+        const batch = structuredClone(wire.batch) as ClientProcessChangeBatchDto;
+        const delta = batch.changes.at(-1)!.timeline_changes![0];
+        delta.removed = ['deleted'];
+        delta.inserted = [{ ...initial.rows[1], id: 'new' }];
+        delta.order = [
+            ...initial.rows
+                .map((row) => row.id)
+                .filter((id) => id !== 'deleted')
+                .reverse(),
+            'new',
+        ];
+        f.binding.applyProcessBatch(batch);
+        const ordered = f.store.getSnapshot()!.payload as TimelineSnapshot;
+        expect(ordered.rows.map((row) => row.id)).toEqual(delta.order);
+        expect(timelineIndex(ordered)!.ids).not.toBe(timelineIndex(initial)!.ids);
+        expect(timelineIndex(ordered)!.get('deleted')).toBeUndefined();
+        const sequence = batch.sequence + 1;
+        const update = {
+            ...delta,
+            inserted: [],
+            removed: [],
+            from_revision: 2,
+            to_revision: 3,
+            order: null,
+            replaced: [{ ...delta.inserted[0], revision: 3 }],
+        };
+        const header = batch.changes.at(-1)!.snapshots[0];
+        f.binding.applyProcessBatch({
+            ...batch,
+            sequence,
+            changes: [
+                {
+                    predecessor: batch.sequence,
+                    sequence,
+                    timeline_changes: [update],
+                    snapshots: [
+                        {
+                            ...header,
+                            sequence,
+                            revisions: { ...header.revisions, scoped: 3 },
+                            payload: { ...wire.header.payload, revision: 3 },
+                        },
+                    ],
+                },
+            ],
+        });
+        const last = f.store.getSnapshot()!.payload as TimelineSnapshot;
+        expect(last.rows.at(-1)).toEqual(update.replaced[0]);
+        expect(last.rows[0]).toBe(initial.rows.at(-1)!);
+        expect(f.resnapshots()).toBe(0);
     });
 
     test('keeps the pinned image in a final answer after snapshot replay', () => {
@@ -294,6 +447,18 @@ describe('shared timeline publication', () => {
 
     test('revision gaps, wrong generations and malformed membership use a scoped resnapshot', () => {
         const corruptions = [
+            (delta: TimelineChangeSet) => {
+                delta.replaced.push(delta.replaced[0]);
+            },
+            (delta: TimelineChangeSet) => {
+                delta.replaced[0].revision = 1;
+            },
+            (delta: TimelineChangeSet) => {
+                delta.replaced[0].id = 'unknown';
+            },
+            (delta: TimelineChangeSet) => {
+                delta.replaced[0].revision = -1;
+            },
             (delta: TimelineChangeSet) => {
                 delta.from_revision = 99;
             },

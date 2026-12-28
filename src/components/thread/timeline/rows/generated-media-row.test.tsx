@@ -1,6 +1,6 @@
 import { afterEach, expect, it, jest } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Text, View } from 'react-native';
 import { pioneerClient } from '@/client';
 import type { ArtifactRef } from '@/client/generated/timeline_snapshot';
 import { MediaSkeleton, VideoTile } from './media-frame';
@@ -118,10 +118,8 @@ it('opens the version in the answer and drops the preview when access is revoked
     expect(pioneerClient.artifactDownload).toHaveBeenCalledWith(
         expect.objectContaining({ thread_id: 'child', artifact_id: 'asset', version_id: 'pin' }),
     );
-    const button = tree.root
-        .findAllByType(Pressable)
-        .find((node) => node.props.accessibilityLabel === 'openGeneratedImage');
-    act(() => button!.props.onPress());
+    const button = tree.root.findByProps({ accessibilityLabel: 'openGeneratedImage' });
+    act(() => button.props.onPress());
     expect(tree.root.findByType(Modal).props.visible).toBe(true);
     mockCanRead = false;
     act(() => tree.update(row()));
@@ -160,7 +158,7 @@ it('reserves a compact row for speech while waiting for a recording', () => {
     const frame = tree.root.findAllByType(View).find((node) => node.props.style?.height === 72);
     expect(frame?.props.style).toMatchObject({ width: '75%', borderRadius: 16 });
     expect(frame?.props.style.aspectRatio).toBeUndefined();
-    expect(tree.root.findAllByType(Pressable)).toHaveLength(0);
+    expect(tree.root.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
 });
 
 it('uses one 4:3 frame and keeps the play label accessible without a caption', () => {
@@ -171,11 +169,13 @@ it('uses one 4:3 frame and keeps the play label accessible without a caption', (
     });
     const pendingFrame = frame();
     expect(pendingFrame).toMatchObject({ width: '75%', aspectRatio: 4 / 3, borderRadius: 16 });
-    expect(tree.root.findAllByType(Pressable)).toHaveLength(0);
+    expect(tree.root.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
     act(() => tree.update(<VideoTile onPlay={jest.fn()} />));
     expect(frame()).toEqual(pendingFrame);
     expect(tree.root.findAllByType(Text)).toHaveLength(0);
-    expect(tree.root.findByType(Pressable).props.accessibilityLabel).toBe('openGeneratedVideo');
+    expect(tree.root.findByProps({ accessibilityRole: 'button' }).props.accessibilityLabel).toBe(
+        'openGeneratedVideo',
+    );
 });
 
 it('opens an uploaded image directly in the viewer at the pinned version', async () => {
@@ -185,10 +185,8 @@ it('opens an uploaded image directly in the viewer at the pinned version', async
         tree = create(<ArtifactMedia artifact={artifact} threadId="child" onDismiss={onDismiss} />);
     });
     expect(tree.root.findByType(Modal).props.visible).toBe(true);
-    const close = tree.root
-        .findAllByType(Pressable)
-        .find((node) => node.props.accessibilityLabel === 'dismiss');
-    act(() => close!.props.onPress());
+    const close = tree.root.findByProps({ accessibilityLabel: 'dismiss' });
+    act(() => close.props.onPress());
     expect(onDismiss).toHaveBeenCalledTimes(1);
 });
 
@@ -200,10 +198,8 @@ it('downloads a pinned video only on play and closes it if access is revoked', a
         tree = create(clip());
     });
     expect(pioneerClient.artifactDownload).not.toHaveBeenCalled();
-    const play = tree.root
-        .findAllByType(Pressable)
-        .find((node) => node.props.accessibilityLabel === 'openGeneratedVideo');
-    await act(async () => play!.props.onPress());
+    const play = tree.root.findByProps({ accessibilityLabel: 'openGeneratedVideo' });
+    await act(async () => play.props.onPress());
     expect(pioneerClient.artifactDownload).toHaveBeenCalledWith(
         expect.objectContaining({ thread_id: 'parent', artifact_id: 'asset', version_id: 'pin' }),
     );

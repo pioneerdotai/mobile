@@ -62,7 +62,8 @@ import { useGateway } from '@/hooks/use-gateway';
 import { useThreadTimelineBlocksQuery } from '@/hooks/use-thread-timeline-blocks-query';
 import { composerSubmissionPlanForProvider } from '@/services/providers/cli-runtime';
 import { speechSelection } from '@/services/providers/model-selector';
-import { useThreadPresentation } from '@/hooks/use-thread-presentation';
+import { useTimelineSelector } from '@/hooks/use-timeline-selector';
+import { timelineIndex } from '@/client/timeline-index';
 import { projectAgentActionCapabilities } from '@/services/threads/agent-capabilities';
 import type { TimelineRow } from '@/services/threads/conversation/timeline';
 import {
@@ -549,8 +550,9 @@ const ThreadScreen = ({
             focused && connected && !isLiveDraftThread && Boolean(visibleSnapshot?.domain_revision),
     });
     const { refetch: refetchThreadTimelineBlocks } = threadTimelineBlocksQuery;
-    const { rows: renderedTimelineRowsForVoice } = useThreadPresentation(visibleThreadId);
-    const hasNativeTimelineRows = renderedTimelineRowsForVoice.length > 0;
+    const hasNativeTimelineRows = useTimelineSelector(visibleThreadId, (snapshot) =>
+        Boolean(timelineIndex(snapshot)?.ids.length ?? snapshot?.rows.length),
+    );
     const voiceOperation =
         composerPublication?.operation?.kind === 'voice' ? composerPublication.operation : null;
     const voiceCommitPendingTurnId = voiceOperation?.voice_committing
@@ -566,15 +568,12 @@ const ThreadScreen = ({
             : voiceResult?.action === 'show_finalize_error'
               ? voiceResult.error?.message || t('voiceTranscriptionFailed')
               : null;
-    const voiceCommitUserMessageVisible = useMemo(() => {
-        if (!voiceCommitPendingTurnId) {
-            return false;
-        }
-
-        return renderedTimelineRowsForVoice.some(
-            (row) => row.type === 'user-message' && row.turnId === voiceCommitPendingTurnId,
-        );
-    }, [renderedTimelineRowsForVoice, voiceCommitPendingTurnId]);
+    const voiceCommitUserMessageVisible = useTimelineSelector(visibleThreadId, (snapshot) =>
+        Boolean(
+            voiceCommitPendingTurnId &&
+            timelineIndex(snapshot)?.hasUserMessage(voiceCommitPendingTurnId),
+        ),
+    );
     const voiceCommitProcessing = Boolean(
         voiceCommitPendingTurnId && !voiceCommitUserMessageVisible,
     );

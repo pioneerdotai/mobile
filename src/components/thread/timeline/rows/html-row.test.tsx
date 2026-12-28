@@ -22,6 +22,7 @@ jest.mock('react-native', () => {
         View: {
             enumerable: true,
             value: React.forwardRef(function MeasuredView(props: object, ref) {
+                'use no memo';
                 React.useImperativeHandle(ref, () => ({ measureInWindow }));
                 return React.createElement(native.View, props);
             }),
@@ -41,6 +42,14 @@ jest.mock('@/client/thread-capabilities', () => ({
 }));
 jest.mock('@legendapp/list/react-native', () => ({ useViewabilityAmount: jest.fn() }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('@/components/feedback/spinner', () => () => null);
+jest.mock('lucide-react-native', () => ({
+    ChevronDown: () => null,
+    ChevronUp: () => null,
+    MessageCircle: () => null,
+}));
+jest.mock('./generated-media-row', () => ({ ArtifactMedia: () => null }));
+jest.mock('./timeline-copy-button', () => ({ TimelineCopyButton: () => null }));
 jest.mock('./markdown-content', () => {
     const React = jest.requireActual<typeof import('react')>('react');
     const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
@@ -50,6 +59,7 @@ jest.mock('./markdown-content', () => {
     };
 });
 jest.mock('@/services/telemetry/turn-startup', () => ({
+    configureTurnStartupRecorder: jest.fn(),
     observeTurnStartupPresentation: jest.fn(),
 }));
 jest.mock('react-native-unistyles', () => ({
@@ -71,19 +81,20 @@ jest.mock('react-native-webview', () => {
     return {
         __esModule: true,
         default: React.forwardRef(function MockWebView(props: object, ref) {
+            'use no memo';
             React.useImperativeHandle(ref, () => ({ injectJavaScript: jest.fn() }));
             return React.createElement(View, { ...props, testID: 'html-renderer' });
         }),
     };
 });
 jest.mock('expo-file-system', () => {
-    const read = jest.fn<(path: string) => Promise<string>>();
+    const read = jest.fn<(mockPath: string) => Promise<string>>();
     return {
         read,
         File: class {
-            constructor(private path: string) {}
+            constructor(private mockPath: string) {}
             text() {
-                return read(this.path);
+                return read(this.mockPath);
             }
         },
     };
@@ -115,6 +126,12 @@ jest.mock('@/client/mobile-client-binding', () => {
         }) => {
             const intent = request.intent.intent;
             if (intent.kind === 'begin_action') {
+                // Client replaces a previous generation for the same target.
+                payload.actions = payload.actions.filter(
+                    ({ identity }) =>
+                        identity.artifact_id !== intent.artifact_id ||
+                        identity.version_id !== intent.version_id,
+                );
                 payload.actions.push({
                     identity: {
                         thread_id: intent.thread_id!,
@@ -409,6 +426,7 @@ it('prepares verified inline source through artifactDownload, preserves exact me
         await scroll(0, 700);
         expect(binding.payload.actions).toHaveLength(1);
         expect(binding.payload.actions[0].state).toBe('resolving');
+        const cancelled = binding.payload.actions[0];
         // The row still intersects, but its individual document has left the screen.
         await scroll(700, 700);
         expect(binding.payload.actions[0].state).toBe('cancelled');
@@ -421,8 +439,11 @@ it('prepares verified inline source through artifactDownload, preserves exact me
         expect(root!.root.findAllByProps({ testID: 'html-renderer' })).toHaveLength(0);
         // Return admits a new download; the cancelled result cannot publish late.
         await scroll(0, 700);
-        expect(binding.payload.actions).toHaveLength(2);
-        expect(binding.payload.actions[1].state).toBe('completed');
+        expect(binding.payload.actions).toHaveLength(1);
+        const returnedAction = binding.payload.actions[0];
+        expect(returnedAction.identity.generation).toBeGreaterThan(cancelled.identity.generation);
+        expect(cancelled.state).toBe('cancelled');
+        expect(returnedAction.state).toBe('completed');
         const renderer = root!.root.findAllByProps({ testID: 'html-renderer' })[0];
         expect(renderer.props.source.html.endsWith(source)).toBe(true);
         const rendererProps = renderer.props;
@@ -487,7 +508,7 @@ it('prepares verified inline source through artifactDownload, preserves exact me
         expect(returned.props.style.height).toBe(100000);
         expect(returned.props.source.html.endsWith(source)).toBe(true);
         expect(returned.props.source.html).not.toBe(rendererProps.source.html);
-        expect(binding.payload.actions).toHaveLength(2);
+        expect(binding.payload.actions).toEqual([returnedAction]);
         expect(sheet).not.toHaveBeenCalled();
     } finally {
         AppState.currentState = previousState;

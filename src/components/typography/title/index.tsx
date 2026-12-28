@@ -29,6 +29,8 @@ const styles = StyleSheet.create((theme) => ({
                 },
                 h7: {
                     ...theme.fontSize.sm,
+                    fontWeight: theme.fontWeight.medium.fontWeight,
+                    opacity: 0.6,
                 },
                 h8: {
                     ...theme.fontSize.xs,

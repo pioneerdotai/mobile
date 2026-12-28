@@ -96,7 +96,12 @@ async function mount(initialRows: TimelineRow[], topInset = 0) {
                     style?.top > 1_000_000
                 );
             })[0];
-            return StyleSheet.flatten(anchor.props.style).top as number;
+            // LegendList's native anchor moves via translateY on iOS and Android.
+            const style = StyleSheet.flatten(anchor.props.style);
+            const translation = style.transform?.find(
+                (transform: { translateY?: number }) => transform.translateY !== undefined,
+            );
+            return (style.top as number) + (translation?.translateY ?? 0);
         },
         nativeItem(key: string) {
             let node = tree.root.findAll(

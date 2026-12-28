@@ -1,4 +1,6 @@
 import { observeTurnStartupReceived } from '@/services/telemetry/turn-startup';
+import { TimelineIndex, timelineIndex } from './timeline-index';
+import type { TimelineSnapshot } from './generated/timeline_snapshot';
 import type { ClientEffectPlan } from './generated/client_effect_plan';
 import type {
     ClientProcessChangeBatchDto,
@@ -204,30 +206,67 @@ const memoizeRows = (
     return { payload: rewritten ? next : payload, rows };
 };
 
-type TimelineValue = { revision: number; generation: number; rows: MobileClientRow[] };
+// A full timeline already has an ID index, so it does not need the generic
+// memoization map keyed by serialized [field, id, revision] tuples.
+const memoizeTimeline = (payload: unknown, previousPayload: unknown) => {
+    if (timelineIndex(payload)) return payload;
+    const snapshot = payload as TimelineSnapshot | null;
+    if (!Array.isArray(snapshot?.rows) || !snapshot.rows.every(isMobileClientRow)) return payload;
+    const previous = timelineIndex(previousPayload);
+    const rows = snapshot.rows.map((row) => {
+        const old = previous?.get(row.id);
+        return old?.revision === row.revision ? old : row;
+    });
+    if (
+        previous &&
+        previous.ids.length === rows.length &&
+        rows.every((row, i) => previous.ids[i] === row.id && previous.get(row.id) === row)
+    ) {
+        const { rows: _rows, ...header } = snapshot;
+        return previous.attach(freezeSnapshotValue(header));
+    }
+    const next = { ...snapshot, rows };
+    TimelineIndex.register(next);
+    return next;
+};
 
 // Transport replacement semantics only: every row value and revision comes from Client.
-const timelineReplacementRows = (
+const applyTimelineDelta = (
     previous: unknown,
     snapshot: ClientScopedSnapshotDto,
     delta: TimelineChangeSet,
-): MobileClientRow[] | null => {
-    const current = previous as TimelineValue | null | undefined;
-    const header = snapshot.payload as Omit<TimelineValue, 'rows'> | null;
+): object | null => {
+    const index = timelineIndex(previous);
+    const current = previous as TimelineSnapshot | null | undefined;
+    const header = snapshot.payload as Omit<TimelineSnapshot, 'rows'> | null;
     if (
         !current ||
         !header ||
+        current.thread_id !== delta.thread_id ||
+        header.thread_id !== delta.thread_id ||
         current.revision !== delta.from_revision ||
         current.generation !== delta.generation ||
         header.generation !== delta.generation ||
         header.revision !== delta.to_revision ||
         snapshot.revisions.scoped !== delta.to_revision ||
         delta.to_revision <= delta.from_revision ||
-        !Array.isArray(current.rows)
+        !index ||
+        !Array.isArray(delta.inserted) ||
+        !Array.isArray(delta.removed) ||
+        !Array.isArray(delta.replaced) ||
+        !delta.replaced.every(isMobileClientRow)
     )
         return null;
+    if (delta.order == null) {
+        if (delta.inserted.length || delta.removed.length) return null;
+        const next = index.replace(delta.replaced);
+        if (!next) return null;
+        for (const row of delta.replaced) freezeSnapshotValue(row);
+        return next.attach(freezeSnapshotValue(header));
+    }
+
+    if (!Array.isArray(delta.order)) return null;
     const rows = new Map(current.rows.map((row) => [row.id, row]));
-    if (rows.size !== current.rows.length) return null;
     const touched = new Set<string>();
     for (const id of delta.removed) {
         if (touched.has(id) || !rows.delete(id)) return null;
@@ -240,25 +279,18 @@ const timelineReplacementRows = (
     }
     for (const row of delta.replaced) {
         const previous = rows.get(row.id);
-        if (
-            !isMobileClientRow(row) ||
-            touched.has(row.id) ||
-            !previous ||
-            row.revision <= previous.revision
-        )
-            return null;
+        if (touched.has(row.id) || !previous || row.revision <= previous.revision) return null;
         touched.add(row.id);
         rows.set(row.id, row);
     }
-    if (!delta.order && (delta.inserted.length || delta.removed.length)) return null;
-    const order = delta.order ?? current.rows.map((row) => row.id);
+    const order = delta.order;
     if (
         new Set(order).size !== rows.size ||
         order.length !== rows.size ||
         order.some((id) => !rows.has(id))
     )
         return null;
-    return order.map((id) => rows.get(id)!);
+    return { ...header, rows: order.map((id) => rows.get(id)!) };
 };
 
 let processBridge: MobileClientBridge | null = null;
@@ -530,17 +562,13 @@ export class MobileClientBinding {
                             : undefined;
                     if (delta && !batch.resnapshot) {
                         if ((state.lastAppliedSequence ?? 0) >= snapshot.sequence) continue;
-                        const rows = timelineReplacementRows(
+                        const payload = applyTimelineDelta(
                             state.snapshot?.payload,
                             snapshot,
                             delta,
                         );
-                        if (rows) {
-                            this.#applySnapshot(
-                                state,
-                                { ...snapshot, payload: { ...(snapshot.payload as object), rows } },
-                                false,
-                            );
+                        if (payload) {
+                            this.#applySnapshot(state, { ...snapshot, payload }, false);
                         } else {
                             const fresh = this.#bridge.resnapshot(
                                 state.scope,
@@ -1047,16 +1075,21 @@ export class MobileClientBinding {
         const previousGeneration = (state.snapshot?.payload as { generation?: number } | null)
             ?.generation;
         const incomingGeneration = (snapshot.payload as { generation?: number } | null)?.generation;
-        const memoized = memoizeRows(
-            snapshot.payload,
-            previousGeneration === incomingGeneration ? state.rows : new Map(),
-            previousGeneration === incomingGeneration ? state.snapshot?.payload : null,
-        );
-        state.rows = memoized.rows;
-        state.snapshot = freezeSnapshotValue({
-            ...snapshot,
-            payload: memoized.payload,
-        });
+        const sameGeneration = previousGeneration === incomingGeneration;
+        const previous = sameGeneration ? state.snapshot?.payload : null;
+        let payload = snapshot.payload;
+        if (state.scope.kind === 'timeline') {
+            payload = memoizeTimeline(payload, previous);
+        } else {
+            const memoized = memoizeRows(
+                payload,
+                sameGeneration ? state.rows : new Map(),
+                previous,
+            );
+            state.rows = memoized.rows;
+            payload = memoized.payload;
+        }
+        state.snapshot = freezeSnapshotValue({ ...snapshot, payload });
         if (notify) {
             this.#notify([...state.listeners]);
         }

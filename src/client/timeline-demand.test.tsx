@@ -119,14 +119,17 @@ describe('timeline semantic binding lifecycle', () => {
             enabled,
             revision = 1,
             reordered = false,
+            generation = 1,
         }: {
             enabled: boolean;
             revision?: number;
             reordered?: boolean;
+            generation?: number;
         }) {
             publish = useTimelineDemand(
                 {
                     thread_id: 'answer-thread',
+                    generation,
                     source_revision: revision,
                     rows: (reordered ? ['later', 'answer'] : ['answer', 'later']).map((id) => ({
                         id,
@@ -174,6 +177,16 @@ describe('timeline semantic binding lifecycle', () => {
         expect(dispatch.mock.calls.at(-1)![0].intent).toMatchObject({
             kind: 'timeline',
             intent: { kind: 'update', demand: { viewed_row_ids: ['answer'], source_revision: 3 } },
+        });
+        await act(async () => {
+            tree.update(<Probe enabled revision={4} reordered generation={2} />);
+        });
+        expect(dispatch.mock.calls.at(-1)![0].intent).toMatchObject({
+            kind: 'timeline',
+            intent: {
+                kind: 'update',
+                demand: { viewed_row_ids: [], viewed_through_turn_id: null, source_revision: 4 },
+            },
         });
         await act(async () => {
             tree.update(<Probe enabled={false} revision={3} reordered />);

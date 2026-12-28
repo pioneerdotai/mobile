@@ -6,6 +6,8 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ExpoRoot, router, usePathname } from 'expo-router';
 import { ActionsButton } from '@/components/buttons/actions';
+import { BackButton } from '@/components/buttons/back';
+import { CollapseButton } from '@/components/buttons/collapse';
 import { ThreadCallButton } from '@/components/calls';
 import ThreadRoute from '@/routes/thread/[threadId]';
 import InboxThreadRoute from '@/routes/inbox/thread/[threadId]';
@@ -21,6 +23,7 @@ import SettingsLayout from '@/routes/settings/_layout';
 import ModelSelectorLayout from '@/routes/model-selector/_layout';
 import InboxLayout from '@/routes/inbox/_layout';
 import ThreadStackLayout from '@/routes/thread/_layout';
+import ChildThreadRoute from '@/routes/thread/child/[threadId]';
 
 jest.mock('react-native-unistyles', () => ({
     useUnistyles: () => ({
@@ -50,7 +53,10 @@ jest.mock('@/screens/home/hooks', () => ({ useHomeTab: () => ({ name: 'index' })
 jest.mock('@/components/buttons/back', () => ({ BackButton: () => null }));
 jest.mock('@/components/buttons/collapse', () => ({ CollapseButton: () => null }));
 
-jest.mock('@/client/navigation', () => ({}));
+jest.mock('@/client/navigation', () => ({
+    navigationSnapshot: () => null,
+    dispatchNavigation: jest.fn(),
+}));
 jest.mock('@/components/buttons/actions', () => ({ ActionsButton: () => null }));
 jest.mock('@/components/calls', () => ({
     useCallBanner: () => false,
@@ -97,6 +103,7 @@ const layouts: Record<string, React.ComponentType> = {
     './invite/_layout.tsx': InviteLayout,
     './settings/_layout.tsx': SettingsLayout,
     './thread/[threadId].tsx': ThreadRoute,
+    './thread/child/[threadId].tsx': ChildThreadRoute,
     './inbox/thread/[threadId].tsx': InboxThreadRoute,
 };
 const files = readdirSync(join(__dirname, '../routes'), { recursive: true, encoding: 'utf8' })
@@ -190,6 +197,30 @@ test('a thread enters from below and its child pops back to the same parent', as
     expect(currentPath()).toBe('/thread/example');
     await act(async () => router.back());
     expect(currentPath()).toBe('/');
+});
+
+test('child back and parent collapse are guarded against iOS header scroll-to-top', async () => {
+    await act(async () => router.push('/thread/example'));
+    await act(async () => router.push('/thread/child/child?parentThreadId=example'));
+
+    for (const [Button, path] of [
+        [BackButton, '/thread/example'],
+        [CollapseButton, '/'],
+    ] as const) {
+        const left = nativeNodes('RNSScreenStackHeaderSubview')
+            .filter((node) => node.props.type === 'left')
+            .at(-1)!;
+        const button = left.findByType(Button);
+        const guards = left.findAll((node) => String(node.type) === 'RNSScrollToTopGuard');
+        if (Platform.OS === 'ios') {
+            expect(guards).toHaveLength(1);
+            expect(guards[0].findByType(Button)).toBe(button);
+        } else {
+            expect(guards).toHaveLength(0);
+        }
+        await act(async () => button.props.onPressHandler());
+        expect(currentPath()).toBe(path);
+    }
 });
 
 test('inbox retains its own thread and member history', async () => {

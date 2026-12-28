@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { mobileClientBinding } from '@/client/mobile-client-binding';
 import type { TimelineSnapshot } from '@/client/generated/timeline_snapshot';
-import { useThreadPresentation } from './use-thread-presentation';
+import { useTimelineSelector } from './use-timeline-selector';
 
 /** Client owns paging; the shell observes completion for its refresh control. */
 export const useThreadTimelineBlocksQuery = ({
@@ -11,7 +11,11 @@ export const useThreadTimelineBlocksQuery = ({
     threadId: string | null;
     enabled: boolean;
 }) => {
-    const { snapshot } = useThreadPresentation(threadId);
+    const hasLoadedPage = useTimelineSelector(
+        threadId,
+        (snapshot) => snapshot?.has_loaded_page ?? false,
+    );
+    const status = useTimelineSelector(threadId, (snapshot) => snapshot?.status);
     const initialRequest = useRef<string | null>(null);
     const pending = useRef(new Set<() => void>());
     const refetch = useCallback(async () => {
@@ -53,22 +57,21 @@ export const useThreadTimelineBlocksQuery = ({
     useEffect(() => {
         if (enabled && threadId && initialRequest.current !== threadId) {
             initialRequest.current = threadId;
-            if (!snapshot?.has_loaded_page) void refetch();
+            if (!hasLoadedPage) void refetch();
         }
-    }, [enabled, threadId, snapshot?.has_loaded_page, refetch]);
+    }, [enabled, threadId, hasLoadedPage, refetch]);
     useEffect(() => {
         const waits = pending.current;
         return () => {
             for (const finish of [...waits]) finish();
         };
     }, [threadId]);
-    const status = snapshot?.status;
     const error =
         status && typeof status === 'object' && 'Failed' in status
             ? new Error(status.Failed.message)
             : null;
     const isLoading =
-        !snapshot?.has_loaded_page &&
+        !hasLoadedPage &&
         (!status || status === 'Idle' || (typeof status === 'object' && 'Loading' in status));
-    return { refetch, error, isLoading, hasLoadedPage: snapshot?.has_loaded_page ?? false };
+    return { refetch, error, isLoading, hasLoadedPage };
 };

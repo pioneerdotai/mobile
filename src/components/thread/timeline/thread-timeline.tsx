@@ -6,7 +6,7 @@ import { HtmlViewportContext } from './html-viewport';
 import type { PioneerAvatar } from '@/client/generated/thread_tree_publication';
 import { useTimelineDemand } from '@/client/timeline-demand';
 import { mobileClientBinding } from '@/client/mobile-client-binding';
-import { useThreadPresentation } from '@/hooks/use-thread-presentation';
+import { useThreadPresentation, useThreadRow } from '@/hooks/use-thread-presentation';
 import {
     forwardRef,
     useCallback,
@@ -61,7 +61,11 @@ import { TIMELINE_SCROLL_BEHAVIOR, useTimelineScroll } from './use-timeline-scro
 import { withMediaPlaceholders } from './timeline-media';
 import { MediaSkeleton } from './rows/media-frame';
 import { timelineRowsAreEqual } from './timeline-row-equality';
-import { viewedThroughLatestUserTurn, viewedTimelineRowIds } from './read-viewability';
+import {
+    latestUserMessageIndex,
+    viewedThroughLatestUserTurn,
+    viewedTimelineRowIds,
+} from './read-viewability';
 import { VStack } from '@/components/primitives/vstack';
 import {
     mobileArtifactActionKey,
@@ -196,7 +200,6 @@ const ThreadTimelineContent = ({
     const [messageActionsTarget, setMessageActionsTarget] = useState<MessageActionsTarget | null>(
         null,
     );
-    const [timelineNowMs, setTimelineNowMs] = useState(() => Date.now());
     const internalTimelineRef = useRef<LegendListRef | null>(null);
     const htmlViewportView = useRef<ViewInstance>(null);
     const htmlMeasurements = useRef(new Set<(top: number, height: number) => void>());
@@ -269,9 +272,11 @@ const ThreadTimelineContent = ({
         [expandedRows],
     );
 
-    const { rows: publishedRows, snapshot: timelineSnapshot } = useThreadPresentation(
-        conversation.thread_id,
-    );
+    const {
+        layoutRows: publishedRows,
+        groups,
+        snapshot: timelineSnapshot,
+    } = useThreadPresentation(conversation.thread_id);
     const publishTimelineDemand = useTimelineDemand(
         timelineSnapshot,
         presentationActive && connected,
@@ -281,7 +286,7 @@ const ThreadTimelineContent = ({
         publishedRows,
         internalTimelineRef,
     );
-    const displayRows = useMemo(
+    const rows = useMemo(
         () =>
             withMediaPlaceholders(
                 publishedRows,
@@ -290,28 +295,15 @@ const ThreadTimelineContent = ({
             ),
         [publishedRows, conversation.thread, presentationContext?.taskChildThread],
     );
-    const hasLiveTimelineItems = useMemo(
-        () =>
-            displayRows.some(
-                (row) =>
-                    !row.mediaPlaceholder &&
-                    (row.type === 'running' || timelineRowIsStreaming(row)),
-            ),
-        [displayRows],
-    );
-    const rows = useMemo(
-        () => hydrateRunningRowsElapsed(displayRows, timelineNowMs),
-        [displayRows, timelineNowMs],
-    );
     const timelineGrouping = useMemo(
         () =>
             TimelineGroupingIndex.fromSnapshot(
                 rows,
-                timelineSnapshot?.groups ?? [],
+                groups,
                 currentPrincipalId,
                 presentationContext,
             ),
-        [currentPrincipalId, presentationContext, rows, timelineSnapshot?.groups],
+        [currentPrincipalId, presentationContext, rows, groups],
     );
     const updateVisibleAvatarGroups = useCallback(
         (visibleIndices: number[]) => {
@@ -354,20 +346,6 @@ const ThreadTimelineContent = ({
             });
     }, [conversation.thread_id, expandedKeys, expandedRows, presentationActive]);
 
-    useEffect(() => {
-        if (!hasLiveTimelineItems) {
-            return;
-        }
-
-        const timer = setInterval(() => {
-            setTimelineNowMs(Date.now());
-        }, 1_000);
-
-        return () => {
-            clearInterval(timer);
-        };
-    }, [hasLiveTimelineItems]);
-
     const handleRefresh = useCallback(async () => {
         setRefreshing(true);
         try {
@@ -377,10 +355,11 @@ const ThreadTimelineContent = ({
         }
     }, [onRefresh]);
 
+    const { consumeScroll } = publishTimelineDemand;
     const toggleExpandedRow = useCallback(
         (row: TimelineRow) => {
             const expanded = !(expandedRows[row.key] ?? defaultTimelineRowExpanded(row));
-            publishTimelineDemand.consumeScroll(timelineScroll.scrollGeneration());
+            consumeScroll(timelineScroll.scrollGeneration());
             timelineScroll.prepareExpansion(
                 row,
                 expanded,
@@ -389,7 +368,7 @@ const ThreadTimelineContent = ({
             );
             setExpandedRows((current) => ({ ...current, [row.key]: expanded }));
         },
-        [expandedRows, publishedRows, timelineScroll, publishTimelineDemand],
+        [expandedRows, publishedRows, timelineScroll, consumeScroll],
     );
 
     const listExtraData = useMemo(
@@ -443,24 +422,13 @@ const ThreadTimelineContent = ({
                 threadId={conversation.thread_id ?? ''}
                 rowLayout={timelineGrouping.rowLayout(index)}
                 avatarSource={timelineGrouping.avatarGroupAt(index)?.source ?? null}
-                expanded={expandedRows[item.key] ?? defaultTimelineRowExpanded(item)}
+                expanded={expandedRows[item.key]}
                 mcpServerIdByName={mcpServerIdByName}
                 artifactWorkspaceId={artifactWorkspaceId}
                 onOpenArtifact={onOpenArtifact}
                 onOpenThreadFile={onOpenThreadFile}
                 onShareArtifact={onShareArtifact}
                 onCancelArtifactDownload={onCancelArtifactDownload}
-                artifactActionState={
-                    item.type === 'artifact'
-                        ? artifactActionStateByKey?.[
-                              mobileArtifactActionKey(
-                                  artifactWorkspaceId ?? '',
-                                  item.artifactId,
-                                  null,
-                              )
-                          ]
-                        : undefined
-                }
                 artifactActionStateByKey={artifactActionStateByKey}
                 currentPrincipalId={currentPrincipalId}
                 canReviewTasks={canReviewTasks}
@@ -473,7 +441,7 @@ const ThreadTimelineContent = ({
                 onOpenMcpServer={onOpenMcpServer}
                 onOpenTaskThread={onOpenTaskThread}
                 onOpenWorkflowSource={openWorkflowSource}
-                onToggleExpanded={() => toggleExpandedRow(item)}
+                onToggleExpanded={toggleExpandedRow}
             />
         ),
         [
@@ -514,6 +482,7 @@ const ThreadTimelineContent = ({
         },
         [timelineGrouping],
     );
+    const latestUserIndex = useMemo(() => latestUserMessageIndex(rows), [rows]);
     const handleViewableItemsChanged = useCallback<
         NonNullable<OnViewableItemsChanged<TimelineRow>>
     >(
@@ -522,10 +491,14 @@ const ThreadTimelineContent = ({
                 .map((token) => token.index)
                 .filter((index) => index >= 0 && index < rows.length);
             updateVisibleAvatarGroups(visibleIndices);
-            const viewedThroughTurnId = viewedThroughLatestUserTurn(rows, visibleIndices);
+            const latest = rows[latestUserIndex];
+            const viewedThroughTurnId = viewedThroughLatestUserTurn(
+                rows,
+                visibleIndices,
+                latestUserIndex,
+            );
             const indices = visibleIndices.length ? visibleIndices : [info.start, info.end];
             const rowIds = indices.flatMap((index) => (rows[index] ? [rows[index].key] : []));
-            const latest = [...rows].reverse().find((row) => row.type === 'user-message');
             publishTimelineDemand.update(
                 rowIds,
                 latest?.type === 'user-message' ? latest.turnId : null,
@@ -534,7 +507,7 @@ const ThreadTimelineContent = ({
                 viewedTimelineRowIds(rows, visibleIndices),
             );
         },
-        [publishTimelineDemand, rows, timelineScroll, updateVisibleAvatarGroups],
+        [latestUserIndex, publishTimelineDemand, rows, timelineScroll, updateVisibleAvatarGroups],
     );
 
     return (
@@ -675,7 +648,7 @@ const TimelineEmptyOverlay = ({
 };
 
 const TimelineRowContainer = ({
-    row,
+    row: layoutRow,
     threadId,
     rowLayout,
     avatarSource,
@@ -686,7 +659,6 @@ const TimelineRowContainer = ({
     onOpenThreadFile,
     onShareArtifact,
     onCancelArtifactDownload,
-    artifactActionState,
     artifactActionStateByKey,
     currentPrincipalId,
     canReviewTasks,
@@ -705,7 +677,7 @@ const TimelineRowContainer = ({
     threadId: string;
     rowLayout: TimelineRowLayout;
     avatarSource: TimelineAvatarSource | null;
-    expanded: boolean;
+    expanded?: boolean;
     mcpServerIdByName: Readonly<Record<string, string>>;
     artifactWorkspaceId?: string | null;
     onOpenArtifact?: OpenTimelineArtifact;
@@ -716,7 +688,6 @@ const TimelineRowContainer = ({
         versionId: string | null,
         operationId: string,
     ) => void;
-    artifactActionState?: MobileArtifactActionState;
     artifactActionStateByKey?: Readonly<Record<string, MobileArtifactActionState>>;
     currentPrincipalId?: string | null;
     canReviewTasks: boolean;
@@ -729,9 +700,10 @@ const TimelineRowContainer = ({
     onOpenMcpServer?: (serverId: string) => void;
     onOpenTaskThread?: (row: Extract<TimelineRow, { type: 'task-anchor' }>) => void;
     onOpenWorkflowSource: (itemId: string) => boolean;
-    onToggleExpanded: () => void;
+    onToggleExpanded: (row: TimelineRow) => void;
 }) => {
     const { t } = useTranslation('threads');
+    const row = useElapsedRow(useThreadRow(threadId, layoutRow));
     const isAgentGroup = rowLayout.groupKind === 'agent';
     const agentAuthor = avatarSource?.kind === 'agent' ? avatarSource.author : null;
     const agentAuthorPresentation = timelineAgentAuthorPresentation(agentAuthor);
@@ -768,7 +740,7 @@ const TimelineRowContainer = ({
                 row={row}
                 threadId={threadId}
                 compactTopSpacing={rowLayout.compactTopSpacing}
-                expanded={expanded}
+                expanded={expanded ?? defaultTimelineRowExpanded(row)}
                 mcpServerIdByName={mcpServerIdByName}
                 artifactWorkspaceId={artifactWorkspaceId}
                 onOpenArtifact={onOpenArtifact}
@@ -784,11 +756,21 @@ const TimelineRowContainer = ({
                 presentationContext={presentationContext}
                 messageActionsRowKey={messageActionsRowKey}
                 onOpenMessageActions={onOpenMessageActions}
-                artifactActionState={artifactActionState}
+                artifactActionState={
+                    row.type === 'artifact'
+                        ? artifactActionStateByKey?.[
+                              mobileArtifactActionKey(
+                                  artifactWorkspaceId ?? '',
+                                  row.artifactId,
+                                  null,
+                              )
+                          ]
+                        : undefined
+                }
                 onOpenMcpServer={onOpenMcpServer}
                 onOpenTaskThread={onOpenTaskThread}
                 onOpenWorkflowSource={onOpenWorkflowSource}
-                onToggleExpanded={onToggleExpanded}
+                onToggleExpanded={() => onToggleExpanded(row)}
             />
         </Box>
     );
@@ -997,18 +979,21 @@ const timelineRowIsStreaming = (row: TimelineRow): row is StreamingTimelineRow =
     }
 };
 
-const hydrateRunningRowsElapsed = (rows: readonly TimelineRow[], nowMs: number): TimelineRow[] =>
-    rows.map((row) => {
-        if (row.mediaPlaceholder || (row.type !== 'running' && !timelineRowIsStreaming(row))) {
-            return row;
-        }
-
-        const startedAtUnixMs = row.startedAtUnixMs ?? null;
-        const elapsedMs = Math.max(0, nowMs - (startedAtUnixMs ?? nowMs));
-        const elapsedLabel = elapsedMs >= 1_000 ? formatElapsedMs(elapsedMs) : null;
-
-        return row.elapsedLabel === elapsedLabel ? row : { ...row, elapsedLabel };
-    });
+// Only mounted live cells tick. A timer must not invalidate the list or avatar layout.
+const useElapsedRow = (row: TimelineRow): TimelineRow => {
+    const live = !row.mediaPlaceholder && (row.type === 'running' || timelineRowIsStreaming(row));
+    const started = live ? row.startedAtUnixMs : null;
+    const [tick, setTick] = useState(() => ({ started, now: Date.now() }));
+    useEffect(() => {
+        if (started == null) return;
+        const timer = setInterval(() => setTick({ started, now: Date.now() }), 1000);
+        return () => clearInterval(timer);
+    }, [started]);
+    if (!live || tick.started !== started) return row;
+    const elapsed = started == null ? 0 : tick.now - started;
+    const elapsedLabel = elapsed >= 1000 ? formatElapsedMs(elapsed) : null;
+    return row.elapsedLabel === elapsedLabel ? row : { ...row, elapsedLabel };
+};
 
 const styles = StyleSheet.create((theme) => ({
     timelineRoot: {

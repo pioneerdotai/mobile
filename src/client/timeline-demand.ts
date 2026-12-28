@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { timelineIndex } from './timeline-index';
 import { mobileClientBinding } from './mobile-client-binding';
 import type { TimelineSnapshot } from './generated/timeline_snapshot';
 
@@ -10,11 +11,16 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
     const foreground = useRef(AppState.currentState === 'active');
     const lease = useRef<{ threadId: string; generation: number } | null>(null);
     const [appState, setAppState] = useState(AppState.currentState);
+    const rowOrder = useMemo(
+        () => timelineIndex(snapshot)?.ids ?? snapshot?.rows?.map((row) => row.id) ?? [],
+        [snapshot],
+    );
     const visible = useRef({
         threadId: snapshot?.thread_id,
         rowIds: [] as string[],
         viewedRowIds: [] as string[],
-        rowOrder: [] as string[],
+        rowOrder: [] as readonly string[],
+        generation: snapshot?.generation,
         latest: null as string | null,
         viewed: null as string | null,
         scrollGeneration: 0,
@@ -58,14 +64,19 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
         if (input.threadId !== snapshot.thread_id) return;
         // Completion can move a late answer behind newer Turns. Old geometry
         // cannot acknowledge it until the list reports viewability again.
-        const rowOrder = snapshot.rows?.map((row) => row.id) ?? [];
-        const lastViewedIndex = input.viewedRowIds.reduce(
-            (last, id) => Math.max(last, input.rowOrder.indexOf(id)),
-            -1,
-        );
-        const viewabilityIsCurrent = input.rowOrder
-            .slice(0, lastViewedIndex + 1)
-            .every((id, index) => id === rowOrder[index]);
+        let viewabilityIsCurrent = input.generation === snapshot.generation;
+        if (viewabilityIsCurrent && input.rowOrder !== rowOrder) {
+            const lastViewedIndex = input.viewedRowIds.reduce(
+                (last, id) => Math.max(last, input.rowOrder.indexOf(id)),
+                -1,
+            );
+            for (let i = 0; i <= lastViewedIndex; i++) {
+                if (input.rowOrder[i] !== rowOrder[i]) {
+                    viewabilityIsCurrent = false;
+                    break;
+                }
+            }
+        }
         mobileClientBinding.dispatch({
             schema_version: 1,
             intent: {
@@ -94,7 +105,7 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
                 },
             },
         });
-    }, [active, snapshot, consumer]);
+    }, [active, snapshot, consumer, rowOrder]);
     const threadId = snapshot?.thread_id;
     useEffect(() => {
         if (!active || !threadId) return;
@@ -116,14 +127,15 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
                 threadId: snapshot?.thread_id,
                 rowIds,
                 viewedRowIds,
-                rowOrder: snapshot?.rows?.map((row) => row.id) ?? [],
+                rowOrder,
+                generation: snapshot?.generation,
                 latest,
                 viewed,
                 scrollGeneration,
             };
             publish();
         },
-        [publish, snapshot?.thread_id, snapshot?.rows],
+        [publish, snapshot?.thread_id, snapshot?.generation, rowOrder],
     );
     const consumeScroll = useCallback(
         (scrollGeneration: number) => {

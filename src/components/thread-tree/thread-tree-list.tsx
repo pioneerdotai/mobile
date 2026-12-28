@@ -269,7 +269,7 @@ const ThreadTreeList = ({
             if (item.type === 'sectionHeader') {
                 return (
                     <VStack style={[styles.sectionStart, styles.sectionHeader]}>
-                        <Title type="h2">{item.label}</Title>
+                        <Title type="h7">{item.label}</Title>
                     </VStack>
                 );
             }
@@ -376,7 +376,7 @@ const styles = StyleSheet.create((theme) => ({
         paddingTop: theme.space(5),
     },
     sectionHeader: {
-        paddingBottom: theme.space(2),
+        paddingBottom: theme.space(1),
     },
     stateContainer: {
         alignItems: 'center',

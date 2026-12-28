@@ -74,7 +74,8 @@ const RunningSecuritySummary = ({
 }) => {
     const { t } = useTranslation('threads');
     const { theme } = useUnistyles();
-    const translate = (key: string, options?: Record<string, unknown>) => String(t(key, options ?? {}));
+    const translate = (key: string, options?: Record<string, unknown>) =>
+        String(t(key, options ?? {}));
     const diagnostics = securityDiagnosticRows(summary, translate).slice(0, 2);
     const iconColor = securityTint(summary, theme.colors);
 
@@ -172,7 +173,6 @@ const styles = StyleSheet.create((theme) => ({
         fontSize: theme.fontSize.sm.fontSize,
         fontWeight: theme.fontWeight.semibold.fontWeight,
         marginBottom: !showDino ? theme.space(0.5) : 0,
-        paddingLeft: !showDino ? theme.space(1.5) : 0,
     }),
     meta: (showDino) => ({
         color: theme.colors.typography,
