@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import renderer, { act, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import { FlashList } from '@shopify/flash-list';
 import type { Thread, ThreadFolder } from '@/client';
+import { HomeCard, HomeCardContent } from './home-card';
 import { ThreadTreeList } from './thread-tree-list';
 
 jest.mock('expo-image', () => ({ Image: 'Image' }));
@@ -164,7 +165,13 @@ describe('ThreadTreeList', () => {
         const buttons = tree!.root.findAll(
             (node) => typeof node.type === 'string' && node.props.accessibilityRole === 'button',
         );
+        const card = tree!.root.findByType(HomeCard);
+        expect(buttons[0].findByType(HomeCard)).toBe(card);
+        const content = card.findByType(HomeCardContent);
+        expect(content.props.title).toBe('Renamed');
+        expect(content.props.subtitle).toBeUndefined();
         act(() => buttons[0].props.onPress());
+        expect(onThreadPress).toHaveBeenCalledTimes(1);
         expect(onThreadPress).toHaveBeenCalledWith(pioneer.thread);
 
         act(() => tree!.update(<ThreadTreeList {...home} runningTaskThreadIds={['mine']} />));
@@ -172,6 +179,31 @@ describe('ThreadTreeList', () => {
         act(() => tree!.update(<ThreadTreeList {...home} />));
         expect(labels()).toEqual(['2 unread']);
         expect(tree!.root.findByType(FlashList).props.data).toBe(rows);
+    });
+
+    it('lets the animated Pioneer canvas extend past its resting slot without resizing the row', () => {
+        const pioneer = {
+            thread: { id: 'mine', name: 'Pioneer', origin_kind: 'pioneer' } as Thread,
+            icon: 'file:///animated.webp',
+            frame: { scale_milli: 1500, offset_x_milli: -250, offset_y_milli: -400 },
+        };
+        act(() => {
+            tree = renderer.create(<ThreadTreeList {...props} pioneer={pioneer} />);
+        });
+        const card = tree!.root.findByType(HomeCard);
+        expect(card.props.allowOverflow).toBe(true);
+        const image = card.findByProps({ recyclingKey: pioneer.icon });
+        expect(image.props).toMatchObject({
+            source: { uri: pioneer.icon },
+            autoplay: true,
+            style: {
+                position: 'absolute',
+                width: '150%',
+                height: '150%',
+                left: '-25%',
+                top: '-40%',
+            },
+        });
     });
 
     it('keeps the workspace at the top while Pioneer and sections arrive after bootstrap', () => {

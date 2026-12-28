@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { useReducedMotion } from 'react-native-reanimated';
 import { StyleSheet } from 'react-native-unistyles';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -69,14 +70,17 @@ const ThreadTree = () => {
                 : undefined,
         [snapshot, activeWorkspaceId],
     );
-    const pioneerRevision =
-        canBrowseThreads && pioneer ? (snapshot?.pioneer_avatar?.static_revision ?? null) : null;
+    const reducedMotion = useReducedMotion();
+    const avatar = canBrowseThreads && pioneer ? snapshot?.pioneer_avatar : null;
+    const pioneerRevision = reducedMotion
+        ? avatar?.static_revision
+        : avatar?.animated_revision || avatar?.static_revision;
     const pioneerIcon = useAuthenticatedAvatar(
         pioneerRevision ? `agent:${pioneerRevision}` : null,
-        pioneerRevision,
+        pioneerRevision ?? null,
         true,
     );
-    const pioneerFrame = snapshot?.pioneer_avatar?.rest_frame;
+    const pioneerFrame = avatar?.rest_frame;
     const shortcut = useMemo(
         () =>
             canBrowseThreads && pioneer

@@ -5,14 +5,14 @@ import { useShallow } from 'zustand/react/shallow';
 import { GalleryVerticalEnd } from 'lucide-react-native';
 
 import { Box } from '@/components/primitives/box';
-import { HStack } from '@/components/primitives/hstack';
 import { Text } from '@/components/primitives/text';
-import { VStack } from '@/components/primitives/vstack';
 import { Pressable } from '@/components/primitives/pressable';
+import { HomeCard, HomeCardContent } from '@/components/thread-tree/home-card';
 import { useGateway } from '@/hooks/use-gateway';
 import { useWorkspace } from '@/hooks/use-workspace';
 import type { WorkspaceOperationErrorCode } from '@/services/workspace/management';
 import { useWorkspaceStore } from '@/stores/workspace';
+import { stableOutlineWidth } from '@/helpers/styles';
 
 const workspaceErrorTranslationKeys: Record<WorkspaceOperationErrorCode, string> = {
     gatewayNotFound: 'errors.gatewayNotFound',
@@ -32,7 +32,7 @@ const workspaceDisplayName = (name: string) => {
 
 const Workspace = () => {
     const { t } = useTranslation('workspace');
-    const { theme, rt } = useUnistyles();
+    const { theme } = useUnistyles();
     const { connectionState } = useGateway();
     const { workspaces, activeWorkspaceId, loading, error: storeError } = useWorkspace();
     const { setWorkspaceSwitcherOpen } = useWorkspaceStore(
@@ -72,12 +72,8 @@ const Workspace = () => {
 
     const errorMessage = storeError ? workspaceErrorMessage(storeError) : null;
 
-    const activeWorkspaceName = activeWorkspace
-        ? workspaceDisplayName(activeWorkspace.name) || t('untitled')
-        : null;
-
     return (
-        <VStack style={styles.content}>
+        <HomeCard style={styles.card}>
             {!connected ? (
                 <>
                     <Text style={styles.emptyTitle}>{t('gatewayOfflineTitle')}</Text>
@@ -101,80 +97,29 @@ const Workspace = () => {
                     accessibilityRole="button"
                     accessibilityLabel={t('selectAction')}
                 >
-                    <HStack style={styles.workspaceContainer}>
-                        <Box style={styles.workspaceIconContainer}>
-                            <GalleryVerticalEnd
-                                size={theme.space(5)}
-                                color={
-                                    rt.themeName === 'dark'
-                                        ? theme.colors.white
-                                        : theme.colors.typography
-                                }
-                            />
-                        </Box>
-                        <VStack style={styles.workspaceNameContainer}>
-                            <Text style={styles.workspaceName}>{activeWorkspaceName}</Text>
-                            <Text style={styles.workspaceId}>{t('title')}</Text>
-                        </VStack>
-                    </HStack>
+                    <HomeCardContent
+                        icon={
+                            <Box style={styles.icon}>
+                                <GalleryVerticalEnd
+                                    size={theme.space(5)}
+                                    color={theme.colors.typography}
+                                />
+                            </Box>
+                        }
+                        title={workspaceDisplayName(activeWorkspace.name) || t('untitled')}
+                        subtitle={t('title')}
+                        titleStyle={styles.title}
+                        subtitleStyle={styles.subtitle}
+                    />
                 </Pressable>
             ) : null}
 
             {errorMessage ? <Text style={styles.error}>{errorMessage}</Text> : null}
-        </VStack>
+        </HomeCard>
     );
 };
 
-const styles = StyleSheet.create((theme, rt) => ({
-    content: {
-        gap: theme.space(2),
-        backgroundColor: theme.colors.foreground,
-        borderRadius: theme.radius['3xl'],
-        textAlign: 'center',
-        padding: theme.space(3),
-        overflow: 'hidden',
-    },
-    title: {
-        fontSize: theme.fontSize['2xl'].fontSize,
-        lineHeight: theme.fontSize['2xl'].fontSize,
-        color: theme.colors.typography,
-        fontWeight: theme.fontWeight.bold.fontWeight,
-    },
-    subtitle: {
-        fontSize: theme.fontSize.sm.fontSize,
-        lineHeight: theme.fontSize.sm.fontSize,
-        color: theme.colors.typography,
-        opacity: 0.6,
-    },
-    workspaceContainer: {
-        gap: theme.space(2),
-        alignItems: 'center',
-    },
-    workspaceIconContainer: {
-        height: theme.space(10),
-        width: theme.space(10),
-        backgroundColor: theme.colors.background,
-        borderRadius: theme.radius['2xl'],
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    workspaceNameContainer: {
-        paddingTop: theme.space(0.5),
-        gap: theme.space(1),
-    },
-    workspaceName: {
-        flexShrink: 1,
-        fontSize: theme.fontSize.default.fontSize,
-        lineHeight: theme.fontSize.default.fontSize,
-        color: rt.themeName === 'dark' ? theme.colors.neutral[950] : theme.colors.white,
-        fontWeight: theme.fontWeight.semibold.fontWeight,
-    },
-    workspaceId: {
-        fontSize: theme.fontSize.xs.fontSize,
-        lineHeight: theme.fontSize.xs.fontSize,
-        color: rt.themeName === 'dark' ? theme.colors.neutral[950] : theme.colors.white,
-        opacity: 0.6,
-    },
+const styles = StyleSheet.create((theme) => ({
     emptyTitle: {
         fontSize: theme.fontSize.default.fontSize,
         lineHeight: theme.fontSize.default.fontSize,
@@ -194,6 +139,25 @@ const styles = StyleSheet.create((theme, rt) => ({
         color: theme.colors.dangerText,
         fontWeight: theme.fontWeight.medium.fontWeight,
         textAlign: 'center',
+    },
+    card: {
+        backgroundColor: theme.colors.background,
+        borderColor: theme.colors.border,
+        borderWidth: stableOutlineWidth,
+    },
+    icon: {
+        height: theme.space(10),
+        width: theme.space(10),
+        backgroundColor: theme.colors.muted,
+        borderRadius: theme.radius['2xl'],
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    title: {
+        color: theme.colors.foreground,
+    },
+    subtitle: {
+        color: theme.colors.foreground,
     },
 }));
 

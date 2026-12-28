@@ -6,17 +6,21 @@ import { Box } from '@/components/primitives/box';
 
 type PioneerAvatarImageProps = {
     uri: string;
-    size: number;
+    size?: number;
     frame?: PioneerAvatarFrame | null;
 };
 
-// Keep the resting pose centered in the row. The larger WebP includes the
-// full jump, so it needs the same placement even when motion is disabled.
+// The gateway measures the WebP canvas in thousandths of the resting silhouette.
+// Only the canvas moves outside the slot, so jumping never changes row layout.
+const percent = (milli: number) => `${milli / 10}%` as const;
+
 export const PioneerAvatarImage = ({ uri, size, frame }: PioneerAvatarImageProps) => {
-    const unit = size / 1000;
-    const edge = frame ? frame.scale_milli * unit : size;
+    const edge = percent(frame?.scale_milli ?? 1000);
     return (
-        <Box pointerEvents="none" style={styles.slot(size)}>
+        <Box
+            pointerEvents="none"
+            style={[styles.slot, size != null && { width: size, height: size }]}
+        >
             <Image
                 accessible={false}
                 autoplay
@@ -24,28 +28,23 @@ export const PioneerAvatarImage = ({ uri, size, frame }: PioneerAvatarImageProps
                 recyclingKey={uri}
                 source={{ uri }}
                 useAppleWebpCodec={false}
-                style={styles.canvas(
-                    edge,
-                    (frame?.offset_x_milli ?? 0) * unit,
-                    (frame?.offset_y_milli ?? 0) * unit,
-                )}
+                style={{
+                    position: 'absolute',
+                    width: edge,
+                    height: edge,
+                    left: percent(frame?.offset_x_milli ?? 0),
+                    top: percent(frame?.offset_y_milli ?? 0),
+                }}
             />
         </Box>
     );
 };
 
 const styles = StyleSheet.create({
-    slot: (size: number) => ({
-        width: size,
-        height: size,
+    slot: {
+        width: '100%',
+        height: '100%',
         flexShrink: 0,
         overflow: 'visible',
-    }),
-    canvas: (size: number, left: number, top: number) => ({
-        width: size,
-        height: size,
-        flexShrink: 0,
-        marginLeft: left,
-        marginTop: top,
-    }),
+    },
 });

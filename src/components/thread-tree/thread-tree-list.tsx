@@ -165,7 +165,11 @@ const ThreadTreeList = ({
 
         for (const section of sections ?? []) {
             if (section.rows.length === 0) continue;
-            nextRows.push({ id: `header:${section.key}`, type: 'sectionHeader', label: section.label });
+            nextRows.push({
+                id: `header:${section.key}`,
+                type: 'sectionHeader',
+                label: section.label,
+            });
             for (const row of section.rows) {
                 nextRows.push({
                     id: `section:${section.key}:${row.thread.id}`,
@@ -264,7 +268,7 @@ const ThreadTreeList = ({
             }
             if (item.type === 'sectionHeader') {
                 return (
-                    <VStack style={styles.sectionHeader}>
+                    <VStack style={[styles.sectionStart, styles.sectionHeader]}>
                         <Title type="h2">{item.label}</Title>
                     </VStack>
                 );
@@ -294,17 +298,21 @@ const ThreadTreeList = ({
                 );
             }
 
-            return (
+            const row = (
                 <ThreadTreeThreadRow
                     thread={item.thread}
-                    pioneerIcon={item.shortcut?.icon}
-                    pioneerFrame={item.shortcut?.frame}
-                    hasRunningTasks={item.indicator?.has_running_tasks ?? runningThreads.has(item.thread.id)}
-                    unreadCount={item.indicator?.unread_count ?? unreadByThreadId[item.thread.id] ?? 0}
+                    shortcut={item.shortcut}
+                    hasRunningTasks={
+                        item.indicator?.has_running_tasks ?? runningThreads.has(item.thread.id)
+                    }
+                    unreadCount={
+                        item.indicator?.unread_count ?? unreadByThreadId[item.thread.id] ?? 0
+                    }
                     untitledLabel={item.shortcut ? 'Pioneer' : untitledLabel}
                     onPress={onThreadPress ? () => onThreadPress(item.thread) : undefined}
                 />
             );
+            return item.shortcut ? <VStack style={styles.sectionStart}>{row}</VStack> : row;
         },
         [
             agentsDocLabel,
@@ -351,7 +359,9 @@ const ThreadTreeList = ({
                 )
             }
             ListHeaderComponent={headerAsRow ? null : header}
-            maintainVisibleContentPosition={preserveScrollPosition ? undefined : disabledScrollAnchor}
+            maintainVisibleContentPosition={
+                preserveScrollPosition ? undefined : disabledScrollAnchor
+            }
             onCommitLayoutEffect={preserveScrollPosition ? restoreVisibleRows : undefined}
             onScroll={preserveScrollPosition ? rememberVisibleRows : undefined}
             renderItem={renderItem}
@@ -362,8 +372,10 @@ const ThreadTreeList = ({
 };
 
 const styles = StyleSheet.create((theme) => ({
-    sectionHeader: {
+    sectionStart: {
         paddingTop: theme.space(5),
+    },
+    sectionHeader: {
         paddingBottom: theme.space(2),
     },
     stateContainer: {

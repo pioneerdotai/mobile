@@ -14,6 +14,8 @@ import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
 import { threadTitle } from '@/services/threads/tree';
 
+import { HomeCard, HomeCardContent } from './home-card';
+
 type ThreadTreeFolderRowProps = {
     folder: ThreadFolder;
     unreadCount?: number;
@@ -26,10 +28,14 @@ type ThreadTreeAgentsDocRowProps = {
     onPress?: () => void;
 };
 
+type PioneerThreadIconProps = {
+    icon?: string | null;
+    frame?: PioneerAvatarFrame | null;
+};
+
 type ThreadTreeThreadRowProps = {
     thread: Thread;
-    pioneerIcon?: string | null;
-    pioneerFrame?: PioneerAvatarFrame | null;
+    shortcut?: PioneerThreadIconProps;
     untitledLabel: string;
     unreadCount?: number;
     hasRunningTasks?: boolean;
@@ -114,13 +120,9 @@ const ThreadTreeAgentsDocRow = ({ label, onPress }: ThreadTreeAgentsDocRowProps)
     return <HStack style={styles.row}>{content}</HStack>;
 };
 
-const PioneerThreadIcon = ({
-    pioneerIcon,
-    pioneerFrame,
-}: Pick<ThreadTreeThreadRowProps, 'pioneerIcon' | 'pioneerFrame'>) => {
-    const { theme } = useUnistyles();
-    return pioneerIcon ? (
-        <PioneerAvatarImage uri={pioneerIcon} size={theme.space(5)} frame={pioneerFrame} />
+const PioneerThreadIcon = ({ icon, frame }: PioneerThreadIconProps) => {
+    return icon ? (
+        <PioneerAvatarImage uri={icon} frame={frame} />
     ) : (
         <Image
             accessible={false}
@@ -133,8 +135,7 @@ const PioneerThreadIcon = ({
 
 const ThreadTreeThreadRow = ({
     thread,
-    pioneerIcon,
-    pioneerFrame,
+    shortcut,
     untitledLabel,
     unreadCount = 0,
     hasRunningTasks = false,
@@ -142,45 +143,59 @@ const ThreadTreeThreadRow = ({
 }: ThreadTreeThreadRowProps) => {
     const { t } = useTranslation('threads');
     const visibleUnreadCount = Math.max(0, Math.trunc(unreadCount));
-    const content = (
-        <HStack style={styles.row}>
-            {thread.origin_kind === 'pioneer' ? (
-                <PioneerThreadIcon pioneerIcon={pioneerIcon} pioneerFrame={pioneerFrame} />
+    const title = threadTitle(thread, untitledLabel);
+    const indicators = (
+        <>
+            {visibleUnreadCount > 0 ? (
+                <Box
+                    accessible
+                    accessibilityLabel={t('threadUnreadCount', { count: visibleUnreadCount })}
+                    style={styles.unreadBadge}
+                >
+                    <Text style={styles.unreadBadgeText}>{visibleUnreadCount}</Text>
+                </Box>
             ) : null}
+            {hasRunningTasks ? <ThreadTaskActivity inverted={!!shortcut} /> : null}
+        </>
+    );
+
+    const content = shortcut ? (
+        <HomeCard allowOverflow>
+            <HomeCardContent
+                icon={
+                    <Box style={styles.icon}>
+                        <PioneerThreadIcon icon={shortcut.icon} frame={shortcut.frame} />
+                    </Box>
+                }
+                title={title}
+            >
+                {indicators}
+            </HomeCardContent>
+        </HomeCard>
+    ) : (
+        <HStack style={styles.row}>
+            {thread.origin_kind === 'pioneer' ? <PioneerThreadIcon /> : null}
             <VStack style={styles.textContainer}>
                 <HStack style={styles.titleLine}>
                     <Text numberOfLines={1} ellipsizeMode="tail" style={styles.itemTitle}>
-                        {threadTitle(thread, untitledLabel)}
+                        {title}
                     </Text>
-                    {visibleUnreadCount > 0 ? (
-                        <Box
-                            accessible
-                            accessibilityLabel={t('threadUnreadCount', {
-                                count: visibleUnreadCount,
-                            })}
-                            style={styles.unreadBadge}
-                        >
-                            <Text style={styles.unreadBadgeText}>{visibleUnreadCount}</Text>
-                        </Box>
-                    ) : null}
-                    {hasRunningTasks ? <ThreadTaskActivity /> : null}
+                    {indicators}
                 </HStack>
             </VStack>
         </HStack>
     );
 
-    if (onPress) {
-        return (
-            <Pressable accessibilityRole="button" onPress={onPress}>
-                {content}
-            </Pressable>
-        );
-    }
-
-    return content;
+    return onPress ? (
+        <Pressable accessibilityRole="button" onPress={onPress}>
+            {content}
+        </Pressable>
+    ) : (
+        content
+    );
 };
 
-const ThreadTaskActivity = () => {
+const ThreadTaskActivity = ({ inverted = false }: { inverted?: boolean }) => {
     const { theme } = useUnistyles();
     const { t } = useTranslation('threads');
     return (
@@ -190,13 +205,27 @@ const ThreadTaskActivity = () => {
             accessibilityLabel={t('tasksRunning')}
             style={styles.taskActivity}
         >
-            <Spinner size={theme.space(3.5)} color={theme.colors.typography} />
+            <Spinner
+                size={theme.space(3.5)}
+                color={inverted ? theme.colors.background : theme.colors.typography}
+            />
         </Box>
     );
 };
 
 const styles = StyleSheet.create((theme, rt) => ({
-    pioneerFallback: { width: theme.space(5), height: theme.space(5), borderRadius: theme.space(1) },
+    icon: {
+        height: theme.space(10),
+        width: theme.space(10),
+        borderRadius: theme.radius['2xl'],
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    pioneerFallback: {
+        width: '100%',
+        height: '100%',
+        borderRadius: theme.radius['2xl'],
+    },
     row: {
         height: theme.space(12),
         flexDirection: 'row',

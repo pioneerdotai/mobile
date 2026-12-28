@@ -4,11 +4,14 @@ import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
 const mockReact = React;
 const mockNavigateEditor = jest.fn();
+const mockPush = jest.fn();
 const mockThreadTreeList = (props: Record<string, unknown>) =>
     mockReact.createElement('ThreadTreeList', props);
 const mockCreateButton = (props: Record<string, unknown>) =>
     mockReact.createElement('CreateButton', props);
 const mockText = (props: Record<string, unknown>) => mockReact.createElement('Text', props);
+let mockReducedMotion = false;
+const mockRestFrame = { scale_milli: 1500, offset_x_milli: -250, offset_y_milli: -400 };
 let mockActiveGatewayId: string | null = null;
 let mockActiveWorkspaceId: string | null = null;
 let mockBootstrappedConnectionId: number | null = null;
@@ -21,10 +24,14 @@ let mockAgentsDocSummary: Record<string, unknown> | null = null;
 
 jest.setMock('expo-router', {
     __esModule: true,
-    useRouter: () => ({ push: jest.fn() }),
+    useRouter: () => ({ push: mockPush }),
 });
 
-jest.mock('@/client/avatars', () => ({ useAuthenticatedAvatar: () => null }));
+jest.mock('react-native-reanimated', () => ({ useReducedMotion: () => mockReducedMotion }));
+jest.mock('@/client/avatars', () => ({
+    useAuthenticatedAvatar: (principal: string | null, revision: string | null, agent: boolean) =>
+        agent && revision && principal === `agent:${revision}` ? `file:///${revision}.webp` : null,
+}));
 jest.mock('@/services/telemetry/thread-opening', () => ({ beginThreadOpening: jest.fn() }));
 
 jest.mock('react-i18next', () => ({
@@ -72,6 +79,15 @@ jest.mock('@/components/typography/title', () => ({
 jest.mock('@/hooks/use-thread-tree', () => ({
     useThreadTreeLevel: () => ({
         currentAgentsDocSummary: mockAgentsDocSummary,
+        snapshot: {
+            workspace_id: 'workspace-1',
+            pioneer_avatar: {
+                static_revision: 'still',
+                animated_revision: 'animated',
+                rest_frame: mockRestFrame,
+            },
+            threads_by_id: { mine: { id: 'mine', name: 'Pioneer', origin_kind: 'pioneer' } },
+        },
         runningTaskThreadIds: ['t'],
         runningTaskFolderIds: ['folder'],
         folders: [],
@@ -116,6 +132,7 @@ const { ThreadTree } = require('.') as typeof import('.');
 describe('ThreadTree', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockReducedMotion = false;
         mockActiveGatewayId = null;
         mockActiveWorkspaceId = null;
         mockBootstrappedConnectionId = null;
@@ -197,7 +214,32 @@ describe('ThreadTree', () => {
         expect(list.props.header).not.toBeNull();
         expect(list.props.preserveScrollPosition).toBe(true);
         expect(list.props.hideEmptyState).toBe(false);
+        act(() => list.props.onThreadPress(list.props.pioneer.thread));
+        expect(mockPush).toHaveBeenCalledTimes(1);
+        expect(mockPush).toHaveBeenCalledWith({
+            pathname: '/thread/[threadId]',
+            params: { threadId: 'mine' },
+        });
         expect(tree!.root.findAllByType(mockCreateButton)).toHaveLength(0);
+    });
+
+    it('uses the animated Pioneer image on Home and the same framing with reduced motion', () => {
+        mockActiveGatewayId = 'remote-1';
+        mockRemotes = [{ id: 'remote-1' }];
+        mockConnectionId = 7;
+        mockConnectionState = 'Connected';
+        mockActiveWorkspaceId = 'workspace-1';
+        mockBootstrappedConnectionId = 7;
+        let tree: ReactTestRenderer;
+        act(() => {
+            tree = renderer.create(<ThreadTree />);
+        });
+        const shortcut = () => tree.root.findByType(mockThreadTreeList).props.pioneer;
+        expect(shortcut()).toMatchObject({ icon: 'file:///animated.webp', frame: mockRestFrame });
+        mockReducedMotion = true;
+        act(() => tree.update(<ThreadTree />));
+        expect(shortcut()).toMatchObject({ icon: 'file:///still.webp', frame: mockRestFrame });
+        act(() => tree.unmount());
     });
 
     it('only exposes workspace AGENTS.md to workspace managers', async () => {
