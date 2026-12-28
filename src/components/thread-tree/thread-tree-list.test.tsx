@@ -206,6 +206,30 @@ describe('ThreadTreeList', () => {
         });
     });
 
+    it('shows the Threads heading only while Home has regular threads', () => {
+        const home = {
+            ...props,
+            header: React.createElement('Workspace'),
+            preserveScrollPosition: true,
+            pioneer: { thread: { id: 'mine', origin_kind: 'pioneer' } as Thread, icon: null },
+            folders: [],
+            threads: [],
+            threadsLabel: 'Threads',
+        };
+        const keys = () => {
+            const list = tree!.root.findByType(FlashList).props;
+            return list.data.map(list.keyExtractor);
+        };
+        act(() => {
+            tree = renderer.create(<ThreadTreeList {...home} />);
+        });
+        expect(keys()).toEqual(['list-header', 'thread:mine', 'threads:empty']);
+        act(() => tree!.update(<ThreadTreeList {...home} threads={threads} />));
+        expect(keys()).toEqual(['list-header', 'thread:mine', 'header:threads', 'thread:thread']);
+        act(() => tree!.update(<ThreadTreeList {...home} />));
+        expect(keys()).toEqual(['list-header', 'thread:mine', 'threads:empty']);
+    });
+
     it('keeps the workspace at the top while Pioneer and sections arrive after bootstrap', () => {
         mockListPosition.scrollToOffset.mockClear();
         mockListPosition.getAbsoluteLastScrollOffset.mockReturnValue(0);

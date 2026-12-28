@@ -179,7 +179,7 @@ const ThreadTreeList = ({
                 });
             }
         }
-        if (threadsLabel) {
+        if (threadsLabel && threads.length > 0) {
             nextRows.push({ id: 'header:threads', type: 'sectionHeader', label: threadsLabel });
         }
 
