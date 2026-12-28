@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { WorkflowDraftScope, workflowFormDraft, pruneWorkflowForms } from './workflow-form-drafts';
 import { PendingRequestCard } from './cli-runtime-pending-requests';
 import type { TimelinePendingRequest } from '@/services/threads/conversation/timeline';
 import { dispatchApprovalAction } from '@/client/approval-actions';
@@ -83,6 +84,27 @@ afterEach(() => {
     tree = undefined;
 });
 describe('timeline questionnaire', () => {
+    it('isolates saved answers by session, thread, run and question and forgets resolved forms', () => {
+        const request = (runId: string) =>
+            ({
+                workspace_id: 'workspace',
+                request_id: 'question',
+                origin: { origin: 'cli_runtime', runtime_id: '__workflow__' },
+                payload: { source: 'cli_runtime', request: { payload: { runId } } },
+            }) as TimelinePendingRequest['request'];
+        const field = { id: 'a', control: 'input' as const, question: 'Name?' };
+        const read = (scope = 'u', thread = 't', run = 'r', question = field) =>
+            workflowFormDraft(scope, thread, request(run), [question])!;
+        read().save({ activeId: 'a', values: { a: 'Draft' } });
+        expect(read('different').initial.values).toEqual({});
+        expect(read('u', 'other').initial.values).toEqual({});
+        expect(read('u', 't', 'different').initial.values).toEqual({});
+        expect(read('u', 't', 'r', { ...field, question: 'New?' }).initial.values).toEqual({});
+        pruneWorkflowForms('u', 'other', []);
+        expect(read().initial.values).toEqual({ a: 'Draft' });
+        pruneWorkflowForms('u', 't', []);
+        expect(read().initial.values).toEqual({});
+    });
     it('appends a sibling to the open workflow and preserves multiline drafts by suspension', () => {
         const notes = { id: 'notes', control: 'textarea', question: 'What else?' };
         const title = { id: 'title', control: 'input', question: 'Title?' };
@@ -95,11 +117,15 @@ describe('timeline questionnaire', () => {
                     origin: { origin: 'cli_runtime', runtime_id: '__workflow__' },
                     payload: {
                         source: 'cli_runtime',
-                        request: { kind: 'user_input', payload: { questions } },
+                        request: { kind: 'user_input', payload: { runId: 'run', questions } },
                     },
                 },
             } as TimelinePendingRequest;
-            const element = <PendingRequestCard threadId="parent" entry={entry} canRespond />;
+            const element = (
+                <WorkflowDraftScope.Provider value="session">
+                    <PendingRequestCard threadId="parent" entry={entry} canRespond />
+                </WorkflowDraftScope.Provider>
+            );
             act(() => {
                 if (tree) tree.update(element);
                 else tree = create(element);
@@ -115,6 +141,10 @@ describe('timeline questionnaire', () => {
         press('next');
         expect(input().props.multiline).toBe(false);
         act(() => input().props.onChangeText('demo'));
+        act(() => tree?.unmount());
+        tree = undefined;
+        open(8, [notes, title]);
+        expect(input().props.value).toBe('demo');
         press('back');
         expect(input().props.value).toBe('one\ntwo');
         expect(dispatchApprovalAction).not.toHaveBeenCalled();

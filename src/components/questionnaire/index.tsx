@@ -20,6 +20,10 @@ type QuestionnaireProps = {
 } & (
     | {
           kind: 'questions';
+          draftStore?: {
+              initial: { activeId?: string; values: Record<string, string> };
+              save: (draft: { activeId?: string; values: Record<string, string> }) => void;
+          };
           fields: readonly Question[];
           onSend: (question: Question, value: string) => void;
           onDecline: (question: Question) => void;
@@ -41,8 +45,14 @@ export const Questionnaire = (props: QuestionnaireProps) => {
     const { t } = useTranslation('threads', { keyPrefix: 'questionnaire' });
     const { theme } = useUnistyles();
     const [secretIndex, setIndex] = useState(0);
-    const [activeId, setActiveId] = useState<string>();
-    const [drafts, setDrafts] = useState<Record<string, string>>({});
+    const store = props.kind === 'questions' ? props.draftStore : undefined;
+    const [activeId, setActiveId] = useState<string | undefined>(store?.initial.activeId);
+    const [drafts, setDrafts] = useState<Record<string, string>>(store?.initial.values ?? {});
+    const updateDraft = (id: string, value: string) => {
+        const values = { ...drafts, [id]: value };
+        setDrafts(values);
+        store?.save({ activeId: id, values });
+    };
     const [values, setValues] = useState<string[]>([]);
     const [selected, setSelected] = useState<string>();
     const [invalid, setInvalid] = useState(false);
@@ -69,6 +79,7 @@ export const Questionnaire = (props: QuestionnaireProps) => {
         clearError();
         setFocused(false);
         setActiveId(props.fields[position].id);
+        store?.save({ activeId: props.fields[position].id, values: drafts });
     };
     const last = index === total - 1;
     const failed = !busy && failure !== null && failure !== dismissed;
@@ -138,7 +149,7 @@ export const Questionnaire = (props: QuestionnaireProps) => {
                     onChangeText={(text) => {
                         clearError();
                         if (current) {
-                            setDrafts((old) => ({ ...old, [current.id]: text }));
+                            updateDraft(current.id, text);
                             return;
                         }
                         setValues((old) => {
@@ -168,7 +179,7 @@ export const Questionnaire = (props: QuestionnaireProps) => {
                                 disabled={locked}
                                 onPress={() => {
                                     clearError();
-                                    if (current) setDrafts((old) => ({ ...old, [current.id]: id }));
+                                    if (current) updateDraft(current.id, id);
                                     else setSelected(id);
                                 }}
                                 style={[

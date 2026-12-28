@@ -457,6 +457,15 @@
         "working": "En cours",
         "recent": "Récents"
     },
+    "workflowMessage": {
+        "from": "Workflow · {{title}}",
+        "updated": "Mis à jour à {{time}}",
+        "answer": "Répondre",
+        "quote": "Citer pour l’agent",
+        "placeholder": "Répondre au workflow…",
+        "changed": "Le rapport a changé. Relisez-le et appuyez à nouveau sur « Répondre ».",
+        "closed": "Cette demande est close."
+    },
     "questionnaire": {
         "cancel": "Annuler",
         "back": "Retour",

@@ -457,6 +457,15 @@
         "working": "进行中",
         "recent": "最近"
     },
+    "workflowMessage": {
+        "from": "工作流 · {{title}}",
+        "updated": "更新于 {{time}}",
+        "answer": "回复",
+        "quote": "引用给智能体",
+        "placeholder": "回复工作流…",
+        "changed": "报告已更新。请查看后再次点按“回复”。",
+        "closed": "请求已关闭。"
+    },
     "questionnaire": {
         "cancel": "取消",
         "back": "返回",

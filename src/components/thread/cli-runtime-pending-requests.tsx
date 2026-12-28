@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { WorkflowDraftScope, workflowFormDraft } from './workflow-form-drafts';
 import { useTranslation } from 'react-i18next';
 import { Questionnaire, type Question } from '@/components/questionnaire';
 import { StyleSheet } from 'react-native-unistyles';
@@ -63,14 +64,20 @@ type PendingRequestCardProps = {
 export const PendingRequestCard = ({ entry, canRespond, threadId }: PendingRequestCardProps) => {
     const action = useApprovalAction(threadId, entry.request.request_id);
     const requestGeneration = action?.request_generation ?? null;
+    const scope = useContext(WorkflowDraftScope);
     const request = action?.request ?? entry.request;
+    useEffect(() => {
+        if (action?.request && (!canRespond || !action.can_respond)) {
+            workflowFormDraft(scope, threadId, request, [])?.clear();
+        }
+    }, [action, canRespond, scope, threadId, request]);
     const permitted = canRespond && action?.can_respond === true && requestGeneration != null;
     // Sibling arrivals update the generation of the same workflow card.
     // Request replacement and loss of access still discard all drafts.
     const formKey = JSON.stringify([
         threadId,
         request.request_id,
-        isWorkflow(request) ? null : requestGeneration,
+        isWorkflow(request) ? scope : requestGeneration,
         permitted,
     ]);
     return (
@@ -99,6 +106,7 @@ const PendingRequestContent = ({
 }: PendingRequestContentProps) => {
     const requestGeneration = action?.request_generation ?? null;
     const { t } = useTranslation('threads', { keyPrefix: 'questionnaire' });
+    const scope = useContext(WorkflowDraftScope);
     const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
     const [fallbackAnswer, setFallbackAnswer] = useState('');
     const [customAnswers, setCustomAnswers] = useState<Record<string, string>>({});
@@ -190,11 +198,14 @@ const PendingRequestContent = ({
                       ]
                     : q.options?.map(({ label }, i) => ({ id: String(i), label })),
         }));
+        const store = permitted ? workflowFormDraft(scope, threadId, request, fields) : undefined;
         const send = (id: string, reply: Record<string, unknown>) =>
             respond({ resolution: 'answered', response: { suspensionId: id, ...reply } });
         return (
             <Questionnaire
                 kind="questions"
+                key={store?.key}
+                draftStore={store}
                 fields={fields}
                 busy={submitting}
                 disabled={!permitted}

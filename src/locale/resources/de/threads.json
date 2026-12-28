@@ -457,6 +457,15 @@
         "working": "In Arbeit",
         "recent": "Kürzlich aktiv"
     },
+    "workflowMessage": {
+        "from": "Workflow · {{title}}",
+        "updated": "Aktualisiert um {{time}}",
+        "answer": "Antworten",
+        "quote": "Für den Agenten zitieren",
+        "placeholder": "Dem Workflow antworten…",
+        "changed": "Der Bericht hat sich geändert. Prüfe ihn und tippe erneut auf „Antworten“.",
+        "closed": "Diese Anfrage ist geschlossen."
+    },
     "questionnaire": {
         "cancel": "Abbrechen",
         "back": "Zurück",

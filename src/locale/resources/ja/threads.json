@@ -457,6 +457,15 @@
         "working": "処理中",
         "recent": "最近"
     },
+    "workflowMessage": {
+        "from": "ワークフロー · {{title}}",
+        "updated": "{{time}} に更新",
+        "answer": "返信",
+        "quote": "エージェントに引用",
+        "placeholder": "ワークフローに返信…",
+        "changed": "レポートが更新されました。内容を確認して、もう一度「返信」をタップしてください。",
+        "closed": "このリクエストは終了しました。"
+    },
     "questionnaire": {
         "cancel": "キャンセル",
         "back": "戻る",
