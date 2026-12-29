@@ -1,3 +1,4 @@
+import { threadOpening } from '@/services/telemetry/thread-opening';
 import { threadSnapshot } from '@/hooks/use-active-thread-snapshot-query';
 import { pioneerClient, mobileClientBinding } from '@/client';
 import type {
@@ -14,7 +15,9 @@ export const openActiveThread = async (
     request: ClientActiveThreadOpenRequest,
 ): Promise<ClientActiveThreadSnapshot> => {
     mobileClientBinding.scope({ kind: 'thread', thread_id: request.thread.id });
-    await pioneerClient.activeThreadOpen(request);
+    const timing = threadOpening.bridge(request.thread.id);
+    await pioneerClient.activeThreadOpen({ ...request, ...timing });
+    threadOpening.bridgeEnd(timing.opening_key);
     mobileClientBinding.drain({ kind: 'thread', thread_id: request.thread.id });
     await mobileClientBinding.synchronize();
     const snapshot = threadSnapshot(request.thread.id);
@@ -26,7 +29,9 @@ export const openActiveThreadById = async (
     request: ClientActiveThreadOpenByIdRequest,
 ): Promise<ClientActiveThreadSnapshot> => {
     mobileClientBinding.scope({ kind: 'thread', thread_id: request.thread_id });
-    await pioneerClient.activeThreadOpenById(request);
+    const timing = threadOpening.bridge(request.thread_id);
+    await pioneerClient.activeThreadOpenById({ ...request, ...timing });
+    threadOpening.bridgeEnd(timing.opening_key);
     mobileClientBinding.drain({ kind: 'thread', thread_id: request.thread_id });
     await mobileClientBinding.synchronize();
     const snapshot = threadSnapshot(request.thread_id);
@@ -37,7 +42,9 @@ export const openActiveThreadById = async (
 export const openOrCreateNewThread = async (
     request: ClientEnsureWorkspaceDraftRequest,
 ): Promise<ClientActiveThreadSnapshot> => {
-    const id = await pioneerClient.activeThreadOpenOrCreateNew(request);
+    const timing = threadOpening.bridge('new');
+    const id = await pioneerClient.activeThreadOpenOrCreateNew({ ...request, ...timing });
+    threadOpening.bridgeEnd(timing.opening_key);
     mobileClientBinding.drain({ kind: 'thread', thread_id: id });
     await mobileClientBinding.synchronize();
     const snapshot = threadSnapshot(id);

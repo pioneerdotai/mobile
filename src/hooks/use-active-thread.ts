@@ -206,6 +206,7 @@ export const useActiveThread = (
 
         const opened = openedConnectionRef.current;
         const retained = threadSnapshot(threadId);
+        threadOpening.retained(threadId, retained?.history_loaded === true);
         if (
             opened?.threadId === threadId &&
             opened.connectionId === connectionId &&

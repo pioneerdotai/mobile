@@ -1,3 +1,4 @@
+import { beginThreadOpening, threadOpening } from '@/services/telemetry/thread-opening';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Stack, router, useFocusEffect, useIsFocused } from 'expo-router';
 import { View, Pressable } from 'react-native';
@@ -23,6 +24,14 @@ export default function InboxScreen() {
     // eslint-disable-next-line react-hooks/refs
     const interaction = useRef(new InboxInteraction()).current;
     const [opening, setOpening] = useState(false);
+    const attempt = useRef<number | null>(null);
+    const releaseAttempt = useCallback((target?: string) => {
+        const token = attempt.current;
+        if (token === null) return;
+        attempt.current = null;
+        if (target) threadOpening.confirmTarget(token, target);
+        else threadOpening.finish(token, 'cancelled');
+    }, []);
     const { theme } = useUnistyles();
     const { t } = useTranslation('common');
     const { options } = useThreadScreen();
@@ -33,24 +42,28 @@ export default function InboxScreen() {
             setOpening(false);
             return () => {
                 interaction.cancel();
+                releaseAttempt();
             };
-        }, [interaction, scope.key]),
+        }, [interaction, scope.key, releaseAttempt]),
     );
     useEffect(() => {
         if (!focused || !scope.enabled) {
             interaction.cancel();
+            releaseAttempt();
             return;
         }
         const threadId = interaction.confirm(inbox?.opened);
         if (threadId) {
+            releaseAttempt(threadId);
             // The external Client publication has confirmed the pending operation.
             // eslint-disable-next-line react-hooks/set-state-in-effect
             setOpening(false);
             router.push({ pathname: '/inbox/thread/[threadId]', params: { threadId } });
         } else if (inbox && interaction.settled(inbox)) {
+            releaseAttempt();
             setOpening(false);
         }
-    }, [inbox, opening, focused, scope.key, scope.enabled, interaction]);
+    }, [inbox, opening, focused, scope.key, scope.enabled, interaction, releaseAttempt]);
     const busy = Boolean(inbox && inboxBusy(inbox));
     const dispatch = (kind: 'read_all' | 'retry' | 'load_more') => {
         if (!focused || !scope.enabled || !scope.workspaceId || interaction.isOpening()) return;
@@ -104,13 +117,14 @@ export default function InboxScreen() {
             )
         )
             return;
+        attempt.current = beginThreadOpening(target.notification.threadId);
         setOpening(true);
         const result = dispatchTaskNotification({
             kind: 'open',
             workspace_id: scope.workspaceId,
             notification_id: target.notification.runId,
             revision: target.revision,
-        });
+        }, threadOpening.navigationKey(target.notification.threadId));
         const after = taskInboxSnapshot(scope.workspaceId);
         // noop may mean Open was accepted behind a concurrently started shared request.
         // Keep that wait until confirmation or the authoritative drained completion.
@@ -124,6 +138,7 @@ export default function InboxScreen() {
                 after.opened?.operation_id === current.opened?.operation_id)
         ) {
             interaction.cancel();
+            releaseAttempt();
             setOpening(false);
         }
     };

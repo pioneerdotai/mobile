@@ -14,9 +14,9 @@ export const threadOpeningScope = () => {
         workspaceId: useWorkspaceStore.getState().activeWorkspaceId,
     };
 };
-export const beginThreadOpening = (target: string): void => {
+export const beginThreadOpening = (target: string): number => {
     mobileStartup.complete('cancelled');
-    threadOpening.begin(target, threadOpeningScope());
+    return threadOpening.begin(target, threadOpeningScope());
 };
 
 // Invoked by the route before its asynchronous open/create effects. Explicit

@@ -1,3 +1,4 @@
+import { beginThreadOpening, threadOpening } from '@/services/telemetry/thread-opening';
 import { leftHeaderButton, rightHeaderButton } from '@/components/navigation/header-buttons';
 import { dispatchNavigation, navigationSnapshot } from '@/client/navigation';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -43,7 +44,8 @@ const useThreadScreen = ({
 
     const handleTaskBack = () => {
         const parent = navigationSnapshot()?.lineage.at(-1)?.parent_thread_id ?? parentThreadId;
-        dispatchNavigation({ kind: 'pop_task_thread' });
+        if (parent) beginThreadOpening(parent);
+        dispatchNavigation({ kind: 'pop_task_thread' }, null, parent ? threadOpening.navigationKey(parent) : undefined);
         if (parent) {
             if (router.canGoBack()) {
                 router.back();

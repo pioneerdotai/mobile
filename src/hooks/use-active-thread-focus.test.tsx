@@ -45,7 +45,7 @@ const mockSnapshot = (id: string | null) =>
         : null;
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/services/telemetry/thread-opening', () => ({
-    threadOpening: { observe: jest.fn() },
+    threadOpening: { observe: jest.fn(), retained: jest.fn() },
     threadOpeningScope: () => ({}),
 }));
 jest.mock('@/services/threads/active', () => ({

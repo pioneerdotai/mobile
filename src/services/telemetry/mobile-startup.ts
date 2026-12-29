@@ -287,7 +287,7 @@ export class MobileStartupTimeline {
 export const recordMobileMeasurement = (
     sample: Pick<
         MobileStartupRecordRequest,
-        'kind' | 'started_at_unix_ms' | 'duration_ms' | 'outcome' | 'stages'
+        'kind' | 'started_at_unix_ms' | 'duration_ms' | 'outcome' | 'stages' | 'opening'
     >,
 ): void => {
     const extra = (Constants.expoConfig?.extra?.telemetry ?? {}) as TelemetryExtra;

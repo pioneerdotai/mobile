@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { Text, View } from 'react-native';
 
 import ThreadScreen from '@/screens/thread';
+import { useThreadOpeningRoute } from '@/services/telemetry/thread-opening';
 import { useThreadScreen } from '@/screens/thread/hooks';
 
 const normalizeRouteParam = (value: string | string[] | undefined): string | null => {
@@ -26,12 +27,13 @@ const ChildThreadRoute = () => {
         taskTitle?: string | string[];
     }>();
     const threadId = normalizeRouteParam(params.threadId);
+    const openingAttempt = useThreadOpeningRoute(threadId);
 
     return (
         <>
             <Stack.Screen options={options} />
             {threadId ? (
-                <ThreadScreen threadId={threadId} taskChildThread />
+                <ThreadScreen threadId={threadId} taskChildThread openingAttempt={openingAttempt} />
             ) : (
                 <InvalidThreadRoute />
             )}

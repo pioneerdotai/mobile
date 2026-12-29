@@ -98,6 +98,9 @@ type ThreadTimelineProps = {
     avatarRailTopInset?: number;
     contentBottomInset?: number;
     emptyReady?: boolean;
+    openingToken?: number | null;
+    openingEmptyConfirmed?: boolean;
+    onOpeningFrame?: (token: number, empty: boolean) => void;
     ListHeaderComponent?: ReactElement | null;
     keyboardOffset: number;
     contentInsetEndAdjustment: SharedValue<number>;
@@ -169,6 +172,9 @@ const ThreadTimelineContent = ({
     avatarRailTopInset = 0,
     contentBottomInset = 0,
     emptyReady = true,
+    openingToken = null,
+    openingEmptyConfirmed = false,
+    onOpeningFrame,
     ListHeaderComponent,
     keyboardOffset,
     contentInsetEndAdjustment,
@@ -327,6 +333,41 @@ const ThreadTimelineContent = ({
     }, [avatarRailController, timelineGrouping]);
 
     const rowCount = rows.length;
+    // The list is keyed by timelineIdentityKey. Returning to an already visible
+    // list may not produce another viewability event, so retain its last result.
+    const openingVisible = useRef(false);
+    const reportedOpening = useRef<number | null>(null);
+    const openingFrame = useRef<number | null>(null);
+    const emptyTimeline = rowCount === 0;
+    const scheduleOpeningFrame = useCallback(
+        (empty: boolean) => {
+            if (
+                !presentationActive ||
+                openingToken === null ||
+                reportedOpening.current === openingToken ||
+                !onOpeningFrame ||
+                openingFrame.current !== null
+            ) return;
+            openingFrame.current = requestAnimationFrame(() => {
+                openingFrame.current = null;
+                if (empty || openingVisible.current) {
+                    reportedOpening.current = openingToken;
+                    onOpeningFrame(openingToken, empty);
+                }
+            });
+        },
+        [openingToken, onOpeningFrame, presentationActive],
+    );
+    useEffect(() => {
+        if (emptyTimeline) {
+            openingVisible.current = false;
+            if (emptyReady && openingEmptyConfirmed) scheduleOpeningFrame(true);
+        } else if (openingVisible.current) scheduleOpeningFrame(false);
+        return () => {
+            if (openingFrame.current !== null) cancelAnimationFrame(openingFrame.current);
+            openingFrame.current = null;
+        };
+    }, [emptyTimeline, emptyReady, openingEmptyConfirmed, scheduleOpeningFrame]);
 
     useEffect(() => {
         onExpandedKeysChange(expandedKeys);
@@ -490,6 +531,8 @@ const ThreadTimelineContent = ({
             const visibleIndices = info.viewableItems
                 .map((token) => token.index)
                 .filter((index) => index >= 0 && index < rows.length);
+            openingVisible.current = visibleIndices.length > 0;
+            if (openingVisible.current) scheduleOpeningFrame(false);
             updateVisibleAvatarGroups(visibleIndices);
             const latest = rows[latestUserIndex];
             const viewedThroughTurnId = viewedThroughLatestUserTurn(
@@ -507,7 +550,7 @@ const ThreadTimelineContent = ({
                 viewedTimelineRowIds(rows, visibleIndices),
             );
         },
-        [latestUserIndex, publishTimelineDemand, rows, timelineScroll, updateVisibleAvatarGroups],
+        [latestUserIndex, publishTimelineDemand, rows, timelineScroll, updateVisibleAvatarGroups, scheduleOpeningFrame],
     );
 
     return (

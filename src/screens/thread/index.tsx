@@ -6,8 +6,8 @@ import {
     threadOpeningPolicyApplied,
     threadOpeningSelectionPending,
 } from '@/services/telemetry/thread-opening-composer';
-import { threadOpening, threadOpeningScope } from '@/services/telemetry/thread-opening';
-import { threadOpeningReadinessOutcome } from '@/services/telemetry/thread-opening-readiness';
+import { beginThreadOpening, threadOpening, threadOpeningScope } from '@/services/telemetry/thread-opening';
+import { threadOpeningReadinessOutcome, type ThreadOpeningReadiness } from '@/services/telemetry/thread-opening-readiness';
 import { composerResourcesAvailable } from '@/client/composer-resources';
 import { dispatchComposerCatalog, useComposerCatalog } from '@/client/composer-catalog';
 import type { ComposerReplyTarget } from '@/client/generated/composer_reply_target';
@@ -712,7 +712,29 @@ const ThreadScreen = ({
             mobileClientBinding
                 .scope({ kind: 'provider_runtime', workspace_id: activeWorkspaceId })
                 .getSnapshot()?.payload === openingRuntimes;
-        const outcome = threadOpeningReadinessOutcome({
+        const runtimeState = runtimePublicationCurrent
+            ? threadOpeningRuntimeState(composerPublication, openingRuntimes, activeWorkspaceId, messageMode)
+            : 'pending';
+        if (visibleSnapshot?.thread_id === threadId && visibleSnapshot?.workspace_id === activeWorkspaceId) {
+            threadOpening.mark(openingAttempt, 'snapshot');
+            threadOpening.screen(
+                openingAttempt,
+                messageMode ? 'message' : needsRuntime ? 'cli' : composerSelectedProvider ? 'api' : undefined,
+                isLiveDraftThread ? 'draft' : personal ? 'pioneer' :
+                    taskChildThread || (rootThreadId && rootThreadId !== threadId) ? 'child' : 'root',
+            );
+            if (threadTimelineBlocksQuery.hasLoadedPage || isLiveDraftThread)
+                threadOpening.mark(openingAttempt, 'page_ready');
+            if (!showThreadLoader && !composerDisabled && composerMeasured && !sending)
+                threadOpening.mark(openingAttempt, 'input_ready');
+            if (currentAuthorization === threadAuthorization && threadAuthorization?.request.kind === 'ready'
+                && threadAuthorization.workspace_id === activeWorkspaceId)
+                threadOpening.mark(openingAttempt, 'authorization');
+            if (!openingSelectionLoading && (messageMode || (composerSelectedProvider && composerSelectedModel)))
+                threadOpening.mark(openingAttempt, 'selection');
+            if (runtimeState === 'ready') threadOpening.mark(openingAttempt, 'runtime');
+        }
+        const readiness: ThreadOpeningReadiness = {
             focused: focused && openingNavigation.isFocused(),
             connected: connected && useGatewayStore.getState().sessionConnectionGeneration !== null,
             composerBusy:
@@ -748,16 +770,11 @@ const ThreadScreen = ({
             modelSelectionComplete:
                 messageMode || Boolean(composerSelectedProvider && composerSelectedModel),
             modelSelectionLoading: openingSelectionLoading,
-            runtimeState: runtimePublicationCurrent
-                ? threadOpeningRuntimeState(
-                      composerPublication,
-                      openingRuntimes,
-                      activeWorkspaceId,
-                      messageMode,
-                  )
-                : 'pending',
-        });
-        threadOpening.observe(openingAttempt, threadOpeningScope(), outcome);
+            runtimeState,
+        };
+        if (threadOpeningReadinessOutcome({ ...readiness, screenLoading: false }) === 'ready')
+            threadOpening.mark(openingAttempt, 'composer_ready');
+        threadOpening.observe(openingAttempt, threadOpeningScope(), threadOpeningReadinessOutcome(readiness));
     }, [
         connected,
         sending,
@@ -779,6 +796,12 @@ const ThreadScreen = ({
         composerSelectedModel,
         composerSelectedProvider,
         selectedProviderReady,
+        rootThreadId,
+        taskChildThread,
+        personal,
+        threadTimelineBlocksQuery.hasLoadedPage,
+        isLiveDraftThread,
+        composerMeasured,
     ]);
 
     const openComposerModeSelector = useCallback(() => {
@@ -793,6 +816,10 @@ const ThreadScreen = ({
         online: connected,
         voiceStatus: composerPublication?.voice_readiness?.response?.status,
     });
+    const reportOpeningFrame = useCallback((token: number, empty: boolean) => {
+        if (openingNavigation.isFocused()) threadOpening.frame(token, empty);
+    }, [openingNavigation]);
+
     const voiceReady = voiceAvailability.kind === 'ready';
     const voiceVisible =
         voiceReady && !speechMode && !workflowReply && !composerReplyTarget?.workflow_quote;
@@ -952,6 +979,7 @@ const ThreadScreen = ({
 
             const workspaceId = navigationSnapshot()?.workspace_id;
             if (!workspaceId) return;
+            const attempt = beginThreadOpening(row.childThreadId);
             const transition = dispatchNavigation({
                 kind: 'push_task_thread',
                 entry: {
@@ -960,8 +988,11 @@ const ThreadScreen = ({
                     workspace_id: workspaceId,
                     title: row.title,
                 },
-            });
-            if (transition.outcome !== 'changed') return;
+            }, null, threadOpening.navigationKey(row.childThreadId));
+            if (transition.outcome !== 'changed') {
+                threadOpening.finish(attempt, 'cancelled');
+                return;
+            }
             router.push({
                 pathname: threadHostPath.startsWith('/inbox/')
                     ? '/inbox/child/[threadId]'
@@ -1432,6 +1463,9 @@ const ThreadScreen = ({
                                 avatarRailTopInset={avatarRailTopInset}
                                 contentBottomInset={timelineContentBottomInset}
                                 emptyReady={composerMeasured}
+                                openingToken={visibleThreadId === threadId && !screenError ? openingAttempt : null}
+                                openingEmptyConfirmed={threadTimelineBlocksQuery.hasLoadedPage || isLiveDraftThread}
+                                onOpeningFrame={reportOpeningFrame}
                                 ListHeaderComponent={
                                     screenError ? (
                                         <View style={styles.screenErrorWrap}>
