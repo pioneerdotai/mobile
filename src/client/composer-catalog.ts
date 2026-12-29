@@ -42,21 +42,22 @@ export const useComposerCatalog = (
     threadId: string | null,
     draftId: number | null,
     catalog: ComposerCatalogKind,
-    enabled: boolean,
+    requestEnabled: boolean,
     targetKey?: string,
 ) => {
-    const input = useComposerCatalogPublication(enabled ? threadId : null);
+    // Keep selections from an explicit picker visible even before history arrives.
+    const input = useComposerCatalogPublication(threadId);
     const kind = catalog.kind;
     const serverId = catalog.kind === 'mcp_tools' ? catalog.server_id : null;
     useEffect(() => {
-        if (enabled && threadId && draftId !== null)
+        if (requestEnabled && threadId && draftId !== null)
             dispatchComposerCatalog({
                 kind: 'observe',
                 thread_id: threadId,
                 draft_id: draftId,
                 catalog: kind === 'mcp_tools' ? { kind, server_id: serverId! } : { kind },
             });
-    }, [threadId, draftId, kind, serverId, enabled, targetKey]);
+    }, [threadId, draftId, kind, serverId, requestEnabled, targetKey]);
     return input?.draft_id === draftId ? input : null;
 };
 export const useComposerPicker = (

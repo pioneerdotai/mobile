@@ -5,9 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import type { TaskInboxPublication } from '@/client/generated/task_inbox_publication';
 import type { TaskNotificationIntent } from '@/client/generated/task_notification_intent';
 
+jest.mock('@/services/telemetry/thread-opening', () => ({
+    beginThreadOpening: () => 1,
+    threadOpening: { navigationKey: () => 42, confirmTarget: jest.fn(), finish: jest.fn() },
+}));
+
 const mockPush = jest.fn<(target: unknown) => void>();
 const mockBack = jest.fn();
-const mockDispatch = jest.fn<(intent: TaskNotificationIntent) => { outcome: string }>(() => ({
+const mockDispatch = jest.fn<(intent: TaskNotificationIntent, openingKey?: number) => { outcome: string }>(() => ({
     outcome: 'changed',
 }));
 let mockFocused = true;
@@ -133,7 +138,7 @@ describe('inbox presentation interactions', () => {
             workspace_id: 'workspace',
             notification_id: 'run',
             revision: 7,
-        });
+        }, 42);
         mockInbox = {
             ...mockInbox,
             opened,

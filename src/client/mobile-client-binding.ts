@@ -60,6 +60,7 @@ type ScopeState = {
     rows: Map<string, MobileClientRow>;
     lastAppliedSequence: number | null;
     listeners: Set<Listener>;
+    focusedRoutes: number;
     store: MobileClientScopeStore;
 };
 
@@ -818,7 +819,19 @@ export class MobileClientBinding {
         }
     }
 
-    #setScopeDemand(state: ScopeState, demand: 'visible' | 'suspended'): void {
+    // A covered route keeps its snapshot. Only a focused route needs the
+    // initial page, even when several screens subscribe to the same timeline.
+    focusTimeline(threadId: string): () => void {
+        const state = this.#scopeState({ kind: 'timeline', thread_id: threadId });
+        if (state.focusedRoutes++ === 0 && state.listeners.size && !this.#closed)
+            this.#setScopeDemand(state, 'visible');
+        return () => {
+            if (--state.focusedRoutes === 0 && state.listeners.size && !this.#closed)
+                this.#setScopeDemand(state, 'prefetch');
+        };
+    }
+
+    #setScopeDemand(state: ScopeState, demand: 'visible' | 'prefetch' | 'suspended'): void {
         if (
             state.scope.kind !== 'thread' &&
             state.scope.kind !== 'timeline' &&
@@ -898,6 +911,7 @@ export class MobileClientBinding {
         state.rows = new Map();
         state.lastAppliedSequence = initialSnapshot?.sequence ?? null;
         state.listeners = new Set();
+        state.focusedRoutes = 0;
         state.store = {
             subscribe: (listener) => {
                 if (this.#scopes.get(key) !== state)
@@ -922,7 +936,10 @@ export class MobileClientBinding {
                     try {
                         this.#bridge.acquireScope?.(state.scope);
                         acquired = true;
-                        this.#setScopeDemand(state, 'visible');
+                        this.#setScopeDemand(
+                            state,
+                            scope.kind === 'timeline' && !state.focusedRoutes ? 'prefetch' : 'visible',
+                        );
                     } catch (error) {
                         state.listeners.delete(registration);
                         state.snapshot = null;

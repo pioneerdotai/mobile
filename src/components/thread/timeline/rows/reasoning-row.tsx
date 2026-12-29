@@ -36,7 +36,8 @@ export const ReasoningRow = ({ row, expanded, onToggle }: ReasoningRowProps) => 
         <VStack style={styles.container}>
             <Pressable
                 accessibilityRole="button"
-                disabled={!hasText}
+                accessibilityState={{ busy: row.workDetail === 'loading' }}
+                disabled={row.workDetail === 'loading' || (!row.workDetail && !hasText)}
                 onPress={onToggle}
                 style={({ pressed }) => [
                     styles.header,
@@ -63,8 +64,10 @@ export const ReasoningRow = ({ row, expanded, onToggle }: ReasoningRowProps) => 
                             {row.elapsedLabel}
                         </Text>
                     )}
-                    {hasText &&
-                        (expanded ? (
+                    {(row.workDetail || hasText) &&
+                        (row.workDetail === 'loading' ? (
+                            <Spinner size={iconSize} color={iconColor} />
+                        ) : expanded ? (
                             <ChevronUp size={iconSize} color={iconColor} />
                         ) : (
                             <ChevronDown size={iconSize} color={iconColor} />

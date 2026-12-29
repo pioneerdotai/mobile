@@ -44,6 +44,7 @@ export type TimelineRowMeta = {
     /** Ready-to-render immutable author supplied by the shared timeline row. */
     author?: TurnAuthorSnapshot | null;
     semanticWorkItem?: boolean;
+    workDetail?: 'collapsed' | 'loading' | 'open';
     mediaPlaceholder?: boolean | 'speech';
     startedAtUnixMs?: number | null;
     presentationRevision?: number;

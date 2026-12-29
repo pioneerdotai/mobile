@@ -440,6 +440,7 @@ export type MobileStartupStageTiming = {
 
 export type MobileStartupRecordRequest = {
     kind?: 'app_startup' | 'thread_open';
+    opening?: import('@/services/telemetry/thread-opening-timeline').ThreadOpeningSample['opening'];
     enabled: boolean;
     metrics_endpoint: string;
     traces_endpoint: string;

@@ -45,6 +45,7 @@ describe('timeline refresh observer', () => {
             tree = renderer.create(<Probe />);
         });
         expect(query.isLoading).toBe(true);
+        expect(mockDispatch).not.toHaveBeenCalled();
         let finished = false;
         const refresh = query.refetch().then(() => {
             finished = true;

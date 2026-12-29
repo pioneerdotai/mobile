@@ -5,6 +5,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import type { TimelineRow } from '@/services/threads/conversation/timeline';
+import Spinner from '@/components/feedback/spinner';
 import { HStack } from '@/components/primitives/hstack';
 import { Pressable } from '@/components/primitives/pressable';
 import { ScrollView } from '@/components/primitives/scrollview';
@@ -40,7 +41,7 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
     const Icon = row.level === 'info' ? Info : TriangleAlert;
     const detailsText = prettyDetails(row.details);
     const hasCapabilityRejections = row.capabilityRejections.length > 0;
-    const hasDetails = !!row.code || !!detailsText || hasCapabilityRejections;
+    const hasDetails = !!row.workDetail || !!row.code || !!detailsText || hasCapabilityRejections;
     const iconSize = theme.space(4);
 
     return (
@@ -48,6 +49,8 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
             {hasDetails ? (
                 <Pressable
                     accessibilityRole="button"
+                    accessibilityState={{ busy: row.workDetail === 'loading' }}
+                    disabled={row.workDetail === 'loading'}
                     onPress={onToggle}
                     style={({ pressed }) => [styles.header, pressed && styles.pressed]}
                 >
@@ -61,7 +64,9 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
                         <Text numberOfLines={1} style={styles.label}>
                             {row.label}
                         </Text>
-                        {expanded ? (
+                        {row.workDetail === 'loading' ? (
+                            <Spinner size={iconSize} color={iconColor} />
+                        ) : expanded ? (
                             <ChevronUp size={iconSize} color={theme.colors.textMuted} />
                         ) : (
                             <ChevronDown size={iconSize} color={theme.colors.textMuted} />

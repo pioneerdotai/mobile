@@ -22,7 +22,11 @@ const tt = (key: string, options?: Record<string, unknown>): string =>
 
 export const localizeTimelineRow = (snapshot: TimelineRowSnapshot): TimelineRow => {
     const value = snapshot.value;
+    const detail = (snapshot.item?.opaque_meta as { workDetail?: unknown } | null)?.workDetail;
+    const workDetail: TimelineRow['workDetail'] =
+        detail === 'collapsed' || detail === 'loading' || detail === 'open' ? detail : undefined;
     const meta = {
+        ...(workDetail ? { workDetail } : {}),
         key: snapshot.id,
         presentationRevision: snapshot.revision,
         semanticWorkItem: Boolean(

@@ -94,11 +94,15 @@ type ThreadComposerProps = {
     modeSwitcherDisabled: boolean;
     messageMode: boolean;
     error: string | null;
+    modelRetry?: { message: string; label: string; onPress: () => void };
     modeNotice: string | null;
     replyTarget: ComposerReplyTarget | null;
     editTarget: { turnId: string; preview: string } | null;
     selectedMentions: ComposerMentionSelection[];
     mentionCandidates: ComposerMentionCandidate[];
+    mentionPickerOpen: boolean;
+    onMentionOpen?: (open: boolean) => void;
+    mentionLoading?: boolean;
     attachments: ComposerAttachment[];
     onPreviewImage?: (image: ArtifactRef) => void;
     capabilities: ComposerCapability[];
@@ -282,6 +286,11 @@ export const ThreadComposer = ({
     modeSwitcherDisabled,
     messageMode,
     error,
+    modelRetry,
+    modeNotice,
+    mentionPickerOpen,
+    onMentionOpen,
+    mentionLoading,
     replyTarget,
     editTarget,
     mentionCandidates,
@@ -343,7 +352,6 @@ export const ThreadComposer = ({
     const allowsSteering = modePolicy?.allows_steering ?? (allowsTools || messageMode);
     const { theme, rt } = useUnistyles();
     const [voiceMode, setVoiceMode] = useState(false);
-    const [mentionPickerOpen, setMentionPickerOpen] = useState(false);
     const [voiceGesture, setVoiceGesture] = useState<VoiceGestureState>('idle');
     const voiceGestureRef = useRef<VoiceGestureState>('idle');
     const voiceStartPageYRef = useRef<number | null>(null);
@@ -423,15 +431,7 @@ export const ThreadComposer = ({
           : theme.colors.surfaceMuted;
     const voiceSurfaceTextColor = voiceActive ? theme.colors.white : theme.colors.typography;
 
-    useEffect(() => {
-        if (!messageMode) {
-            const frame = requestAnimationFrame(() => setMentionPickerOpen(false));
-            return () => cancelAnimationFrame(frame);
-        }
-    }, [messageMode]);
-
-    const mentionPickerVisible =
-        messageMode && mentionPickerOpen && mentionCandidates.length > 0 && !disabled && !sending;
+    const mentionPickerVisible = messageMode && mentionPickerOpen && !disabled && !sending;
     const selectedPermissionOption = useMemo(
         () =>
             permissionModeOptions.find((option) => option.mode === selectedPermissionMode) ??
@@ -466,8 +466,8 @@ export const ThreadComposer = ({
         if (KeyboardController.isVisible()) {
             void KeyboardController.dismiss();
         }
-        setMentionPickerOpen(true);
-    }, [disabled, sending]);
+        onMentionOpen?.(true);
+    }, [disabled, sending, onMentionOpen]);
 
     const openPermissionModeSelector = useCallback(() => {
         if (permissionSelectionDisabled) {
@@ -695,6 +695,18 @@ export const ThreadComposer = ({
                                 <Text style={styles.errorText}>{error}</Text>
                             </Box>
                         ) : null}
+                        {modelRetry ? (
+                            <HStack style={styles.modeNotice}>
+                                <Text style={styles.modeNoticeText}>{modelRetry.message}</Text>
+                                <Pressable accessibilityRole="button" hitSlop={8} onPress={modelRetry.onPress}>
+                                    <Text style={styles.errorText}>{modelRetry.label}</Text>
+                                </Pressable>
+                            </HStack>
+                        ) : !error && modeNotice ? (
+                            <HStack style={styles.modeNotice}>
+                                <Text style={styles.modeNoticeText}>{modeNotice}</Text>
+                            </HStack>
+                        ) : null}
                         {hasAttachmentChips ? (
                             <ComposerChipRail
                                 attachments={attachments}
@@ -780,7 +792,7 @@ export const ThreadComposer = ({
                                             />
                                         </Pressable>
                                     ) : null}
-                                    {messageMode && mentionCandidates.length > 0 ? (
+                                    {messageMode && onMentionOpen ? (
                                         <Pressable
                                             accessibilityRole="button"
                                             accessibilityLabel={mentionAddLabel}
@@ -900,7 +912,7 @@ export const ThreadComposer = ({
                                         }
                                         disabled={actionDisabled}
                                         onPress={() => {
-                                            setMentionPickerOpen(false);
+                                            onMentionOpen?.(false);
                                             if (activeVoiceMode) {
                                                 closeVoiceMode();
                                             } else if (actionIsStop) {
@@ -943,10 +955,10 @@ export const ThreadComposer = ({
             <ComposerMentionSheet
                 open={mentionPickerVisible}
                 candidates={mentionCandidates}
-                emptyLabel={mentionEmptyLabel}
+                emptyLabel={mentionLoading ? '…' : mentionEmptyLabel}
                 searchPlaceholder={mentionSearchPlaceholder}
                 searchDismissText={mentionSearchDismissLabel}
-                onClose={() => setMentionPickerOpen(false)}
+                onClose={() => onMentionOpen?.(false)}
                 onSelect={onSelectMention}
             />
         </Box>

@@ -16,7 +16,6 @@ export const useThreadTimelineBlocksQuery = ({
         (snapshot) => snapshot?.has_loaded_page ?? false,
     );
     const status = useTimelineSelector(threadId, (snapshot) => snapshot?.status);
-    const initialRequest = useRef<string | null>(null);
     const pending = useRef(new Set<() => void>());
     const refetch = useCallback(async () => {
         if (!threadId || !enabled) return;
@@ -54,12 +53,8 @@ export const useThreadTimelineBlocksQuery = ({
             }
         });
     }, [threadId, enabled]);
-    useEffect(() => {
-        if (enabled && threadId && initialRequest.current !== threadId) {
-            initialRequest.current = threadId;
-            if (!hasLoadedPage) void refetch();
-        }
-    }, [enabled, threadId, hasLoadedPage, refetch]);
+    // The acknowledged subscription owns the initial page, including on
+    // reconnect. Only explicit refreshes need a JS waiter.
     useEffect(() => {
         const waits = pending.current;
         return () => {

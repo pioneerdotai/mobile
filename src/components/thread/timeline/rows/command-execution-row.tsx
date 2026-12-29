@@ -35,7 +35,8 @@ export const CommandExecutionRow = ({ row, expanded, onToggle }: CommandExecutio
         <VStack style={styles.container}>
             <Pressable
                 accessibilityRole="button"
-                disabled={!hasOutput}
+                accessibilityState={{ busy: row.workDetail === 'loading' }}
+                disabled={row.workDetail === 'loading' || (!row.workDetail && !hasOutput)}
                 onPress={onToggle}
                 style={({ pressed }) => [
                     styles.header,
@@ -62,8 +63,10 @@ export const CommandExecutionRow = ({ row, expanded, onToggle }: CommandExecutio
                             {row.elapsedLabel}
                         </Text>
                     )}
-                    {hasOutput &&
-                        (expanded ? (
+                    {(row.workDetail || hasOutput) &&
+                        (row.workDetail === 'loading' ? (
+                            <Spinner size={iconSize} color={iconColor} />
+                        ) : expanded ? (
                             <ChevronUp size={iconSize} color={iconColor} />
                         ) : (
                             <ChevronDown size={iconSize} color={iconColor} />

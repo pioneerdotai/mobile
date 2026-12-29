@@ -17,8 +17,10 @@ export const useClientNavigation = () => {
 export const dispatchNavigation = (
     intent: NavigationIntent,
     expectedRevision: number | null = null,
+    openingKey?: number,
 ) => {
     const transition = mobileClientBinding.dispatch({
+        ...(openingKey === undefined ? {} : { opening_key: openingKey }),
         schema_version: CLIENT_BINDING_SCHEMA_VERSION,
         intent: { kind: 'navigation', intent, expected_revision: expectedRevision },
     });

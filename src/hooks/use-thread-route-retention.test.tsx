@@ -56,6 +56,7 @@ it('retains the mounted timeline across focus changes while viewport work stops,
     const Probe = ({ focused }: { focused: boolean }) => {
         query = useThreadTimelineBlocksQuery({ threadId: 'parent', enabled: focused });
         const { snapshot } = useThreadPresentation('parent');
+        React.useEffect(() => focused ? mockBinding.focusTimeline('parent') : undefined, [focused]);
         useTimelineDemand(snapshot, focused);
         return null;
     };
@@ -72,6 +73,11 @@ it('retains the mounted timeline across focus changes while viewport work stops,
             });
             expect(query.hasLoadedPage).toBe(true);
             expect(store.getSnapshot()).toBe(before);
+            expect(mockIntents).toContainEqual(expect.objectContaining({
+                kind: 'set_scope_demand',
+                scope: { kind: 'timeline', thread_id: 'parent' },
+                demand: 'prefetch',
+            }));
             expect(mockIntents.at(-1)).toMatchObject({
                 kind: 'timeline',
                 intent: { kind: 'exit' },
@@ -81,6 +87,8 @@ it('retains the mounted timeline across focus changes while viewport work stops,
             });
             expect(query.hasLoadedPage).toBe(true);
         }
+        expect(mockIntents.filter((item) => (item as { demand?: string }).demand === 'visible')).toHaveLength(5);
+        expect(mockIntents.filter((item) => (item as { demand?: string }).demand === 'prefetch')).toHaveLength(5);
         expect(mockIntents).not.toContainEqual(
             expect.objectContaining({ kind: 'refresh_timeline' }),
         );

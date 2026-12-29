@@ -69,7 +69,7 @@ export const threadOpeningPolicyApplied = (
     );
 };
 
-// model_display is optional presentation metadata and deliberately absent here.
+// Only the draft default is covered here. The screen checks the selected route separately.
 export const threadOpeningSelectionPending = (
     composer: ComposerPublication | null,
     useDraftSelection: boolean,

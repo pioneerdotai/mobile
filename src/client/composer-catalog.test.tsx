@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import {
     dispatchComposerCatalog,
+    useComposerCatalog,
     useComposerCatalogPublication,
     useComposerPicker,
 } from './composer-catalog';
@@ -103,6 +104,34 @@ afterEach(() => {
 });
 
 describe('composer catalog publication adapter', () => {
+    it('keeps picker results visible while draft restoration waits for history', () => {
+        const Draft = ({ ready }: { ready: boolean }) => {
+            rendered = useComposerCatalog('draft', 1, { kind: 'skills' }, ready);
+            return null;
+        };
+        act(() => {
+            root = create(<Draft ready={false} />);
+        });
+        const cached = publication('draft');
+        act(() => install('draft', cached));
+        expect(rendered).toBe(cached);
+        expect(dispatch).not.toHaveBeenCalled();
+        act(() => root?.update(<Draft ready />));
+        expect(dispatch).toHaveBeenCalledTimes(1);
+        expect(dispatch).toHaveBeenCalledWith({
+            schema_version: 1,
+            intent: {
+                kind: 'composer_catalog',
+                intent: {
+                    kind: 'observe',
+                    thread_id: 'draft',
+                    draft_id: 1,
+                    catalog: { kind: 'skills' },
+                },
+            },
+        });
+    });
+
     it('dispatches one selection intent and drains catalog and composer scopes', () => {
         const identity = { thread_id: 'a', draft_id: 1, generation: 7 };
         dispatchComposerCatalog({ kind: 'toggle_mcp', identity, key: 'server' });

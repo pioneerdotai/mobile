@@ -20,6 +20,10 @@ jest.mock('react-native-unistyles', () => ({
     useUnistyles: () => ({ theme: { colors: { background: 'white' } } }),
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('@/services/telemetry/thread-opening', () => ({
+    beginThreadOpening: jest.fn(),
+    threadOpening: { navigationKey: () => 42 },
+}));
 const { useThreadScreen } = require('./index');
 describe('inbox thread visual back versus real task lineage', () => {
     it.each([false, true])('uses task pop only for a real child: %s', (child) => {
@@ -35,7 +39,7 @@ describe('inbox thread visual back versus real task lineage', () => {
         });
         act(() => tree!.root.findByType(mockButton).props.onPressHandler());
         expect(mockBack).toHaveBeenCalledTimes(1);
-        if (child) expect(mockDispatch).toHaveBeenCalledWith({ kind: 'pop_task_thread' });
+        if (child) expect(mockDispatch).toHaveBeenCalledWith({ kind: 'pop_task_thread' }, null, 42);
         else expect(mockDispatch).not.toHaveBeenCalled();
         act(() => tree!.unmount());
     });

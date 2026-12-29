@@ -16,8 +16,9 @@ export const taskInboxSnapshot = (workspaceId: string): Readonly<TaskInboxPublic
     (mobileClientBinding.scope({ kind: 'task_inbox', workspace_id: workspaceId }).getSnapshot()
         ?.payload as Readonly<TaskInboxPublication> | null) ?? null;
 
-export const dispatchTaskNotification = (intent: TaskNotificationIntent) => {
+export const dispatchTaskNotification = (intent: TaskNotificationIntent, openingKey?: number) => {
     const transition = mobileClientBinding.dispatch({
+        ...(openingKey === undefined ? {} : { opening_key: openingKey }),
         schema_version: CLIENT_BINDING_SCHEMA_VERSION,
         intent: { kind: 'task_notification', intent },
     });

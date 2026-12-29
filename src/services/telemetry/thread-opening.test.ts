@@ -47,7 +47,7 @@ describe('thread opening boundaries', () => {
             now = 30;
             expect(timeline.claim(target, scope)).toBe(action);
             now = 75;
-            timeline.observe(action, scope, 'ready');
+            timeline.observe(action, scope, 'ready', true);
             timeline.finish(action, 'degraded');
             expect(reports).toEqual([
                 {
@@ -56,6 +56,11 @@ describe('thread opening boundaries', () => {
                     duration_ms: 65,
                     outcome: 'ready',
                     stages: [],
+                    opening: {
+                        key: expect.any(Number),
+                        origin: 'tap',
+                        timings: { route: 20, composer_ready: 65 },
+                    },
                 },
             ]);
         },
@@ -172,4 +177,84 @@ describe('observed screen and composer readiness', () => {
             'setup_required',
         );
     });
+});
+
+it('keeps readiness and visible history independent and discards stale frames', () => {
+    const reports: ThreadOpeningSample[] = [];
+    let now = 0;
+    const timeline = new ThreadOpeningTimeline((s) => reports.push(s), () => now);
+    const first = timeline.claim('a', scope);
+    timeline.retained('a', false);
+    timeline.retained('a', true);
+    timeline.screen(first, 'cli', 'child');
+    now = 10;
+    timeline.observe(first, scope, 'ready');
+    now = 22;
+    timeline.frame(first, false);
+    const next = timeline.claim('b', scope);
+    timeline.frame(first, true);
+    timeline.finish(next, 'cancelled');
+    expect(reports[0]?.opening).toMatchObject({ cached: false, surface: 'child' });
+    expect(reports[0]?.duration_ms).toBe(10);
+    expect(reports[0]?.opening.timings.first_rows).toBe(22);
+    expect(reports[1]?.opening.timings.first_empty).toBeUndefined();
+    expect(reports[0]?.opening.key).not.toEqual(reports[1]?.opening.key);
+});
+
+it('reports readiness without fabricating frames when viewability never arrives', () => {
+    jest.useFakeTimers();
+    try {
+        const reports: ThreadOpeningSample[] = [];
+        const timeline = new ThreadOpeningTimeline((sample) => reports.push(sample), () => 1);
+        const token = timeline.claim('a', scope);
+        const bridge = timeline.bridge('a');
+        timeline.bridgeEnd(bridge.opening_key);
+        timeline.screen(token, 'message', 'root');
+        timeline.observe(token, scope, 'ready', true);
+        jest.advanceTimersByTime(1500);
+        expect(reports).toHaveLength(1);
+        expect(reports[0]?.opening.key).toBe(bridge.opening_key);
+        expect(reports[0]?.opening.timings).toEqual({
+            route: 0, bridge_begin: 0, bridge_end: 0, composer_ready: 0,
+        });
+    } finally {
+        jest.useRealTimers();
+    }
+});
+
+it('records Send separately from the diagnostic outcome and never infers it from ready', () => {
+    const reports: ThreadOpeningSample[] = [];
+    let now = 0;
+    const timeline = new ThreadOpeningTimeline((sample) => reports.push(sample), () => now);
+    const first = timeline.claim('a', scope);
+    now = 12;
+    timeline.observe(first, scope, null, true);
+    now = 30;
+    timeline.observe(first, scope, 'degraded');
+    expect(reports[0]?.opening.timings.composer_ready).toBe(12);
+    expect(reports[0]?.outcome).toBe('degraded');
+    const second = timeline.claim('b', scope);
+    timeline.observe(second, scope, 'ready');
+    expect(reports[1]?.opening.timings.composer_ready).toBeUndefined();
+    const third = timeline.claim('c', scope);
+    timeline.observe(third, { ...scope, connectionId: 2 }, 'ready', true);
+    expect(reports[2]?.outcome).toBe('cancelled');
+    expect(reports[2]?.opening.timings.composer_ready).toBeUndefined();
+});
+
+it('keeps a confirmed empty frame for a read-only screen and never marks send ready', () => {
+    const reports: ThreadOpeningSample[] = [];
+    const timeline = new ThreadOpeningTimeline((sample) => reports.push(sample), () => 0);
+    const token = timeline.begin('child', scope);
+    const key = timeline.navigationKey('child');
+    expect(timeline.navigationKey('other')).toBeUndefined();
+    expect(timeline.claim('child', scope)).toBe(token);
+    expect(timeline.bridge('child').opening_key).toBe(key);
+    timeline.screen(token, 'message', 'child');
+    timeline.observe(token, scope, 'degraded');
+    timeline.frame(token, true);
+    timeline.frame(token, false);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.outcome).toBe('degraded');
+    expect(reports[0]?.opening.timings).toEqual({ route: 0, bridge_begin: 0, first_empty: 0 });
 });
