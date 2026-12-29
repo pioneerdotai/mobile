@@ -275,6 +275,21 @@ describe('shared timeline publication', () => {
         ).toMatchObject({ type: 'assistant-message', generatedVideos: [artifact] });
     });
 
+    test('preserves the Work disclosure state and row ID across detail updates', () => {
+        const snapshot = wire.initial.payload as unknown as TimelineSnapshot;
+        for (const index of [3, 4, 5, 6, 7, 8, 9, 10]) {
+            const row = snapshot.rows[index]!;
+            for (const workDetail of ['collapsed', 'loading', 'open']) {
+                const localized = localizeTimelineRow({
+                    ...row,
+                    item: { ...row.item!, opaque_meta: { workDetail } },
+                });
+                expect(localized.key).toBe(row.id);
+                expect(localized.workDetail).toBe(workDetail);
+            }
+        }
+    });
+
     test('localizes Client row kinds without a source aggregate or render fingerprint', () => {
         const snapshot = wire.initial.payload as unknown as TimelineSnapshot;
         const rows = snapshot.rows.map(localizeTimelineRow);

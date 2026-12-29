@@ -399,6 +399,22 @@ const ThreadTimelineContent = ({
     const { consumeScroll } = publishTimelineDemand;
     const toggleExpandedRow = useCallback(
         (row: TimelineRow) => {
+            if (row.workDetail) {
+                if (row.workDetail === 'loading' || !presentationActive || !conversation.thread_id)
+                    return;
+                consumeScroll(timelineScroll.scrollGeneration());
+                const open = row.workDetail === 'open';
+                mobileClientBinding.dispatch({
+                    schema_version: 1,
+                    intent: {
+                        kind: 'set_timeline_expansion',
+                        thread_id: conversation.thread_id,
+                        row_ids: open ? [] : [row.key],
+                        collapsed_row_ids: open ? [row.key] : [],
+                    },
+                });
+                return;
+            }
             const expanded = !(expandedRows[row.key] ?? defaultTimelineRowExpanded(row));
             consumeScroll(timelineScroll.scrollGeneration());
             timelineScroll.prepareExpansion(
@@ -409,7 +425,14 @@ const ThreadTimelineContent = ({
             );
             setExpandedRows((current) => ({ ...current, [row.key]: expanded }));
         },
-        [expandedRows, publishedRows, timelineScroll, consumeScroll],
+        [
+            expandedRows,
+            publishedRows,
+            timelineScroll,
+            consumeScroll,
+            presentationActive,
+            conversation.thread_id,
+        ],
     );
 
     const listExtraData = useMemo(
@@ -783,7 +806,11 @@ const TimelineRowContainer = ({
                 row={row}
                 threadId={threadId}
                 compactTopSpacing={rowLayout.compactTopSpacing}
-                expanded={expanded ?? defaultTimelineRowExpanded(row)}
+                expanded={
+                    row.workDetail
+                        ? row.workDetail === 'open'
+                        : expanded ?? defaultTimelineRowExpanded(row)
+                }
                 mcpServerIdByName={mcpServerIdByName}
                 artifactWorkspaceId={artifactWorkspaceId}
                 onOpenArtifact={onOpenArtifact}

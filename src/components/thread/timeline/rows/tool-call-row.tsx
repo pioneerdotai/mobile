@@ -75,6 +75,8 @@ export const ToolCallRow = ({
         <VStack style={styles.container}>
             <Pressable
                 accessibilityRole="button"
+                accessibilityState={{ busy: row.workDetail === 'loading' }}
+                disabled={row.workDetail === 'loading'}
                 onPress={onToggle}
                 style={({ pressed }) => [
                     styles.header,
@@ -112,7 +114,9 @@ export const ToolCallRow = ({
                             {row.elapsedLabel}
                         </Text>
                     )}
-                    {expanded ? (
+                    {row.workDetail === 'loading' ? (
+                        <Spinner size={iconSize} color={iconColor} />
+                    ) : expanded ? (
                         <ChevronUp size={iconSize} color={iconColor} />
                     ) : (
                         <ChevronDown size={iconSize} color={iconColor} />
