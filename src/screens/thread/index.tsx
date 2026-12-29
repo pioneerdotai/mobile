@@ -8,7 +8,7 @@ import {
 } from '@/services/telemetry/thread-opening-composer';
 import { beginThreadOpening, threadOpening, threadOpeningScope } from '@/services/telemetry/thread-opening';
 import { threadOpeningReadinessOutcome, type ThreadOpeningReadiness } from '@/services/telemetry/thread-opening-readiness';
-import { composerResourcesAvailable } from '@/client/composer-resources';
+import { composerResourcesAvailable, selectedComposerModelDisplay } from '@/client/composer-resources';
 import { dispatchComposerCatalog, useComposerCatalog } from '@/client/composer-catalog';
 import type { ComposerReplyTarget } from '@/client/generated/composer_reply_target';
 import { matchesWorkflowTarget } from '@/services/threads/conversation/workflow-message';
@@ -348,9 +348,15 @@ const ThreadScreen = ({
     const rootThreadId = visibleSnapshot?.root_thread_id;
     const pioneerChild =
         rootThreadId && treeSnapshot?.threads_by_id[rootThreadId]?.origin_kind === 'pioneer';
+    const [mentionThread, setMentionThread] = useState<string | null>(null);
+    const canMention = focused && messageMode && !personal && !workflowReply;
+    useEffect(() => {
+        if (!canMention || mentionThread !== visibleThreadId) setMentionThread(null);
+    }, [canMention, mentionThread, visibleThreadId]);
+    const mentionPickerOpen = canMention && mentionThread === visibleThreadId;
     const threadMembers = useThreadMembers(
         visibleThreadId,
-        focused && !personal,
+        mentionPickerOpen,
         visibleSnapshot?.workspace_id ?? null,
     );
     const mentionCandidates = threadMembers?.mention_candidates ?? [];
@@ -367,6 +373,7 @@ const ThreadScreen = ({
         focused &&
             connected &&
             agentMode &&
+            composerSkillSelections.length > 0 &&
             composerResourcesAvailable(targets) &&
             threadAuthorization?.snapshot?.workspace?.capabilities.can_use_skills === true,
         JSON.stringify(remote?.pair ?? null),
@@ -608,61 +615,63 @@ const ThreadScreen = ({
     const shouldUseDraftComposerSelection = isLiveDraftThread && !composerModelManuallySelected;
     const selectedProviderReady = composerPublication?.selected_provider_ready ?? false;
     const destinationError =
-        !remote || selectedProviderReady
+        messageMode || !remote || targets?.loading || targets?.failed || selectedProviderReady
             ? null
             : !remoteModel
               ? t('modelSelectionRequired')
               : composerAttachments.length || composerSelectedMentions.length
                 ? t('targetPlain')
                 : t('targetUnavailable');
-    const selectedProvider = selectedProviderReady
-        ? remote
-            ? remoteModel?.provider
-            : composerSelectedProvider
-        : null;
-    const selectedModel = selectedProviderReady
-        ? remote
-            ? remoteModel?.model
-            : composerSelectedModel
-        : null;
-    const selectedReasoningEffort = selectedProviderReady ? composerSelectedReasoningEffort : null;
-    const modelSelectionComplete = messageMode || Boolean(selectedProvider && selectedModel);
-    const modelDisplay = remote ? null : composerPublication?.model_display;
+    const selectedProvider = remote ? remoteModel?.provider : composerSelectedProvider;
+    const selectedModel = remote ? remoteModel?.model : composerSelectedModel;
+    const selectedReasoningEffort = composerSelectedReasoningEffort;
     const matchingModelDisplay =
-        modelDisplay?.key.provider === selectedProvider && modelDisplay?.key.model === selectedModel
-            ? modelDisplay
+        !remote && composerPublication?.thread_id === visibleThreadId &&
+        composerPublication?.draft.domain.selected_provider === selectedProvider &&
+        composerPublication?.draft.domain.selected_model === selectedModel &&
+        (composerPublication?.draft.domain.selected_reasoning_effort ?? null) === (selectedReasoningEffort ?? null)
+            ? selectedComposerModelDisplay(composerPublication, activeWorkspaceId)
             : null;
-    const selectedModelDisplayName = remote
-        ? remoteModel?.label
-        : (matchingModelDisplay?.label ??
-          (composerModelManuallySelected && selectedProvider ? selectedModel : null));
+    const modelSelectionComplete = messageMode || Boolean(
+        selectedProviderReady && selectedProvider && selectedModel &&
+        (remote || matchingModelDisplay?.request.kind === 'ready'),
+    );
+    const selectedModelDisplayName = remote ? remoteModel?.label : matchingModelDisplay?.label ?? selectedModel;
     const modelDisplayNameLoading = matchingModelDisplay?.request.kind === 'loading';
     const selectedReasoningEffortLabel = remote
         ? (remoteModel?.effort ?? null)
-        : matchingModelDisplay?.reasoning_effort === selectedReasoningEffort
+        : matchingModelDisplay
           ? matchingModelDisplay.reasoning_effort_label
           : null;
     const reasoningEffortLabelLoading = modelDisplayNameLoading;
-    const modelSelectionLoading =
-        (modelDisplayNameLoading && !selectedModelDisplayName) ||
-        (!remote &&
-            shouldUseDraftComposerSelection &&
-            defaultComposerSelectionLoading &&
-            (!selectedProvider || !selectedModel));
-    // Only unresolved mandatory selection belongs to telemetry. Preserve the UI
-    // label/picker loading above, including its optional model-display request.
-    const openingSelectionLoading = threadOpeningSelectionPending(
+    const modelSelectionLoading = !remote && threadOpeningSelectionPending(
         composerPublication,
         shouldUseDraftComposerSelection,
         defaultComposerSelectionLoading,
     );
+    const runtimeRequest = composerPublication?.runtime_selection?.request.state.kind;
+    const waitingForRuntime =
+        !remote && !messageMode && !selectedProviderReady &&
+        Boolean(selectedProvider?.startsWith('cli_runtime:'));
+    const modelCheckFailed = !messageMode && (remote
+        ? Boolean(targets?.failed)
+        : matchingModelDisplay?.request.kind === 'failed' ||
+          matchingModelDisplay?.request.kind === 'cancelled' ||
+          (waitingForRuntime && (runtimeRequest === 'failed' || runtimeRequest === 'cancelled')));
+    const openingSelectionLoading = !messageMode && !modelCheckFailed && (remote
+        ? Boolean(targets?.loading)
+        : Boolean(selectedProvider && selectedModel && (!matchingModelDisplay || modelDisplayNameLoading)) ||
+          modelSelectionLoading);
     const openingRuntimes = useThreadOpeningRuntime(
         activeWorkspaceId,
-        (openingAttempt !== null || askMode) &&
+        (openingAttempt !== null || askMode || waitingForRuntime) &&
+            !remote &&
             focused &&
             !messageMode &&
             Boolean(composerSelectedProvider?.startsWith('cli_runtime:')),
     );
+    const checkingModel = openingSelectionLoading || (waitingForRuntime && !modelCheckFailed &&
+        threadOpeningRuntimeState(composerPublication, openingRuntimes, activeWorkspaceId, messageMode) === 'pending');
     const modelSelectionLabel = selectedModelDisplayName ?? t('modelSelectorSelectModel');
     const modelSelectionEffortLabel =
         modelSelectionLoading || reasoningEffortLabelLoading ? null : selectedReasoningEffortLabel;
@@ -695,9 +704,14 @@ const ThreadScreen = ({
             ? !threadAgentCapabilities?.can_respond_to_agent_requests
             : messageMode && !canWriteInActiveThread) ||
         (!messageMode && visibleSnapshot?.projection.composer_locked) ||
-        (!messageMode && !canUseAgentModels) ||
+        (!messageMode && !agentActionCapabilities.canStart) ||
+        !composerPublication || composerPublication.thread_id !== visibleThreadId ||
         sending,
     );
+    const sendReady = canSend && !composerDisabled && !messageEditPending && !workflowStale &&
+        !askRuntimeUnavailable && !invalidImageAttachment &&
+        (messageMode || (canUseAgentModels && modelSelectionComplete));
+    const sendEnabled = sendReady && (!(videoMode || speechMode) || !!composerText.trim());
     useEffect(() => {
         if (openingAttempt === null || !focused || !openingNavigation.isFocused()) return;
         const currentComposer = composerSnapshot(threadId);
@@ -705,14 +719,16 @@ const ThreadScreen = ({
             .scope({ kind: 'thread_capability', thread_id: threadId })
             .getSnapshot()?.payload;
         const needsRuntime =
-            !messageMode && Boolean(composerSelectedProvider?.startsWith('cli_runtime:'));
+            !messageMode && !remote && Boolean(composerSelectedProvider?.startsWith('cli_runtime:'));
         const runtimePublicationCurrent =
             !needsRuntime ||
             !activeWorkspaceId ||
             mobileClientBinding
                 .scope({ kind: 'provider_runtime', workspace_id: activeWorkspaceId })
                 .getSnapshot()?.payload === openingRuntimes;
-        const runtimeState = runtimePublicationCurrent
+        const runtimeState = modelCheckFailed
+            ? 'degraded'
+            : remote ? 'ready' : runtimePublicationCurrent
             ? threadOpeningRuntimeState(composerPublication, openingRuntimes, activeWorkspaceId, messageMode)
             : 'pending';
         if (visibleSnapshot?.thread_id === threadId && visibleSnapshot?.workspace_id === activeWorkspaceId) {
@@ -725,12 +741,12 @@ const ThreadScreen = ({
             );
             if (threadTimelineBlocksQuery.hasLoadedPage || isLiveDraftThread)
                 threadOpening.mark(openingAttempt, 'page_ready');
-            if (!showThreadLoader && !composerDisabled && composerMeasured && !sending)
+            if (!composerDisabled && composerMeasured && !messageEditPending)
                 threadOpening.mark(openingAttempt, 'input_ready');
             if (currentAuthorization === threadAuthorization && threadAuthorization?.request.kind === 'ready'
                 && threadAuthorization.workspace_id === activeWorkspaceId)
                 threadOpening.mark(openingAttempt, 'authorization');
-            if (!openingSelectionLoading && (messageMode || (composerSelectedProvider && composerSelectedModel)))
+            if (modelSelectionComplete)
                 threadOpening.mark(openingAttempt, 'selection');
             if (runtimeState === 'ready') threadOpening.mark(openingAttempt, 'runtime');
         }
@@ -738,7 +754,8 @@ const ThreadScreen = ({
             focused: focused && openingNavigation.isFocused(),
             connected: connected && useGatewayStore.getState().sessionConnectionGeneration !== null,
             composerBusy:
-                sending || (!messageMode && Boolean(visibleSnapshot?.projection.composer_locked)),
+                sending || messageEditPending || (!composerDisabled && !composerMeasured) ||
+                (!messageMode && Boolean(visibleSnapshot?.projection.composer_locked)),
             snapshotMatches:
                 visibleSnapshot?.thread_id === threadId &&
                 visibleSnapshot?.workspace_id === activeWorkspaceId,
@@ -759,7 +776,7 @@ const ThreadScreen = ({
             authorizationCancelled:
                 currentAuthorization === threadAuthorization &&
                 threadAuthorization?.request.kind === 'cancelled',
-            composerDisabled,
+            composerDisabled: composerDisabled || (!messageMode && !canUseAgentModels),
             composerPolicyApplied: threadOpeningPolicyApplied(
                 composerPublication,
                 threadAuthorization,
@@ -767,14 +784,20 @@ const ThreadScreen = ({
                 messageMode,
             ),
             messageMode,
-            modelSelectionComplete:
-                messageMode || Boolean(composerSelectedProvider && composerSelectedModel),
+            modelSelectionComplete,
             modelSelectionLoading: openingSelectionLoading,
             runtimeState,
         };
-        if (threadOpeningReadinessOutcome({ ...readiness, screenLoading: false }) === 'ready')
-            threadOpening.mark(openingAttempt, 'composer_ready');
-        threadOpening.observe(openingAttempt, threadOpeningScope(), threadOpeningReadinessOutcome(readiness));
+        // A diagnostic probe can fail while Send still has a confirmed route.
+        // Measure the control independently of the overall opening outcome.
+        threadOpening.observe(
+            openingAttempt,
+            threadOpeningScope(),
+            threadOpeningReadinessOutcome(readiness),
+            sendReady && composerMeasured && readiness.connected && readiness.snapshotMatches &&
+                readiness.composerMatches && readiness.authorizationReady &&
+                readiness.composerPolicyApplied,
+        );
     }, [
         connected,
         sending,
@@ -790,12 +813,19 @@ const ThreadScreen = ({
         screenError,
         threadAuthorization,
         composerDisabled,
+        sendReady,
         messageMode,
         openingSelectionLoading,
         openingRuntimes,
         composerSelectedModel,
         composerSelectedProvider,
-        selectedProviderReady,
+        selectedProvider,
+        selectedModel,
+        modelSelectionComplete,
+        modelCheckFailed,
+        canUseAgentModels,
+        messageEditPending,
+        remote,
         rootThreadId,
         taskChildThread,
         personal,
@@ -811,7 +841,7 @@ const ThreadScreen = ({
 
         setComposerModeSwitcherOpen(true);
     }, [composerDisabled, setComposerModeSwitcherOpen]);
-    const modelSelectionDisabled = Boolean(sending || !canUseAgentModels);
+    const modelSelectionDisabled = Boolean(sending || !agentActionCapabilities.canStart);
     const voiceAvailability = resolveVoiceComposerAvailability({
         online: connected,
         voiceStatus: composerPublication?.voice_readiness?.response?.status,
@@ -829,7 +859,7 @@ const ThreadScreen = ({
         !composerDisabled &&
         !voiceCommitProcessing &&
         !hasInFlightTurn &&
-        (messageMode || modelSelectionComplete) &&
+        (messageMode || (canUseAgentModels && modelSelectionComplete)) &&
         activeWorkspaceId &&
         visibleThreadId &&
         voiceVisible,
@@ -858,12 +888,13 @@ const ThreadScreen = ({
 
     useFocusEffect(
         useCallback(() => {
+            const release = mobileClientBinding.focusTimeline(visibleThreadId);
             setFocused(true);
-
             return () => {
+                release();
                 setFocused(false);
             };
-        }, []),
+        }, [visibleThreadId]),
     );
 
     useLayoutEffect(() => {
@@ -1029,7 +1060,7 @@ const ThreadScreen = ({
     }, [visibleThreadId]);
 
     const handleSend = useCallback(() => {
-        if (workflowStale || askRuntimeUnavailable || invalidImageAttachment) return;
+        if (!sendEnabled) return;
         if (messageEditTarget) {
             void submitMessageEdit();
             return;
@@ -1045,9 +1076,7 @@ const ThreadScreen = ({
 
         void sendText();
     }, [
-        workflowStale,
-        askRuntimeUnavailable,
-        invalidImageAttachment,
+        sendEnabled,
         composerSkillSelections.length,
         messageEditTarget,
         messageMode,
@@ -1240,15 +1269,6 @@ const ThreadScreen = ({
         }
 
         const storeState = useActiveThreadStore.getState();
-        if (
-            storeState.composerSelectedMode !== 'Message' &&
-            storeState.composerModelManuallySelected &&
-            (!storeState.composerSelectedProvider || !storeState.composerSelectedModel)
-        ) {
-            storeState.setComposerError(t('modelSelectionRequired'));
-            return;
-        }
-
         const plan = beginComposerOperation(visibleThreadId, 'voice');
         if (!plan) return;
         if (!plan.voice_start) {
@@ -1370,6 +1390,18 @@ const ThreadScreen = ({
         useActiveThreadStore.getState().syncComposerModelSelection();
         router.push({ pathname: '/model-selector' });
     }, []);
+
+    const retryModel = () => {
+        if (!composerPublication || !modelCheckFailed) return;
+        const { thread_id, draft_id } = composerPublication;
+        if (remote) {
+            dispatchComposer({ kind: 'target', thread_id, draft_id, action: { kind: 'refresh' } });
+            return;
+        }
+        if (waitingForRuntime)
+            dispatchComposer({ kind: 'retry_runtime_selection', thread_id, draft_id });
+        dispatchComposer({ kind: 'retry_model_display', thread_id, draft_id });
+    };
 
     const openAttachmentMenu = useCallback(() => {
         useActiveThreadStore.getState().setComposerAttachmentMenuOpen(true);
@@ -1521,7 +1553,7 @@ const ThreadScreen = ({
                         />
                     )}
                 </View>
-                {visibleSnapshot && !showThreadLoader ? (
+                {visibleSnapshot ? (
                     <KeyboardStickyView offset={keyboardStickyOffset} style={styles.composerSticky}>
                         <View ref={composerRef} onLayout={handleComposerAreaLayout}>
                             <ThreadComposer
@@ -1546,13 +1578,7 @@ const ThreadScreen = ({
                                 steerLabel={t('steerTurn')}
                                 disabled={composerDisabled}
                                 sending={sending || messageEditPending}
-                                canSend={
-                                    canSend &&
-                                    !workflowStale &&
-                                    !askRuntimeUnavailable &&
-                                    !invalidImageAttachment &&
-                                    (!(videoMode || speechMode) || !!composerText.trim())
-                                }
+                                canSend={sendEnabled}
                                 canSteerTurn={canSteerCliRuntimeTurn}
                                 steering={steering}
                                 hasInFlightTurn={!workflowReply && hasInFlightTurn}
@@ -1595,7 +1621,14 @@ const ThreadScreen = ({
                                           ? t('askRuntimeUnavailable')
                                           : composerError)
                                 }
-                                modeNotice={workflowReply ? null : composerModeNotice}
+                                modelRetry={modelCheckFailed && !composerDisabled ? {
+                                    label: t('retry'),
+                                    message: remote ? t('targetUnavailable') : t('modelSelectorModelsFailed'),
+                                    onPress: retryModel,
+                                } : undefined}
+                                modeNotice={workflowReply ? null : checkingModel
+                                    ? t('modelSelectorLoadingModels')
+                                    : composerModeNotice}
                                 replyTarget={composerReplyTarget}
                                 editTarget={
                                     messageEditTarget
@@ -1606,7 +1639,12 @@ const ThreadScreen = ({
                                         : null
                                 }
                                 selectedMentions={composerSelectedMentions}
-                                mentionCandidates={workflowReply ? [] : mentionCandidates}
+                                mentionCandidates={mentionCandidates}
+                                mentionPickerOpen={mentionPickerOpen}
+                                onMentionOpen={canMention
+                                    ? (open) => setMentionThread(open ? visibleThreadId : null)
+                                    : undefined}
+                                mentionLoading={canMention && (!threadMembers || threadMembers.request.kind === 'loading')}
                                 attachments={composerAttachments}
                                 onPreviewImage={
                                     artifactPresentationPolicy.can_open ? previewImage : undefined
@@ -1629,7 +1667,7 @@ const ThreadScreen = ({
                                 mentionSearchDismissLabel={t('composerMentionSearchDismiss')}
                                 mentionRemoveLabel={t('composerMentionRemove')}
                                 executionTarget={
-                                    targets && (remote || targets.gateways.length)
+                                    targets && (remote || targets.active_name)
                                         ? {
                                               accessibilityLabel:
                                                   t('targetTitle') +

@@ -124,13 +124,17 @@ export class ThreadOpeningTimeline {
         this.mark(token, empty ? 'first_empty' : 'first_rows');
         if (attempt.completed) this.finish(token, attempt.completed.outcome);
     }
-    observe(token: number, scope: StartupTreeScope, outcome: MobileStartupOutcome | null): void {
-        if (this.current?.token !== token) return;
-        if (!sameStartupScope(this.current.scope, scope)) this.finish(token, 'cancelled');
-        else if (outcome) {
-            const attempt = this.current;
-            if (attempt.completed) return;
-            if (outcome === 'ready') this.mark(token, 'composer_ready');
+    observe(
+        token: number,
+        scope: StartupTreeScope,
+        outcome: MobileStartupOutcome | null,
+        sendReady = false,
+    ): void {
+        const attempt = this.current;
+        if (attempt?.token !== token) return;
+        if (!sameStartupScope(attempt.scope, scope)) return this.finish(token, 'cancelled');
+        if (sendReady) this.mark(token, 'composer_ready');
+        if (outcome && !attempt.completed) {
             const awaitingFrame =
                 attempt.awaitFrame &&
                 attempt.detail.timings.first_rows === undefined &&

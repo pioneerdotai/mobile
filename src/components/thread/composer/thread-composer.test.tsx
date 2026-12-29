@@ -147,6 +147,7 @@ const composerProps = (
     editTarget: null,
     selectedMentions: [],
     mentionCandidates: [],
+    mentionPickerOpen: false,
     attachments: [],
     capabilities: [],
     skillChips: [],
@@ -313,7 +314,7 @@ describe('mobile Composer interactions', () => {
         expect(onRemoveAttachment).toHaveBeenCalledTimes(1);
     });
 
-    it('hides the mention action when no participants are available', async () => {
+    it('hides the mention action when mentions are unavailable', async () => {
         let tree: ReactTestRenderer;
         await act(async () => {
             tree = renderer.create(
@@ -555,9 +556,9 @@ describe('mobile Composer interactions', () => {
             nickname: 'teammate',
             avatar_revision: null,
         };
-        let tree: ReactTestRenderer;
-        await act(async () => {
-            tree = renderer.create(
+        const ReplyComposer = () => {
+            const [open, setOpen] = React.useState(false);
+            return (
                 <ThreadComposer
                     {...composerProps({
                         composerMode: 'Message',
@@ -567,12 +568,18 @@ describe('mobile Composer interactions', () => {
                             author_display_name: 'Teammate',
                             preview: 'Earlier message',
                         },
-                        mentionCandidates: [candidate],
+                        mentionCandidates: open ? [candidate] : [],
+                        mentionPickerOpen: open,
+                        onMentionOpen: setOpen,
                         onClearReplyTarget,
                         onSelectMention,
                     })}
-                />,
+                />
             );
+        };
+        let tree: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(<ReplyComposer />);
             mountedTrees.push(tree);
         });
 
@@ -597,6 +604,7 @@ describe('mobile Composer interactions', () => {
             (node) => (node.type as unknown) === 'ComposerMentionSheet',
         );
         expect(mentionSheet.props.open).toBe(true);
+        expect(mentionSheet.props.candidates).toEqual([candidate]);
         await act(async () => {
             mentionSheet.props.onSelect(candidate);
         });

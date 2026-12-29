@@ -47,7 +47,7 @@ describe('thread opening boundaries', () => {
             now = 30;
             expect(timeline.claim(target, scope)).toBe(action);
             now = 75;
-            timeline.observe(action, scope, 'ready');
+            timeline.observe(action, scope, 'ready', true);
             timeline.finish(action, 'degraded');
             expect(reports).toEqual([
                 {
@@ -210,7 +210,7 @@ it('reports readiness without fabricating frames when viewability never arrives'
         const bridge = timeline.bridge('a');
         timeline.bridgeEnd(bridge.opening_key);
         timeline.screen(token, 'message', 'root');
-        timeline.observe(token, scope, 'ready');
+        timeline.observe(token, scope, 'ready', true);
         jest.advanceTimersByTime(1500);
         expect(reports).toHaveLength(1);
         expect(reports[0]?.opening.key).toBe(bridge.opening_key);
@@ -220,6 +220,26 @@ it('reports readiness without fabricating frames when viewability never arrives'
     } finally {
         jest.useRealTimers();
     }
+});
+
+it('records Send separately from the diagnostic outcome and never infers it from ready', () => {
+    const reports: ThreadOpeningSample[] = [];
+    let now = 0;
+    const timeline = new ThreadOpeningTimeline((sample) => reports.push(sample), () => now);
+    const first = timeline.claim('a', scope);
+    now = 12;
+    timeline.observe(first, scope, null, true);
+    now = 30;
+    timeline.observe(first, scope, 'degraded');
+    expect(reports[0]?.opening.timings.composer_ready).toBe(12);
+    expect(reports[0]?.outcome).toBe('degraded');
+    const second = timeline.claim('b', scope);
+    timeline.observe(second, scope, 'ready');
+    expect(reports[1]?.opening.timings.composer_ready).toBeUndefined();
+    const third = timeline.claim('c', scope);
+    timeline.observe(third, { ...scope, connectionId: 2 }, 'ready', true);
+    expect(reports[2]?.outcome).toBe('cancelled');
+    expect(reports[2]?.opening.timings.composer_ready).toBeUndefined();
 });
 
 it('keeps a confirmed empty frame for a read-only screen and never marks send ready', () => {

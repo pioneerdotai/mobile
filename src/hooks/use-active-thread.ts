@@ -347,10 +347,6 @@ export const useActiveThread = (
         !sending &&
         (composerReplyTarget?.workflow_request_id ||
             composerSelectedMode === 'Message' ||
-            !composerModelManuallySelected ||
-            (composerSelectedProvider && composerSelectedModel)) &&
-        (composerReplyTarget?.workflow_request_id ||
-            composerSelectedMode === 'Message' ||
             !snapshot?.projection.composer_locked) &&
         thread?.status !== 'Closed' &&
         !snapshotThreadClosed,

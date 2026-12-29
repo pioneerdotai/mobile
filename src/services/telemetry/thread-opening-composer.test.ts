@@ -1,4 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
+import { selectedComposerModelDisplay } from '@/client/composer-resources';
 import type {
     ComposerPublication,
     ComposerPermissionModeOption,
@@ -51,6 +52,11 @@ const composer: ComposerPublication = {
     reconciliation: { changed: false, draft: { policy_fingerprint: 'current-policy' } },
     permission_options: [option],
     selected_permission_mode_allowed: true,
+    model_display: {
+        identity: { thread_id: 'thread', draft_id: 1, generation: 4 },
+        key: { provider: 'cli_runtime:chosen', model: 'model', workspace_id: 'workspace' },
+        request: { kind: 'ready' },
+    },
     selected_provider_ready: true,
     execution_capabilities_removed: false,
     runtime_selection: {
@@ -125,8 +131,11 @@ const outcome = (
     threadOpeningReadinessOutcome({
         ...screen,
         composerPolicyApplied: threadOpeningPolicyApplied(draft, authorization, 'workspace', false),
-        runtimeState: threadOpeningRuntimeState(draft, publication, 'workspace', false),
-        modelSelectionLoading: threadOpeningSelectionPending(draft, true, true),
+        runtimeState: selectedComposerModelDisplay(draft, 'workspace')?.request.kind === 'failed'
+            ? 'degraded'
+            : threadOpeningRuntimeState(draft, publication, 'workspace', false),
+        modelSelectionLoading: threadOpeningSelectionPending(draft, true, true) ||
+            selectedComposerModelDisplay(draft, 'workspace')?.request.kind !== 'ready',
         ...overrides,
     });
 
@@ -218,7 +227,7 @@ describe('applied composer prerequisites', () => {
         ).toBe('ready');
     });
     it.each(['loading', 'failed'] as const)(
-        'ignores optional model-display %s once selection is usable',
+        'keeps send unavailable while the selected model check is %s',
         (kind) => {
             const draft: ComposerPublication = {
                 ...composer,
@@ -233,7 +242,9 @@ describe('applied composer prerequisites', () => {
                         kind === 'loading' ? { kind } : { kind, message: 'metadata unavailable' },
                 },
             };
-            expect(outcome(draft)).toBe('ready');
+            expect(outcome(draft)).toBe(kind === 'failed' ? 'degraded' : null);
+            expect(selectedComposerModelDisplay(draft, 'other')).toBeNull();
+            expect(outcome({ ...draft, draft_id: 2 })).toBeNull();
             const unresolved = {
                 ...draft,
                 draft: { ...draft.draft, domain: { ...draft.draft.domain, selected_model: null } },
