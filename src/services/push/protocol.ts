@@ -1,5 +1,8 @@
 import { fromByteArray } from 'base64-js';
 
+// Custom builds replace this origin together with the EAS project.
+export const PUSH_ORIGIN = 'https://push.getpioneer.dev';
+
 export type PushMessage =
     | { kind: 'verify'; attemptId: string; nonce: string }
     | { kind: 'test'; subscriptionId: string; eventId: string }
@@ -80,7 +83,7 @@ export async function request<T>(
     const abort = new AbortController();
     const timer = setTimeout(() => abort.abort(), 16000);
     try {
-        const res = await fetch('https://push.getpioneer.dev/v1/' + path, {
+        const res = await fetch(PUSH_ORIGIN + '/v1/' + path, {
             method,
             signal: abort.signal,
             redirect: 'error',
@@ -88,6 +91,7 @@ export async function request<T>(
             body: body ? JSON.stringify(body) : undefined,
         });
         if (!res.ok) throw new PushError(res.status, Number(res.headers.get('Retry-After')) || 0);
+        if (res.status === 204) return undefined as T;
         return await res.json();
     } finally {
         clearTimeout(timer);

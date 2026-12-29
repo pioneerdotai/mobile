@@ -56,6 +56,7 @@ function DeviceAction({
 function DeviceStatus({ status }: { status: Status }) {
     const { t } = useTranslation('settings');
     const { theme } = useUnistyles();
+    const gatewayNotice = usePushStore((state) => state.gatewayNotice);
     const [test, setTest] = useState<'sending' | 'sent' | 'failed' | null>(null);
     const tryTest = async () => {
         setTest('sending');
@@ -94,6 +95,11 @@ function DeviceStatus({ status }: { status: Status }) {
                         <Text fontWeight="medium">
                             {t(`notifications.${state === 'off' ? 'connecting' : state}`)}
                         </Text>
+                        {status === 'ready' && gatewayNotice && (
+                            <Text fontSize="sm" style={styles.description}>
+                                {t(`notifications.${gatewayNotice}`)}
+                            </Text>
+                        )}
                         {(status === 'delayed' || status === 'retry') && (
                             <Text fontSize="sm" style={styles.description}>
                                 {t('notifications.autoRetry')}

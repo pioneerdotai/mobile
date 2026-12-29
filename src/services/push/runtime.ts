@@ -25,6 +25,10 @@ import {
 import * as TaskManager from 'expo-task-manager';
 import { openSettings } from 'react-native-permissions';
 import { storage } from '@/storage';
+import { parsePioneerClientResponse } from '@/client/response';
+import type * as Nitro from '@pioneer/client-nitro';
+import { PushBindings, type Link, type Reply, type Route } from './bindings';
+import { listenForSessionRemoval } from './session-removal';
 import { parseMessage, PushError, request, uuid, type PushMessage } from './protocol';
 import { PushRegistration, type Installation } from './registration';
 import {
@@ -57,6 +61,57 @@ const registration = new PushRegistration({
             keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
         }),
     subscriptions: (ids) => storage.set('push.subscriptions', JSON.stringify(ids)),
+});
+
+const journal = key + '.links';
+const stageKey = (id: string) => key + '.sender.' + id;
+const subscriptions = (): string[] => JSON.parse(storage.getString('push.subscriptions') ?? '[]');
+const loadLinks = () => JSON.parse(storage.getString(journal) ?? '[]') as Link[];
+const bindings = new PushBindings({
+    notice: (gatewayNotice) => usePushStore.setState({ gatewayNotice }),
+    load: loadLinks,
+    save: (links) => {
+        const confirmed = new Set(loadLinks().filter((l) => l.revision !== undefined).map((l) => l.id));
+        storage.set(journal, JSON.stringify(links));
+        const ids = new Set(subscriptions());
+        for (const link of links) {
+            if (link.retiring) ids.delete(link.id);
+            else if (link.revision !== undefined && !confirmed.has(link.id)) ids.add(link.id);
+        }
+        storage.set('push.subscriptions', JSON.stringify([...ids]));
+    },
+    secret: (id) => SecureStore.getItemAsync(stageKey(id)),
+    stage: (id, value) => SecureStore.setItemAsync(stageKey(id), value, {
+        keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+    }),
+    erase: (id) => SecureStore.deleteItemAsync(stageKey(id)),
+    call: request,
+    rpc: async ({ endpoint: _endpoint, ...identity }, action) => {
+        const client = (require('@pioneer/client-nitro') as typeof Nitro).getPioneerClientNitro();
+        return parsePioneerClientResponse<Reply>(
+            await client.pushSubscriptionJson(JSON.stringify({ ...identity, action })),
+        );
+    },
+});
+
+export function setPushRoutes(route: Route | null, endpoints?: string[]) {
+    bindings.update(route, endpoints);
+    if (bindings.hasRevocations()) void drainBindings().catch(failed);
+}
+
+export function matchesPushRoute(id: string, route: Route) {
+    return bindings.matches(id, route);
+}
+
+async function drainBindings(previous?: Route | null) {
+    if (!bindings.hasRevocations()) return;
+    const state = await read();
+    if (state) await bindings.sync(state.key, registration.subscriptionIds, false, previous);
+}
+
+listenForSessionRemoval((endpoint) => {
+    const previous = bindings.remove(endpoint);
+    void drainBindings(previous).catch(failed);
 });
 
 let locale = 'en';
@@ -104,10 +159,12 @@ async function sync() {
     clearTimeout(retry);
     const current = permission(await getPermissionsAsync());
     updatePermission(current);
+    const cleanup = drainBindings().catch(failed);
     const enabled = usePushStore.getState().enabled && current === 'granted';
     if (!enabled) {
         usePushStore.setState({ status: 'off' });
         if (await read()) await registration.sync(false, locale);
+        await cleanup;
         return;
     }
     if (!connected && !(await read()) && storage.getBoolean('push.enabled') !== true) return;
@@ -118,6 +175,10 @@ async function sync() {
     const result = await expoAddress(native);
     if (!usePushStore.getState().enabled || native !== latestNative) return;
     const next = await registration.sync(true, locale, result.data);
+    if (next.state === 'ready' && usePushStore.getState().enabled) {
+        const state = await read();
+        if (state) await bindings.sync(state.key, registration.subscriptionIds, true);
+    }
     failures = 0;
     usePushStore.setState({ status: next.state });
     if ('checkAt' in next) schedule(Math.max(1000, next.checkAt - Date.now() + 1000));
@@ -196,8 +257,7 @@ export function onPushData(handler: (event: Event) => void) {
     };
 }
 function known(id: string) {
-    const ids: string[] = JSON.parse(storage.getString('push.subscriptions') ?? '[]');
-    return ids.includes(id);
+    return bindings.allows(id) && subscriptions().includes(id);
 }
 async function receive(raw: unknown) {
     const message = parseMessage(raw);
@@ -213,17 +273,22 @@ async function receive(raw: unknown) {
     if (seen.has(id)) return false;
     seen.add(id);
     if (seen.size > 128) seen.delete(seen.values().next().value!);
-    markRefresh(true);
+    if (isInboxEvent(message)) markRefresh(true);
     for (const handler of handlers) handler(message);
     return true;
+}
+
+function isInboxEvent(message: Event) {
+    return message.type === 'task.completed' || message.type === 'task.failed';
 }
 
 const openKey = 'push.open';
 function handleTap(response: NotificationResponse) {
     const message = parseMessage(response.notification.request.content.data);
-    if (!message || message.kind === 'verify' || !known(message.subscriptionId)) return;
+    if (!message || message.kind === 'verify' || !usePushStore.getState().enabled || !known(message.subscriptionId)) return;
     const intent: OpenIntent = {
         kind: message.kind,
+        target: message.kind === 'event' ? (isInboxEvent(message) ? 'inbox' : 'app') : undefined,
         eventId: message.eventId,
         subscriptionId: message.subscriptionId,
         action: response.actionIdentifier,
@@ -249,7 +314,7 @@ export function initializePush() {
         handleNotification: async ({ request: { content } }) => {
             const message = parseMessage(content.data);
             const allowed =
-                !!message && message.kind !== 'verify' && usePushStore.getState().enabled;
+                !!message && message.kind !== 'verify' && known(message.subscriptionId) && usePushStore.getState().enabled;
             const visible = allowed && !!(content.title || content.body || content.subtitle);
             return {
                 shouldShowBanner: visible,

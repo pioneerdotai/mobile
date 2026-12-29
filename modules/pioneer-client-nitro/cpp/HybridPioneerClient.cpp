@@ -276,6 +276,11 @@ HybridPioneerClient::composerVoiceCapturePlanJson(const std::string& inputJson) 
 }
 
 std::shared_ptr<margelo::nitro::Promise<std::string>>
+HybridPioneerClient::pushSubscriptionJson(const std::string& inputJson) {
+  return callWithClientAsyncSensitive(pioneer_client_ffi_push_subscription, inputJson);
+}
+
+std::shared_ptr<margelo::nitro::Promise<std::string>>
 HybridPioneerClient::threadCallJson(const std::string& inputJson) {
   return callWithClientAsync(pioneer_client_ffi_thread_call, inputJson);
 }

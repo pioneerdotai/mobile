@@ -16,6 +16,9 @@
         "device": "この端末",
         "connecting": "接続中…",
         "ready": "端末の確認が完了しました",
+        "gatewayUnavailable": "このゲートウェイではプッシュ通知を利用できません。",
+        "gatewayMismatch": "このゲートウェイは別のプッシュ通知サービスを使用しています。",
+        "gatewayDisabled": "このゲートウェイではプッシュ通知が無効になっています。",
         "autoRetry": "Pioneer が自動的に再試行します。",
         "sending": "テスト通知を送信中…"
     },

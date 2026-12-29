@@ -86,6 +86,7 @@ namespace margelo::nitro::pioneer::client {
       virtual std::shared_ptr<Promise<std::string>> workspaceCreateJson(const std::string& inputJson) = 0;
       virtual std::shared_ptr<Promise<std::string>> workspaceRenameJson(const std::string& inputJson) = 0;
       virtual std::shared_ptr<Promise<std::string>> composerVoiceCapturePlanJson(const std::string& inputJson) = 0;
+      virtual std::shared_ptr<Promise<std::string>> pushSubscriptionJson(const std::string& inputJson) = 0;
       virtual std::shared_ptr<Promise<std::string>> threadCallJson(const std::string& inputJson) = 0;
       virtual std::shared_ptr<Promise<std::string>> threadCallUpdatesJson(const std::string& inputJson) = 0;
       virtual std::shared_ptr<Promise<std::string>> voiceSessionStartJson(const std::string& inputJson) = 0;

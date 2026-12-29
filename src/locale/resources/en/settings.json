@@ -16,6 +16,9 @@
         "device": "This device",
         "connecting": "Connecting…",
         "ready": "Device verified",
+        "gatewayUnavailable": "Push notifications are unavailable on this gateway.",
+        "gatewayMismatch": "This gateway uses a different push service.",
+        "gatewayDisabled": "Push notifications are disabled on this gateway.",
         "autoRetry": "Pioneer will try again automatically.",
         "sending": "Sending test notification…"
     },

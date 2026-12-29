@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { AppState } from 'react-native';
 import { router, usePathname } from 'expo-router';
 import { addNetworkStateListener } from 'expo-network';
@@ -6,7 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { useGatewayStore } from '@/stores/gateway';
 import { dispatchTaskNotification } from '@/client/task-inbox';
 import { useInboxScope } from '@/services/tasks/inbox-scope';
-import { finishTap, refreshPush, startPush } from './runtime';
+import { gatewaySessionPublication } from '@/services/gateway/session-coordinator';
+import type { Route } from './bindings';
+import { finishTap, refreshPush, startPush, matchesPushRoute, setPushRoutes } from './runtime';
 import { markRefresh, usePushStore } from './preferences';
 
 export function PushController() {
@@ -19,7 +21,35 @@ export function PushController() {
             !!state.sessionPrincipalId &&
             !state.sessionTerminalReason,
     );
-    const single = useGatewayStore((state) => state.registry.remotes?.length === 1);
+    const {
+        registry, bootstrapped, busy, sessionPrincipalId, sessionDeviceId, sessionId,
+        sessionConnectionGeneration, sessionTerminalReason,
+    } = useGatewayStore((state) => state);
+    const selected = registry.active_gateway_id;
+    const route = useMemo<Route | null>(() => {
+        if (!authenticated || !selected || !sessionPrincipalId || !sessionId ||
+            !sessionDeviceId || sessionConnectionGeneration == null) return null;
+        const connection = gatewaySessionPublication()?.connections[selected]?.connected;
+        if (!connection || connection.connection_id !== sessionConnectionGeneration ||
+            connection.metadata.device_id !== sessionDeviceId ||
+            connection.metadata.session_id !== sessionId) return null;
+        return {
+            endpoint: selected,
+            gateway_id: connection.metadata.gateway_id,
+            principal_id: sessionPrincipalId,
+            device_id: sessionDeviceId,
+            session_id: sessionId,
+            connection_id: sessionConnectionGeneration,
+        };
+    }, [authenticated, selected, sessionPrincipalId, sessionDeviceId, sessionId, sessionConnectionGeneration]);
+    useEffect(() => {
+        const endpoints = bootstrapped && !busy
+            ? [...(registry.remotes ?? []), ...(registry.local ? [registry.local] : [])]
+                .map((e) => e.id)
+                .filter((id) => id !== selected || !sessionTerminalReason)
+            : undefined;
+        setPushRoutes(route, endpoints);
+    }, [route, registry, bootstrapped, busy, selected, sessionTerminalReason]);
     const refresh = usePushStore((state) => state.refresh);
     const opened = usePushStore((state) => state.opened);
     useEffect(() => {
@@ -29,7 +59,7 @@ export function PushController() {
             t('notifications.open'),
             t('notifications.title'),
         );
-    }, [authenticated, i18n.resolvedLanguage, t]);
+    }, [authenticated, i18n.resolvedLanguage, t, route]);
     useEffect(() => {
         const state = AppState.addEventListener('change', (s) => {
             if (s === 'active') void refreshPush();
@@ -58,12 +88,15 @@ export function PushController() {
         if (opened.kind === 'test') {
             if (path !== '/settings/notifications')
                 router.navigate({ pathname: '/settings/notifications' });
-        } else {
+        } else if (opened.target === 'inbox') {
             // Exact targets require Gateway resolve. Never take a URL or workspace from payload.
-            if (!authenticated || !scope.enabled) return;
-            if (single && path !== '/inbox') router.navigate({ pathname: '/inbox' });
+            if (!route) return;
+            if (matchesPushRoute(opened.subscriptionId, route)) {
+                if (!scope.enabled) return;
+                if (path !== '/inbox') router.navigate({ pathname: '/inbox' });
+            }
         }
         finishTap(opened);
-    }, [authenticated, opened, path, scope.enabled, single]);
+    }, [opened, path, scope.enabled, route]);
     return null;
 }

@@ -16,6 +16,9 @@
         "device": "Dieses Gerät",
         "connecting": "Verbindung wird hergestellt…",
         "ready": "Gerät bestätigt",
+        "gatewayUnavailable": "Push-Mitteilungen sind auf diesem Gateway nicht verfügbar.",
+        "gatewayMismatch": "Dieses Gateway verwendet einen anderen Push-Dienst.",
+        "gatewayDisabled": "Push-Mitteilungen sind auf diesem Gateway deaktiviert.",
         "autoRetry": "Pioneer versucht es automatisch erneut.",
         "sending": "Testbenachrichtigung wird gesendet…"
     },

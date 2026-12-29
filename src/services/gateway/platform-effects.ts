@@ -1,3 +1,4 @@
+import { notifySessionRemoval } from '@/services/push/session-removal';
 import { attachGatewayProjection } from '@/client/onboarding';
 import { loadGatewayRegistry, saveGatewayRegistry } from './registry';
 import { mobileAuthInstallation } from './session-grant';
@@ -154,6 +155,7 @@ export class MobileSessionStorageAdapter {
                 !('kind' in effect) &&
                 'DeleteGatewaySession' in effect
             ) {
+                notifySessionRemoval(effect.DeleteGatewaySession.endpoint.id);
                 const reference = effect.DeleteGatewaySession.endpoint.session_ref;
                 if (reference) await deleteMobileGatewaySession(reference);
                 return { kind: 'completed' };

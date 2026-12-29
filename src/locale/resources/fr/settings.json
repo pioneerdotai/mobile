@@ -16,6 +16,9 @@
         "device": "Cet appareil",
         "connecting": "Connexion…",
         "ready": "Appareil vérifié",
+        "gatewayUnavailable": "Les notifications push sont indisponibles sur cette passerelle.",
+        "gatewayMismatch": "Cette passerelle utilise un autre service de notifications push.",
+        "gatewayDisabled": "Les notifications push sont désactivées sur cette passerelle.",
         "autoRetry": "Pioneer réessaiera automatiquement.",
         "sending": "Envoi de la notification de test…"
     },

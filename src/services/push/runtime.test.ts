@@ -119,11 +119,16 @@ describe('Expo push callbacks', () => {
         expect(usePushStore.getState().opened).toBeNull();
         expect(await mockTask({ data: response(event) })).toBe(0);
         const intent = usePushStore.getState().opened!;
-        expect(intent).toEqual({ kind: 'event', subscriptionId, eventId, action: 'OPEN' });
+        expect(intent).toEqual({ kind: 'event', target: 'inbox', subscriptionId, eventId, action: 'OPEN' });
         expect(storage.getString('push.open')).not.toContain('only in memory');
         finishTap(intent);
         mockTap(response(event));
         expect(usePushStore.getState().opened).toBeNull();
+        mockTap(response({ ...event, eventId: subscriptionId, type: 'message.mentioned' }));
+        const mention = usePushStore.getState().opened!;
+        expect(mention.target).toBe('app');
+        expect(storage.getString('push.open')).not.toContain('only in memory');
+        finishTap(mention);
         mockTap(response({ ...event, kind: 'test' }));
         expect(usePushStore.getState().opened?.kind).toBe('test');
     });

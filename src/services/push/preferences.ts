@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { GatewayNotice } from './bindings';
 import { storage } from '@/storage';
 
 const laterKey = 'push.laterUntil';
@@ -8,6 +9,7 @@ export type Permission = 'unknown' | 'ask' | 'blocked' | 'granted';
 export type Status = 'off' | 'connecting' | 'waiting' | 'delayed' | 'ready' | 'retry';
 export type OpenIntent = {
     kind: 'event' | 'test';
+    target?: 'inbox' | 'app';
     eventId: string;
     subscriptionId: string;
     action: string;
@@ -17,6 +19,7 @@ type State = {
     enabled: boolean;
     laterUntil: number;
     status: Status;
+    gatewayNotice: GatewayNotice | null;
     asking: boolean;
     refresh: boolean;
     opened: OpenIntent | null;
@@ -26,6 +29,7 @@ export const usePushStore = create<State>(() => ({
     enabled: storage.getBoolean(enabledKey) ?? true,
     laterUntil: storage.getNumber(laterKey) ?? 0,
     status: 'off',
+    gatewayNotice: null,
     asking: false,
     refresh: storage.getBoolean('push.refresh') ?? false,
     opened: null,

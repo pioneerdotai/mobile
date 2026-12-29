@@ -16,6 +16,9 @@
         "device": "Este dispositivo",
         "connecting": "Conectando…",
         "ready": "Dispositivo verificado",
+        "gatewayUnavailable": "Las notificaciones push no están disponibles en esta puerta de enlace.",
+        "gatewayMismatch": "Esta puerta de enlace usa otro servicio de notificaciones push.",
+        "gatewayDisabled": "Las notificaciones push están desactivadas en esta puerta de enlace.",
         "autoRetry": "Pioneer volverá a intentarlo automáticamente.",
         "sending": "Enviando notificación de prueba…"
     },

@@ -50,6 +50,7 @@ namespace margelo::nitro::pioneer::client {
       prototype.registerHybridMethod("workspaceCreateJson", &HybridPioneerClientSpec::workspaceCreateJson);
       prototype.registerHybridMethod("workspaceRenameJson", &HybridPioneerClientSpec::workspaceRenameJson);
       prototype.registerHybridMethod("composerVoiceCapturePlanJson", &HybridPioneerClientSpec::composerVoiceCapturePlanJson);
+      prototype.registerHybridMethod("pushSubscriptionJson", &HybridPioneerClientSpec::pushSubscriptionJson);
       prototype.registerHybridMethod("threadCallJson", &HybridPioneerClientSpec::threadCallJson);
       prototype.registerHybridMethod("threadCallUpdatesJson", &HybridPioneerClientSpec::threadCallUpdatesJson);
       prototype.registerHybridMethod("voiceSessionStartJson", &HybridPioneerClientSpec::voiceSessionStartJson);

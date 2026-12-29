@@ -32,6 +32,12 @@ export type RegistrationStatus =
     { state: 'ready' | 'off' } | { state: 'waiting' | 'delayed'; checkAt: number };
 
 export class PushRegistration {
+    // A muted subscription still belongs to the installation. Replacing it
+    // during reconciliation would silently re-enable that Gateway.
+    private owned: string[] = [];
+    get subscriptionIds(): readonly string[] {
+        return this.owned;
+    }
     private tail: Promise<unknown> = Promise.resolve();
     constructor(private readonly ports: Ports) {}
 
@@ -43,6 +49,7 @@ export class PushRegistration {
     }
 
     private async accept(state: Installation, device: Device) {
+        this.owned = device.subscriptions.map((s) => s.subscriptionId);
         this.ports.subscriptions(
             device.subscriptions.filter((s) => s.enabled).map((s) => s.subscriptionId),
         );
@@ -98,7 +105,10 @@ export class PushRegistration {
                     if (e.status === 410 || state.generation > 0) state = null;
                 }
             }
-            if (!device) this.ports.subscriptions([]);
+            if (!device) {
+                this.owned = [];
+                this.ports.subscriptions([]);
+            }
             if (enabled && state?.pending?.nonce && state.pending.expiresAt > Date.now()) {
                 device = await this.verify(state, state.pending);
             }

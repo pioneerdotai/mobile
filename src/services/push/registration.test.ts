@@ -76,6 +76,7 @@ describe('Pioneer Push registration', () => {
         expect(state).toMatchObject({ generation: 1, address });
         expect(state?.pending).toBeUndefined();
         expect(subscriptions).toHaveBeenLastCalledWith([subscriptionId]);
+        expect(client.subscriptionIds).toEqual(device.subscriptions.map((s) => s.subscriptionId));
         expect(await client.prove(attemptId, nonce)).toBe(false);
         expect(call).toHaveBeenCalledTimes(2);
     });

@@ -90,6 +90,7 @@ public:
       const std::string& inputJson) override;
   std::shared_ptr<margelo::nitro::Promise<std::string>> composerVoiceCapturePlanJson(
       const std::string& inputJson) override;
+  std::shared_ptr<margelo::nitro::Promise<std::string>> pushSubscriptionJson(const std::string& inputJson) override;
   std::shared_ptr<margelo::nitro::Promise<std::string>> threadCallJson(const std::string& inputJson) override;
   std::shared_ptr<margelo::nitro::Promise<std::string>> threadCallUpdatesJson(const std::string& inputJson) override;
   std::shared_ptr<margelo::nitro::Promise<std::string>> voiceSessionStartJson(

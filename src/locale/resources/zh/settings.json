@@ -16,6 +16,9 @@
         "device": "此设备",
         "connecting": "正在连接…",
         "ready": "设备已验证",
+        "gatewayUnavailable": "此网关暂不支持推送通知。",
+        "gatewayMismatch": "此网关使用其他推送服务。",
+        "gatewayDisabled": "此网关已关闭推送通知。",
         "autoRetry": "Pioneer 将自动重试。",
         "sending": "正在发送测试通知…"
     },
