@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { AppState } from 'react-native';
-import { router, usePathname } from 'expo-router';
+import { usePushNavigation } from './navigation';
 import { addNetworkStateListener } from 'expo-network';
 import { useTranslation } from 'react-i18next';
 import { useGatewayStore } from '@/stores/gateway';
@@ -8,12 +8,12 @@ import { dispatchTaskNotification } from '@/client/task-inbox';
 import { useInboxScope } from '@/services/tasks/inbox-scope';
 import { gatewaySessionPublication } from '@/services/gateway/session-coordinator';
 import type { Route } from './bindings';
-import { finishTap, refreshPush, startPush, matchesPushRoute, setPushRoutes } from './runtime';
+import { refreshPush, startPush, setPushRoutes } from './runtime';
 import { markRefresh, usePushStore } from './preferences';
 
 export function PushController() {
     const { i18n, t } = useTranslation('settings');
-    const path = usePathname();
+    usePushNavigation();
     const scope = useInboxScope();
     const authenticated = useGatewayStore(
         (state) =>
@@ -46,12 +46,13 @@ export function PushController() {
         const endpoints = bootstrapped && !busy
             ? [...(registry.remotes ?? []), ...(registry.local ? [registry.local] : [])]
                 .map((e) => e.id)
-                .filter((id) => id !== selected || !sessionTerminalReason)
+                // Expiry can be recovered through the saved endpoint. Logout and
+                // revocation still retire the old binding immediately.
+                .filter((id) => id !== selected || !sessionTerminalReason || sessionTerminalReason === 'session_expired')
             : undefined;
         setPushRoutes(route, endpoints);
     }, [route, registry, bootstrapped, busy, selected, sessionTerminalReason]);
     const refresh = usePushStore((state) => state.refresh);
-    const opened = usePushStore((state) => state.opened);
     useEffect(() => {
         startPush(
             authenticated,
@@ -83,20 +84,5 @@ export function PushController() {
             markRefresh(false);
         }
     }, [refresh, scope.enabled, scope.workspaceId]);
-    useEffect(() => {
-        if (!opened) return;
-        if (opened.kind === 'test') {
-            if (path !== '/settings/notifications')
-                router.navigate({ pathname: '/settings/notifications' });
-        } else if (opened.target === 'inbox') {
-            // Exact targets require Gateway resolve. Never take a URL or workspace from payload.
-            if (!route) return;
-            if (matchesPushRoute(opened.subscriptionId, route)) {
-                if (!scope.enabled) return;
-                if (path !== '/inbox') router.navigate({ pathname: '/inbox' });
-            }
-        }
-        finishTap(opened);
-    }, [opened, path, scope.enabled, route]);
     return null;
 }

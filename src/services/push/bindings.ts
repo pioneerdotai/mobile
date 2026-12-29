@@ -1,3 +1,4 @@
+import type { Target } from './targets';
 import { PushError, token, uuid, PUSH_ORIGIN, type request } from './protocol';
 
 export type Route = {
@@ -10,6 +11,7 @@ export type Route = {
 };
 type Sender = { subscriptionId: string; sendToken: string };
 export type Action =
+    | { kind: 'resolve' | 'open_task'; params: { subscriptionId: string; eventId: string } }
     | { kind: 'status' }
     | { kind: 'bind'; params: Sender & { expectedRevision: number } }
     | { kind: 'unbind'; params: { subscriptionId: string; expectedRevision: number } };
@@ -21,6 +23,8 @@ type Status = {
     subscriptionId?: string;
 };
 export type Reply =
+    | { kind: 'target'; value: Target }
+    | { kind: 'task_thread'; value: string }
     | { kind: 'status'; value: Status }
     | { kind: 'unsupported' | 'denied' | 'conflict' | 'unavailable' | 'stale' };
 export type Link = {
@@ -33,6 +37,7 @@ export type Link = {
 };
 export type GatewayNotice = 'gatewayUnavailable' | 'gatewayMismatch' | 'gatewayDisabled';
 type Ports = {
+    muted?: (owner: string) => boolean;
     notice?: (reason: GatewayNotice | null) => void;
     load: () => Link[];
     save: (links: Link[]) => void;
@@ -44,6 +49,24 @@ type Ports = {
 };
 const owner = (route: Route) =>
     JSON.stringify([PUSH_ORIGIN, route.gateway_id, route.principal_id, route.device_id]);
+
+export type SavedEndpoint = { id: string; server_gateway_id?: string | null };
+
+export function linkForEndpoint(links: readonly Link[], endpoint: SavedEndpoint) {
+    return links.find((link) => linkedEndpoint(link, endpoint.id, [endpoint]) === endpoint.id);
+}
+
+// A saved endpoint may be edited or reused. Reject a known server mismatch
+// before selecting it, then check the full authenticated identity on connection.
+export function linkedEndpoint(link: Link, selected: string | null | undefined,
+    endpoints: readonly SavedEndpoint[]) {
+    const [origin, gateway] = JSON.parse(link.owner);
+    if (origin !== PUSH_ORIGIN || !gateway || link.retiring || link.revision === undefined)
+        return undefined;
+    const aliases = endpoints.filter((e) => link.endpoints.includes(e.id) &&
+        (!e.server_gateway_id || e.server_gateway_id === gateway));
+    return (aliases.find((e) => e.id === selected) ?? aliases[0])?.id;
+}
 
 // Endpoint IDs are local aliases. Losing connectivity or changing the selected
 // endpoint never removes an alias. Only an authoritative registry or logout can.
@@ -96,7 +119,14 @@ export class PushBindings {
         const run = this.tail.then(async () => {
             const route = this.route;
             const retry = await this.drain(key, previous ?? route);
-            if (route && enabled && this.route === route) await this.bind(key, owned, route);
+            if (route && enabled && this.route === route) {
+                try {
+                    await this.bind(key, owned, route);
+                } catch (error) {
+                    if (this.route === route) this.ports.notice?.('gatewayUnavailable');
+                    throw error;
+                }
+            }
             if (retry) throw new Error('Push revocation pending');
         });
         this.tail = run.catch(() => {});
@@ -189,10 +219,22 @@ export class PushBindings {
         const sender = { subscriptionId: id, sendToken: saved ?? token() };
         if (!saved) await this.ports.stage(id, sender.sendToken);
         if (this.route !== route || !this.allows(id)) return;
+        let created = false;
         try {
-            await this.ports.call(key, 'subscriptions', sender);
+            const sub = await this.ports.call<{ subscriptionId: string; revision: number; enabled: boolean }>(
+                key, 'subscriptions', sender,
+            );
+            created = true;
+            // A recreated subscription starts enabled. Restore a prior mute before
+            // the gateway receives its sender capability, including on a replay.
+            if (this.ports.muted?.(link.owner) && sub.enabled) {
+                if (sub.subscriptionId !== id) throw new Error('Unexpected subscription');
+                await this.ports.call(key, 'subscriptions/' + id, {
+                    expectedRevision: sub.revision, enabled: false,
+                }, 'PUT');
+            }
         } catch (error) {
-            if (error instanceof PushError && [409, 410].includes(error.status)) this.retire(id);
+            if (!created && error instanceof PushError && [409, 410].includes(error.status)) this.retire(id);
             throw error;
         }
         if (this.route !== route || !this.allows(id)) return;

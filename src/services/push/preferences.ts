@@ -1,3 +1,4 @@
+import type { Choices, Category } from './categories';
 import { create } from 'zustand';
 import type { GatewayNotice } from './bindings';
 import { storage } from '@/storage';
@@ -13,23 +14,34 @@ export type OpenIntent = {
     eventId: string;
     subscriptionId: string;
     action: string;
+    responseId?: string;
 };
 type State = {
+    choices: Choices;
+    gateways: Record<string, boolean>;
+    journal: string;
+    muted: string[];
+    failedSubscriptions: string[];
     permission: Permission;
     enabled: boolean;
     laterUntil: number;
     status: Status;
-    gatewayNotice: GatewayNotice | null;
+    notices: Record<string, GatewayNotice | null>;
     asking: boolean;
     refresh: boolean;
     opened: OpenIntent | null;
 };
 export const usePushStore = create<State>(() => ({
+    choices: JSON.parse(storage.getString('push.categories') ?? '{}'),
+    gateways: JSON.parse(storage.getString('push.gateways') ?? '{}'),
+    journal: '',
+    failedSubscriptions: [],
+    muted: JSON.parse(storage.getString('push.muted') ?? '[]'),
     permission: 'unknown',
     enabled: storage.getBoolean(enabledKey) ?? true,
     laterUntil: storage.getNumber(laterKey) ?? 0,
     status: 'off',
-    gatewayNotice: null,
+    notices: {},
     asking: false,
     refresh: storage.getBoolean('push.refresh') ?? false,
     opened: null,
@@ -58,4 +70,16 @@ export function preferPush(enabled: boolean) {
 export function markRefresh(refresh: boolean) {
     storage.set('push.refresh', refresh);
     usePushStore.setState({ refresh });
+}
+
+export function setCategory(category: Category, enabled: boolean) {
+    const choices = { ...usePushStore.getState().choices, [category]: enabled };
+    storage.set('push.categories', JSON.stringify(choices));
+    usePushStore.setState({ choices });
+}
+
+export function setGatewayPush(owner: string, enabled: boolean) {
+    const gateways = { ...usePushStore.getState().gateways, [owner]: enabled };
+    storage.set('push.gateways', JSON.stringify(gateways));
+    usePushStore.setState({ gateways });
 }

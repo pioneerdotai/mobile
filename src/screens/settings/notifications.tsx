@@ -11,8 +11,11 @@ import { Pressable } from '@/components/primitives/pressable';
 import { ScrollView } from '@/components/primitives/scrollview';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
-import { usePushStore, type Status } from '@/services/push/preferences';
-import { refreshPush, sendTest, togglePush } from '@/services/push/runtime';
+import { useGatewayStore } from '@/stores/gateway';
+import { linkForEndpoint, type SavedEndpoint } from '@/services/push/bindings';
+import { categories } from '@/services/push/categories';
+import { usePushStore, setCategory, setGatewayPush, type Status } from '@/services/push/preferences';
+import { confirmedLinks, refreshPush, syncPushPreferences, sendTest, togglePush } from '@/services/push/runtime';
 
 function DeviceAction({
     icon: Icon,
@@ -53,15 +56,19 @@ function DeviceAction({
     );
 }
 
-function DeviceStatus({ status }: { status: Status }) {
+function DeviceStatus({ status, endpoint, name, available }: {
+    status: Status;
+    endpoint?: SavedEndpoint;
+    name?: string;
+    available: boolean;
+}) {
     const { t } = useTranslation('settings');
     const { theme } = useUnistyles();
-    const gatewayNotice = usePushStore((state) => state.gatewayNotice);
     const [test, setTest] = useState<'sending' | 'sent' | 'failed' | null>(null);
     const tryTest = async () => {
         setTest('sending');
         try {
-            await sendTest();
+            await sendTest(endpoint);
             setTest('sent');
         } catch {
             setTest('failed');
@@ -95,11 +102,6 @@ function DeviceStatus({ status }: { status: Status }) {
                         <Text fontWeight="medium">
                             {t(`notifications.${state === 'off' ? 'connecting' : state}`)}
                         </Text>
-                        {status === 'ready' && gatewayNotice && (
-                            <Text fontSize="sm" style={styles.description}>
-                                {t(`notifications.${gatewayNotice}`)}
-                            </Text>
-                        )}
                         {(status === 'delayed' || status === 'retry') && (
                             <Text fontSize="sm" style={styles.description}>
                                 {t('notifications.autoRetry')}
@@ -116,8 +118,8 @@ function DeviceStatus({ status }: { status: Status }) {
                 )}
                 {status === 'ready' && (
                     <DeviceAction
-                        title={t('notifications.test')}
-                        disabled={test === 'sending'}
+                        title={name ? t('notifications.testFor', { name }) : t('notifications.test')}
+                        disabled={!available || test === 'sending'}
                         onPress={tryTest}
                     />
                 )}
@@ -126,9 +128,70 @@ function DeviceStatus({ status }: { status: Status }) {
     );
 }
 
+type Setting = {
+    key: string;
+    title: string;
+    on: boolean;
+    change?: (value: boolean) => void;
+    notice?: string;
+};
+
+function SwitchGroup({ title, items }: { title: string; items: Setting[] }) {
+    if (!items.length) return null;
+    return (
+        <VStack style={styles.section}>
+            <Text fontWeight="medium" style={styles.groupTitle}>{title}</Text>
+            <VStack style={styles.deviceCard}>
+                {items.map((item, index) => (
+                    <VStack key={item.key}>
+                        {index > 0 && <Box style={styles.divider} />}
+                        <HStack style={styles.deviceRow}>
+                            <VStack style={styles.message}>
+                                <Text fontWeight="medium">{item.title}</Text>
+                                {item.notice && <Text fontSize="sm" style={styles.description}>{item.notice}</Text>}
+                            </VStack>
+                            <Switch
+                                accessibilityLabel={item.title}
+                                value={item.on}
+                                disabled={!item.change}
+                                onValueChange={(value) => {
+                                    item.change?.(value);
+                                    void syncPushPreferences();
+                                }}
+                            />
+                        </HStack>
+                    </VStack>
+                ))}
+            </VStack>
+        </VStack>
+    );
+}
+
 export default function NotificationSettings() {
     const { t } = useTranslation('settings');
-    const { permission, asking, enabled, status } = usePushStore();
+    const { permission, asking, enabled, status, choices, gateways, muted, notices,
+        failedSubscriptions } = usePushStore();
+    const registry = useGatewayStore((s) => s.registry);
+    const endpoints = [...(registry.remotes ?? []), ...(registry.local ? [registry.local] : [])];
+    const active = endpoints.find((e) => e.id === registry.active_gateway_id);
+    const links = confirmedLinks();
+    const items: Setting[] = [];
+    const seen = new Set<string>();
+    for (const endpoint of active ? [active, ...endpoints.filter((e) => e !== active)] : endpoints) {
+        const link = linkForEndpoint(links, endpoint);
+        if (link && seen.has(link.owner)) continue;
+        if (link) seen.add(link.owner);
+        const problem = notices[endpoint.id] ??
+            (link && failedSubscriptions.includes(link.id) ? 'retry' : null);
+        items.push({
+            key: endpoint.id,
+            title: endpoint.name,
+            on: !!link && (gateways[link.owner] ?? !muted.includes(link.id)),
+            change: link ? (value) => setGatewayPush(link.owner, value) : undefined,
+            notice: problem ? t(`notifications.${problem}`) :
+                !link ? t('notifications.notLinked') : undefined,
+        });
+    }
     const on = permission === 'granted' && enabled;
     return (
         <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -149,7 +212,29 @@ export default function NotificationSettings() {
                     />
                 </HStack>
             </VStack>
-            {(on || status === 'retry') && <DeviceStatus key={status} status={status} />}
+            {permission === 'blocked' && (
+                <Text style={styles.description}>{t('notifications.blocked')}</Text>
+            )}
+            {on && (
+                <>
+                    <SwitchGroup title={t('notifications.events')} items={categories.map((category) => ({
+                        key: category,
+                        title: t(`notifications.${category}`),
+                        on: choices[category] !== false,
+                        change: (value) => setCategory(category, value),
+                    }))} />
+                    <SwitchGroup title={t('notifications.gateways')} items={items} />
+                </>
+            )}
+            {(on || status === 'retry') && (
+                <DeviceStatus
+                    key={status + active?.id}
+                    status={status}
+                    endpoint={active}
+                    name={active?.name}
+                    available={!endpoints.length || (!!active && !!items[0]?.on && !items[0].notice)}
+                />
+            )}
         </ScrollView>
     );
 }
@@ -175,6 +260,7 @@ const styles = StyleSheet.create((theme, rt) => ({
     row: { alignItems: 'center', gap: theme.space(3) },
     label: { flex: 1 },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: theme.colors.border },
+    groupTitle: { paddingHorizontal: theme.space(5) },
     section: { gap: theme.space(3) },
     deviceCard: {
         backgroundColor: theme.colors.muted,

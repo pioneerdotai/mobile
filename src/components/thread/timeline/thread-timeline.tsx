@@ -1,3 +1,5 @@
+import { useGatewayStore } from '@/stores/gateway';
+import { destinationIndex, visibleEvent, watchVisible, mountView } from '@/services/push/targets';
 import type { ComposerReplyTarget } from '@/client/generated/composer_reply_target';
 import { workflowMessage } from '@/services/threads/conversation/workflow-message';
 import { WorkflowMessageRow } from './rows/workflow-message-row';
@@ -466,6 +468,63 @@ const ThreadTimelineContent = ({
 
     const emptyMessage = closed ? closedLabel : connected ? emptyLabel : disconnectedLabel;
 
+    const visibleKeys = useRef(new Set<string>());
+    const endpoint = useGatewayStore((state) => state.connectionGatewayId);
+    const connectionId = useGatewayStore((state) => state.sessionConnectionGeneration);
+    const ready = timelineSnapshot?.thread_id === conversation.thread_id && !!timelineSnapshot?.has_loaded_page;
+    useEffect(() => {
+        visibleKeys.current.clear();
+    }, [timelineIdentityKey, endpoint, connectionId]);
+    useEffect(() => {
+        const thread = conversation.thread_id;
+        const workspace = conversation.workspace_id;
+        if (!presentationActive || !connected || !endpoint || !thread || !workspace || connectionId == null) return;
+        const release = mountView({
+            endpoint, workspace, thread, connectionId, ready, refresh: onRefresh,
+            earlier: () => publishTimelineDemand.earlier(() => {
+                timelineScroll.markScrollIntent();
+                return timelineScroll.scrollGeneration();
+            }),
+            focus: (target) => {
+                const index = destinationIndex(rows, target);
+                const list = internalTimelineRef.current;
+                if (!list || !ready) return 'pending';
+                if (index < 0 && target.kind === 'review' && target.anchorTurnId) {
+                    const group = rows.find((r) => r.type === 'work-group' && r.turnId === target.anchorTurnId);
+                    if (group?.type === 'work-group' && !(expandedRows[group.key] ?? group.expanded)) {
+                        toggleExpandedRow(group);
+                        return 'pending';
+                    }
+                }
+                if (index < 0) return 'missing';
+                const row = rows[index];
+                const expand = (target.kind === 'review' && row.type === 'tool-call') ||
+                    (target.kind === 'workflow' && row.type === 'system-event' && !target.nested);
+                if (expand && !(row.workDetail ? row.workDetail === 'open' : expandedRows[row.key])) {
+                    toggleExpandedRow(row);
+                    return 'pending';
+                }
+                if (visibleKeys.current.has(row.key)) return 'visible';
+                timelineScroll.markScrollIntent();
+                void list.scrollToIndex({ index, animated: false, viewPosition: 0.25 }).catch(() => {});
+                // The list confirms visibility after layout, including after an expansion or prepend.
+                return 'pending';
+            },
+        });
+        const unwatch = watchVisible((message) => {
+            const state = useGatewayStore.getState();
+            if (endpoint !== state.connectionGatewayId || connectionId !== state.sessionConnectionGeneration ||
+                !visibleEvent(message, workspace, thread, rows.filter((row) =>
+                    visibleKeys.current.has(row.key) && (row.type !== 'tool-call' ||
+                        (row.workDetail ? row.workDetail === 'open' : expandedRows[row.key])))))
+                return false;
+            void onRefresh().catch(() => {});
+            return true;
+        });
+        return () => { unwatch(); release(); };
+    }, [presentationActive, connected, endpoint, connectionId, ready, conversation.thread_id, conversation.workspace_id, onRefresh, rows,
+        publishTimelineDemand.earlier, timelineScroll, expandedRows, toggleExpandedRow]);
+
     const openWorkflowSource = useCallback(
         (itemId: string) => {
             const index = rows.findIndex(
@@ -554,6 +613,7 @@ const ThreadTimelineContent = ({
             const visibleIndices = info.viewableItems
                 .map((token) => token.index)
                 .filter((index) => index >= 0 && index < rows.length);
+            visibleKeys.current = new Set(visibleIndices.map((i) => rows[i].key));
             openingVisible.current = visibleIndices.length > 0;
             if (openingVisible.current) scheduleOpeningFrame(false);
             updateVisibleAvatarGroups(visibleIndices);
