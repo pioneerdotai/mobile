@@ -366,16 +366,29 @@ const ThreadScreen = ({
         focused,
         visibleSnapshot?.workspace_id ?? null,
     );
+    const isLiveDraftThread = Boolean(
+        visibleSnapshot?.draft_thread_id && visibleSnapshot.draft_thread_id === visibleThreadId,
+    );
+    const threadTimelineBlocksQuery = useThreadTimelineBlocksQuery({
+        threadId: visibleThreadId,
+        enabled:
+            focused && connected && !isLiveDraftThread && Boolean(visibleSnapshot?.domain_revision),
+    });
+    const { refetch: refetchThreadTimelineBlocks } = threadTimelineBlocksQuery;
     const composerCatalog = useComposerCatalog(
-        visibleThreadId,
-        composerPublication?.draft_id ?? null,
-        { kind: 'skills' },
         focused &&
             connected &&
             agentMode &&
             composerSkillSelections.length > 0 &&
             composerResourcesAvailable(targets) &&
-            threadAuthorization?.snapshot?.workspace?.capabilities.can_use_skills === true,
+            threadAuthorization?.snapshot?.workspace?.capabilities.can_use_skills === true
+            ? visibleThreadId
+            : null,
+        composerPublication?.draft_id ?? null,
+        { kind: 'skills' },
+        isLiveDraftThread ||
+            threadTimelineBlocksQuery.hasLoadedPage ||
+            !!threadTimelineBlocksQuery.error,
         JSON.stringify(remote?.pair ?? null),
     );
     const activeComposerSkillPicker = useMemo(
@@ -396,9 +409,6 @@ const ThreadScreen = ({
                 picker: activeComposerSkillPicker,
             }),
         [activeComposerSkillPicker, composerSkillSelections, agentMode],
-    );
-    const isLiveDraftThread = Boolean(
-        visibleSnapshot?.draft_thread_id && visibleSnapshot.draft_thread_id === visibleThreadId,
     );
     const workspaceAgentCapabilities = threadAuthorization?.snapshot?.workspace?.capabilities;
     const threadAgentCapabilities = threadAuthorization?.snapshot?.thread?.capabilities;
@@ -551,12 +561,6 @@ const ThreadScreen = ({
     const timelineIdentityKey = visibleThreadId;
     const visibleTurnId = visibleSnapshot?.projection.in_flight_turn_id ?? null;
 
-    const threadTimelineBlocksQuery = useThreadTimelineBlocksQuery({
-        threadId: visibleThreadId,
-        enabled:
-            focused && connected && !isLiveDraftThread && Boolean(visibleSnapshot?.domain_revision),
-    });
-    const { refetch: refetchThreadTimelineBlocks } = threadTimelineBlocksQuery;
     const hasNativeTimelineRows = useTimelineSelector(visibleThreadId, (snapshot) =>
         Boolean(timelineIndex(snapshot)?.ids.length ?? snapshot?.rows.length),
     );
