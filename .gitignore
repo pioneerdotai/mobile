@@ -16,6 +16,7 @@ expo-env.d.ts
 eas.json
 
 # Native
+/google-services*.json
 .kotlin/
 *.orig.*
 *.jks

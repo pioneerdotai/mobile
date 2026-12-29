@@ -1,0 +1,209 @@
+import React from 'react';
+import { Switch } from 'react-native';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { storage } from '@/storage';
+import { usePushStore, WEEK } from '@/services/push/preferences';
+import { refreshPush } from '@/services/push/runtime';
+import NotificationSettings from '@/screens/settings/notifications';
+import { PushBanner } from './push-banner';
+
+jest.mock('@/storage', () => {
+    const mockValues = new Map<string, unknown>();
+    const mockStorage = {
+        getNumber: (key: string) => mockValues.get(key),
+        getBoolean: (key: string) => mockValues.get(key),
+        getString: (key: string) => (key === 'push.installation.v1' ? 'test' : mockValues.get(key)),
+        set: (key: string, value: unknown) => mockValues.set(key, value),
+        remove: (key: string) => mockValues.delete(key),
+    };
+    return { storage: { ...mockStorage, clearAll: () => mockValues.clear() } };
+});
+const mockOpen = jest.fn(async (_type: string) => {});
+const ask = { granted: false, canAskAgain: true };
+const granted = { granted: true, canAskAgain: false };
+const blocked = { granted: false, canAskAgain: false };
+const mockCheck = jest.fn(async () => ask);
+const mockRequest = jest.fn(async () => granted);
+const mockSendTest = jest.fn(async () => {});
+const mockToken = jest.fn(async () => ({ data: 'test' }));
+const mockSync = jest.fn(async (_on: boolean, _locale: string, _address?: string) => ({
+    state: 'ready',
+}));
+
+jest.mock('expo-constants', () => ({ easConfig: { projectId: 'test' } }));
+jest.mock('expo-secure-store', () => ({ getItemAsync: async () => null }));
+jest.mock('expo-task-manager', () => ({}));
+jest.mock('react-native-permissions', () => ({ openSettings: (value: string) => mockOpen(value) }));
+jest.mock('expo-notifications', () => ({
+    IosAuthorizationStatus: { PROVISIONAL: 3 },
+    getPermissionsAsync: () => mockCheck(),
+    requestPermissionsAsync: () => mockRequest(),
+    getExpoPushTokenAsync: () => mockToken(),
+    setNotificationChannelAsync: async () => {},
+}));
+jest.mock('@/services/push/registration', () => ({
+    PushRegistration: class {
+        sendTest() {
+            return mockSendTest();
+        }
+        sync(on: boolean, locale: string, address?: string) {
+            return mockSync(on, locale, address);
+        }
+    },
+}));
+jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+jest.mock('react-native-unistyles', () => ({
+    StyleSheet: { create: () => ({}) },
+    useUnistyles: () => ({
+        theme: { space: (v: number) => v, colors: { white: '#fff' } },
+        rt: { themeName: 'light' },
+    }),
+}));
+jest.mock('lucide-react-native', () => ({
+    CircleAlert: () => null,
+    CircleCheck: () => null,
+    Clock: () => null,
+    RotateCw: () => null,
+    Send: () => null,
+}));
+jest.mock('@/components/feedback/spinner', () => 'Spinner');
+jest.mock('@/components/primitives/box', () => ({ Box: 'Box' }));
+jest.mock('@/components/primitives/pressable', () => ({ Pressable: 'Pressable' }));
+jest.mock('@/components/primitives/scrollview', () => ({ ScrollView: 'ScrollView' }));
+jest.mock('@/components/primitives/vstack', () => ({ VStack: 'VStack' }));
+jest.mock('@/components/primitives/hstack', () => ({ HStack: 'HStack' }));
+jest.mock('@/components/primitives/text', () => ({ Text: 'Text' }));
+jest.mock('@/components/typography/title', () => ({ Title: 'Title' }));
+
+describe('Home push prompt and notification settings', () => {
+    let tree: ReactTestRenderer;
+    const buttons = () =>
+        tree.root
+            .findByType(PushBanner)
+            .findAllByProps({ accessibilityRole: 'button' })
+            .filter((node) => node.props.onPress);
+    beforeEach(async () => {
+        jest.useFakeTimers();
+        jest.clearAllMocks();
+        storage.clearAll();
+        mockCheck.mockResolvedValue(ask);
+        mockRequest.mockResolvedValue(granted);
+        usePushStore.setState({
+            permission: 'unknown',
+            laterUntil: 0,
+            enabled: true,
+            asking: false,
+            status: 'off',
+        });
+        await act(async () => {
+            tree = create(
+                <>
+                    <PushBanner />
+                    <NotificationSettings />
+                </>,
+            );
+            await refreshPush();
+        });
+    });
+    afterEach(async () => {
+        await act(async () => tree.unmount());
+        jest.useRealTimers();
+    });
+    it('does not prompt on mount and defers for seven days in MMKV', async () => {
+        expect(buttons()).toHaveLength(2);
+        const now = Date.now();
+        await act(async () => buttons()[1].props.onPress());
+        expect(storage.getNumber('push.laterUntil')).toBe(now + WEEK);
+        await act(async () => {
+            jest.advanceTimersByTime(WEEK - 1);
+        });
+        expect(buttons()).toHaveLength(0);
+        await act(async () => {
+            jest.advanceTimersByTime(1);
+        });
+        expect(buttons()).toHaveLength(2);
+        expect(storage.getNumber('push.laterUntil')).toBeUndefined();
+        expect(mockRequest).not.toHaveBeenCalled();
+        expect(mockToken).not.toHaveBeenCalled();
+    });
+    it('allows enabling from settings immediately after deferral', async () => {
+        await act(async () => buttons()[1].props.onPress());
+        mockCheck.mockResolvedValueOnce(ask).mockResolvedValue(granted);
+        await act(async () => tree.root.findByType(Switch).props.onValueChange(true));
+        expect(mockRequest).toHaveBeenCalledTimes(1);
+        expect(mockSync).toHaveBeenCalledWith(true, 'en', 'test');
+        expect(storage.getNumber('push.laterUntil')).toBeUndefined();
+        expect(tree.root.findByType(Switch).props.value).toBe(true);
+        expect(buttons()).toHaveLength(0);
+        await act(async () => tree.root.findByType(Switch).props.onValueChange(false));
+        expect(storage.getBoolean('push.enabled')).toBe(false);
+        expect(tree.root.findByType(Switch).props.value).toBe(false);
+    });
+    it('keeps verification, retry and test feedback below the original controls', async () => {
+        mockCheck.mockResolvedValue(granted);
+        await act(async () => tree.root.findByType(Switch).props.onValueChange(true));
+        const screen = () => tree.root.findByType(NotificationSettings);
+        const scroll = () => screen().findByType('ScrollView' as React.ElementType);
+        for (const status of ['connecting', 'waiting', 'delayed', 'retry', 'ready'] as const) {
+            await act(async () => {
+                usePushStore.setState({ status });
+            });
+            const [controls, device] = scroll().children;
+            if (typeof controls === 'string' || typeof device === 'string')
+                throw Error('Expected sections');
+            expect(controls.findByType(Switch).props.accessibilityLabel).toBe(
+                'notifications.title',
+            );
+            expect(
+                controls.findAllByType('Text' as React.ElementType).map((n) => n.props.children),
+            ).toEqual(['notifications.description', 'notifications.title']);
+            expect(controls.children.map((n) => (typeof n === 'string' ? n : n.type))).toEqual([
+                'VStack',
+                'Box',
+                'HStack',
+            ]);
+            expect(device.findByProps({ children: 'notifications.' + status })).toBeTruthy();
+            expect(device.findAllByProps({ children: 'notifications.autoRetry' })).toHaveLength(
+                status === 'retry' || status === 'delayed' ? 1 : 0,
+            );
+            if (status === 'retry') {
+                mockSync.mockClear();
+                await act(async () =>
+                    device.findByProps({ accessibilityRole: 'button' }).props.onPress(),
+                );
+                expect(mockSync).toHaveBeenCalledTimes(1);
+            }
+        }
+        await act(async () =>
+            screen().findByProps({ accessibilityRole: 'button' }).props.onPress(),
+        );
+        expect(mockSendTest).toHaveBeenCalledTimes(1);
+        expect(screen().findByProps({ children: 'notifications.sent' })).toBeTruthy();
+        await act(async () => screen().findByType(Switch).props.onValueChange(false));
+        expect(scroll().children).toHaveLength(1);
+    });
+    it('opens system settings only through the switch after denial and rechecks on return', async () => {
+        mockRequest.mockResolvedValue(blocked);
+        mockCheck.mockResolvedValueOnce(ask).mockResolvedValue(blocked);
+        await act(async () => buttons()[0].props.onPress());
+        expect(mockToken).not.toHaveBeenCalled();
+        expect(usePushStore.getState().permission).toBe('blocked');
+        const screen = tree.root.findByType(NotificationSettings);
+        expect(screen.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
+        expect(screen.findAll((node) => typeof node.props.onPress === 'function')).toHaveLength(0);
+        expect(screen.findByType(Switch).props.value).toBe(false);
+        expect(mockOpen).not.toHaveBeenCalled();
+        await act(async () => screen.findByType(Switch).props.onValueChange(true));
+        expect(mockOpen).toHaveBeenCalledTimes(1);
+        expect(mockRequest).toHaveBeenCalledTimes(1);
+        expect(mockOpen).toHaveBeenCalledWith('notifications');
+        mockCheck.mockResolvedValue(granted);
+        await act(async () => {
+            await refreshPush();
+        });
+        expect(buttons()).toHaveLength(0);
+        expect(screen.findByType(Switch).props.value).toBe(true);
+        expect(mockSync).toHaveBeenCalledWith(true, 'en', 'test');
+    });
+});

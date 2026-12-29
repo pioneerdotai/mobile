@@ -35,6 +35,7 @@ import { TerminalGatewaySessionNavigation } from '@/components/gateway/session-t
 import { initializeSentry, isSentryEnabled, Sentry } from '@/services/sentry';
 import { pioneerQueryClient } from '@/services/query/client';
 import { hideAppSplash, preventAppSplashAutoHide } from '@/services/app-splash';
+import { PushController } from '@/services/push/controller';
 import { TaskUserNotificationController } from '@/services/tasks/user-notifications';
 import { mobileStartup } from '@/services/telemetry/mobile-startup';
 import { usePathname } from 'expo-router';
@@ -175,6 +176,10 @@ const RootContent = () => {
         ? (remotes.find((remote) => remote.id === registry.active_gateway_id) ?? null)
         : null;
 
+    // Onboarding needs current app visibility and reachability even when no
+    // Gateway is selected, including immediately after removing the last one.
+    useGatewaySession(activeGateway, sessionRevision);
+
     if (!bootstrapped) {
         return null;
     }
@@ -182,17 +187,11 @@ const RootContent = () => {
     return (
         <>
             {activeGateway ? (
-                <>
-                    <GatewaySessionController
-                        activeGateway={activeGateway}
-                        sessionRevision={sessionRevision}
-                    />
-                    <WorkspaceBootstrapController
-                        activeGateway={activeGateway}
-                        connectionId={connectionId}
-                        connectionState={connectionState}
-                    />
-                </>
+                <WorkspaceBootstrapController
+                    activeGateway={activeGateway}
+                    connectionId={connectionId}
+                    connectionState={connectionState}
+                />
             ) : null}
             <ThreadTreeController />
             <AuthorizationProjectionController />
@@ -208,6 +207,7 @@ const RootContent = () => {
             <SemanticNavigationController />
             <MobileStartupReadinessController hasActiveGateway={activeGateway !== null} />
             <TaskUserNotificationController />
+            <PushController />
             <TerminalGatewaySessionNavigation />
         </>
     );
@@ -308,17 +308,6 @@ const OperationalStartupObserver = ({ hasActiveGateway }: { hasActiveGateway: bo
         else if (outcome) mobileStartup.complete(outcome);
         initial.current = scope;
     }, [outcome, path, scope, treePublication]);
-    return null;
-};
-
-const GatewaySessionController = ({
-    activeGateway,
-    sessionRevision,
-}: {
-    activeGateway: GatewayEndpoint;
-    sessionRevision: number;
-}) => {
-    useGatewaySession(activeGateway, sessionRevision);
     return null;
 };
 

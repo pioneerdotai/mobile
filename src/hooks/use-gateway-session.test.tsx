@@ -48,7 +48,7 @@ const endpoint = {
     name: 'Gateway',
     gateway_base_url: 'https://gateway.test/',
 } as GatewayEndpoint;
-const Harness = ({ gateway = endpoint }: { gateway?: GatewayEndpoint }) => {
+const Harness = ({ gateway = endpoint }: { gateway?: GatewayEndpoint | null }) => {
     useGatewaySession(gateway, 0);
     return null;
 };
@@ -112,11 +112,49 @@ describe('native session demand adapter', () => {
             tree = renderer.create(<Harness />);
         });
         await act(async () => tree.update(<Harness gateway={{ ...endpoint, id: 'other' }} />));
-        expect(demands().map((value) => value.endpoint_id)).toEqual(['gateway', null, 'other']);
+        expect(demands().map((value) => value.endpoint_id)).toEqual(['gateway', 'other']);
         mockClosed = true;
         act(() => mockAppListener('background'));
         await act(async () => tree.unmount());
-        expect(demands()).toHaveLength(3);
+        expect(demands()).toHaveLength(2);
+    });
+    it('keeps network and app observations live with no selected Gateway', async () => {
+        let tree!: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(<Harness />);
+        });
+        act(() => mockNetworkListener({ isConnected: false }));
+        const retiredNetworkListener = mockNetworkListener;
+        await act(async () => tree.update(<Harness gateway={null} />));
+        act(() => retiredNetworkListener({ isConnected: true }));
+        expect(demands().at(-1)).toMatchObject({
+            endpoint_id: null,
+            visibility: 'foreground',
+            network_available: false,
+        });
+        act(() => mockAppListener('background'));
+        act(() => mockNetworkListener({ isConnected: true }));
+        expect(demands().at(-1)).toMatchObject({
+            endpoint_id: null,
+            visibility: 'background',
+            network_available: true,
+        });
+        act(() => mockAppListener('active'));
+        expect(demands().at(-1)).toMatchObject({
+            endpoint_id: null,
+            visibility: 'foreground',
+            network_available: true,
+        });
+        const count = demands().length;
+        act(() => mockNetworkListener({ isConnected: true }));
+        act(() => mockAppListener('active'));
+        expect(demands()).toHaveLength(count);
+        await act(async () => tree.unmount());
+        expect(demands().at(-1)).toMatchObject({
+            endpoint_id: null,
+            visibility: 'background',
+            network_available: false,
+        });
     });
     it('does not issue new session policy when only presentation metadata changes', async () => {
         let tree!: ReactTestRenderer;

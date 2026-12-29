@@ -1,5 +1,14 @@
 import { router } from 'expo-router';
-import { ChevronRight, Globe, Link2, MailPlus, Smartphone, Sun, Users } from 'lucide-react-native';
+import {
+    Bell,
+    ChevronRight,
+    Globe,
+    Link2,
+    MailPlus,
+    Smartphone,
+    Sun,
+    Users,
+} from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 
@@ -109,6 +118,11 @@ const SettingsScreen = () => {
             icon: Sun,
             title: t('theme.eyebrow'),
             onPress: () => router.navigate({ pathname: '/settings/theme' }),
+        },
+        {
+            icon: Bell,
+            title: t('notifications.title'),
+            onPress: () => router.navigate({ pathname: '/settings/notifications' }),
         },
     ];
     const memberSettings = [

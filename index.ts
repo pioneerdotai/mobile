@@ -5,5 +5,6 @@ import 'react-native-get-random-values';
 import './src/client';
 import './src/services/dev-warnings';
 import './src/services/telemetry/mobile-startup';
+import './src/services/push/bootstrap';
 import 'expo-router/entry';
 import './unistyles';

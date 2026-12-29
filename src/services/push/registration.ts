@@ -1,0 +1,203 @@
+import { PushError, request, token, uuid } from './protocol';
+
+type Settings = { enabled: boolean; revision: number; locale: string; enabledTypes: string[] };
+type Device = {
+    deviceId: string;
+    generation: number;
+    state: 'active' | 'suspended';
+    settings: Settings;
+    subscriptions: { subscriptionId: string; enabled: boolean }[];
+};
+type Attempt = { id: string; address: string; expiresAt: number; sent?: boolean; nonce?: string };
+export type Installation = {
+    key: string;
+    generation: number;
+    address?: string;
+    pending?: Attempt;
+    test?: { subscriptionId: string; sendToken: string };
+};
+type Ports = {
+    read: () => Promise<Installation | null>;
+    save: (state: Installation) => Promise<void>;
+    projectId: string;
+    platform: string;
+    call: typeof request;
+    subscriptions: (ids: string[]) => void;
+};
+
+const attemptLifetime = 300_000;
+const noticeAt = (attempt: Attempt) => attempt.expiresAt - attemptLifetime + 30_000;
+
+export type RegistrationStatus =
+    { state: 'ready' | 'off' } | { state: 'waiting' | 'delayed'; checkAt: number };
+
+export class PushRegistration {
+    private tail: Promise<unknown> = Promise.resolve();
+    constructor(private readonly ports: Ports) {}
+
+    // Foreground, background task and native token listener share a single writer.
+    private run<T>(fn: () => Promise<T>): Promise<T> {
+        const result = this.tail.then(fn, fn);
+        this.tail = result.catch(() => {});
+        return result;
+    }
+
+    private async accept(state: Installation, device: Device) {
+        this.ports.subscriptions(
+            device.subscriptions.filter((s) => s.enabled).map((s) => s.subscriptionId),
+        );
+        if (!state.pending || device.generation <= state.generation) return;
+        state.generation = device.generation;
+        state.address = state.pending.address;
+        delete state.pending;
+        await this.ports.save(state);
+    }
+
+    private async verify(state: Installation, attempt: Attempt) {
+        try {
+            const device = await this.ports.call<Device>(state.key, 'devices/verify', {
+                attemptId: attempt.id,
+                nonce: attempt.nonce,
+            });
+            await this.accept(state, device);
+            return device;
+        } catch (error) {
+            if (error instanceof PushError) {
+                if (error.status === 401) delete attempt.nonce;
+                if ([404, 409, 410].includes(error.status)) delete state.pending;
+                await this.ports.save(state);
+            }
+            throw error;
+        }
+    }
+
+    prove(attemptId: string, nonce: string) {
+        return this.run(async () => {
+            const state = await this.ports.read();
+            const a = state?.pending;
+            if (!state || !a || a.id !== attemptId || a.expiresAt <= Date.now()) return false;
+            a.nonce = nonce;
+            await this.ports.save(state);
+            await this.verify(state, a);
+            return true;
+        });
+    }
+
+    sync(enabled: boolean, locale: string, address?: string): Promise<RegistrationStatus> {
+        return this.run<RegistrationStatus>(async () => {
+            const { call, save, read, projectId, platform } = this.ports;
+            let state = await read();
+            let device: Device | undefined;
+            if (state) {
+                try {
+                    device = await call<Device>(state.key, 'devices/me');
+                    // verify may have succeeded just before the connection was lost.
+                    await this.accept(state, device);
+                } catch (e) {
+                    if (!(e instanceof PushError) || ![401, 410].includes(e.status)) throw e;
+                    if (e.status === 410 || state.generation > 0) state = null;
+                }
+            }
+            if (!device) this.ports.subscriptions([]);
+            if (enabled && state?.pending?.nonce && state.pending.expiresAt > Date.now()) {
+                device = await this.verify(state, state.pending);
+            }
+            if (device && state) {
+                const settings = device.settings;
+                if (settings.enabled !== enabled || settings.locale !== locale) {
+                    await call(
+                        state.key,
+                        'devices/settings',
+                        {
+                            enabled,
+                            locale,
+                            expectedRevision: settings.revision,
+                            enabledTypes: settings.enabledTypes,
+                        },
+                        'PUT',
+                    );
+                }
+            }
+            if (!enabled) return { state: 'off' };
+            if (!address || !projectId) throw new Error('Push configuration is unavailable');
+            if (!state) state = { key: token(), generation: 0 };
+            if (state.pending && state.pending.expiresAt <= Date.now()) {
+                delete state.pending;
+                await save(state);
+            }
+            if (!state.pending && device?.state === 'active' && state.address === address)
+                return { state: 'ready' };
+
+            // Save before the network call. A challenge can arrive before the 202.
+            const attempt = state.pending ?? {
+                id: uuid(),
+                address,
+                expiresAt: Date.now() + attemptLifetime,
+            };
+            // Replay the same idempotent request to detect a paused worker.
+            // This does not send another challenge or extend the expiry.
+            if (!attempt.sent || Date.now() >= noticeAt(attempt)) {
+                state.pending = attempt;
+                await save(state);
+                const rotate = state.generation > 0;
+                try {
+                    const reply = await call<{ attemptId: string; expiresAt: number }>(
+                        state.key,
+                        rotate ? 'devices/token' : 'devices/register',
+                        {
+                            projectId,
+                            platform,
+                            attemptId: attempt.id,
+                            expoPushToken: attempt.address,
+                        },
+                        rotate ? 'PUT' : 'POST',
+                    );
+                    if (reply.attemptId !== attempt.id)
+                        throw new Error('Invalid registration response');
+                    attempt.sent = true;
+                    attempt.expiresAt = reply.expiresAt * 1000;
+                    await save(state);
+                } catch (error) {
+                    if (error instanceof PushError && [409, 410].includes(error.status)) {
+                        delete state.pending;
+                        await save(state);
+                    }
+                    throw error;
+                }
+            }
+            const checkAt = noticeAt(attempt);
+            return Date.now() >= checkAt
+                ? { state: 'delayed', checkAt: attempt.expiresAt }
+                : { state: 'waiting', checkAt };
+        });
+    }
+
+    // Owned only by this installation. Gateway subscriptions are separate.
+    sendTest() {
+        return this.run(async () => {
+            const state = await this.ports.read();
+            if (!state?.generation || state.pending) throw new Error('Device is not verified');
+            if (!state.test) {
+                state.test = { subscriptionId: uuid(), sendToken: token() };
+                await this.ports.save(state);
+            }
+            const { call } = this.ports;
+            try {
+                await call(state.key, 'subscriptions', state.test);
+                const device = await call<Device>(state.key, 'devices/me');
+                await this.accept(state, device);
+                const response = await call<{ result: string }>(state.key, 'tests', {
+                    subscriptionId: state.test.subscriptionId,
+                    eventId: uuid(),
+                });
+                if (response.result !== 'queued') throw new Error('Test suppressed');
+            } catch (error) {
+                if (error instanceof PushError && [404, 410].includes(error.status)) {
+                    delete state.test;
+                    await this.ports.save(state);
+                }
+                throw error;
+            }
+        });
+    }
+}

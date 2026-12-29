@@ -7,6 +7,7 @@ import { useShallow } from 'zustand/react/shallow';
 
 import type { Thread } from '@/client';
 import { useAuthenticatedAvatar } from '@/client/avatars';
+import { Button } from '@/components/buttons/base';
 import { CreateButton } from '@/components/buttons/create';
 import { Box } from '@/components/primitives/box';
 import { Text } from '@/components/primitives/text';
@@ -19,6 +20,7 @@ import { useWorkspace } from '@/hooks/use-workspace';
 import { beginThreadOpening } from '@/services/telemetry/thread-opening';
 import { useGatewayStore } from '@/stores/gateway';
 
+import { PushBanner } from '../push-banner';
 import { Workspace } from '../workspace';
 
 const ThreadTree = () => {
@@ -28,13 +30,24 @@ const ThreadTree = () => {
     const capabilities = useAdministrationCapabilities();
     const canManageWorkspace = capabilities.data?.can_manage_workspace ?? false;
     const { activeWorkspaceId, bootstrappedConnectionId } = useWorkspace();
-    const { activeGatewayId, connectionId, connectionState, terminalReason } = useGatewayStore(
+    const {
+        activeGatewayId,
+        connectionId,
+        connectionState,
+        terminalReason,
+        hasSavedGateway,
+        setGatewaySwitcherOpen,
+    } = useGatewayStore(
         useShallow((state) => {
             const activeGateway = (state.registry.remotes ?? []).find(
                 (gateway) => gateway.id === state.registry.active_gateway_id,
             );
             return {
                 activeGatewayId: activeGateway?.id ?? null,
+                hasSavedGateway: (state.registry.remotes ?? []).some(
+                    (gateway) => !!gateway.session_ref,
+                ),
+                setGatewaySwitcherOpen: state.setGatewaySwitcherOpen,
                 connectionId: state.connectionId,
                 connectionState: state.connectionState,
                 terminalReason: state.sessionTerminalReason,
@@ -163,7 +176,14 @@ const ThreadTree = () => {
                 error={canBrowseThreads ? error : null}
                 errorLabel={t('loadFailed')}
                 folders={canBrowseThreads ? folders : []}
-                header={canBrowseThreads ? <Workspace /> : null}
+                header={
+                    canBrowseThreads ? (
+                        <>
+                            <Workspace />
+                            <PushBanner />
+                        </>
+                    ) : null
+                }
                 pioneer={shortcut}
                 sections={sections}
                 threadsLabel={canBrowseThreads ? t('title') : undefined}
@@ -199,6 +219,13 @@ const ThreadTree = () => {
                                     : t('noGatewayDescription')}
                             </Text>
                         </VStack>
+                        {!hasActiveGateway && hasSavedGateway ? (
+                            <Button
+                                type="link"
+                                title={t('manageButton', { ns: 'gateway' })}
+                                onPress={() => setGatewaySwitcherOpen(true)}
+                            />
+                        ) : null}
                         <CreateButton
                             accessibilityLabel={
                                 terminalReason

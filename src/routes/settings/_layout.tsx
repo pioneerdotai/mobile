@@ -21,6 +21,10 @@ export default function SettingsStackLayout() {
                 ...leftHeaderButton(<BackButton onPressHandler={handleBack} />),
             }}
         >
+            <Stack.Screen
+                name="notifications"
+                options={{ headerTitle: t('notifications.title') }}
+            />
             <Stack.Screen name="linked-gateways" options={{ headerTitle: t('links.title') }} />
             <Stack.Screen
                 name="language"

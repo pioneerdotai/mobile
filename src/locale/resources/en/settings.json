@@ -1,4 +1,24 @@
 {
+    "notifications": {
+        "title": "Notifications",
+        "prompt": "Turn on notifications",
+        "description": "Get notified about @mentions, requests from agents, task updates, and more.",
+        "turnOn": "Turn on",
+        "delay": "Not now",
+        "open": "Open",
+        "retry": "Couldn’t sync settings",
+        "retryButton": "Retry",
+        "delayed": "Verification delayed",
+        "waiting": "Verifying this device…",
+        "test": "Send a test notification",
+        "sent": "Test notification queued",
+        "failed": "Couldn’t send the test notification",
+        "device": "This device",
+        "connecting": "Connecting…",
+        "ready": "Device verified",
+        "autoRetry": "Pioneer will try again automatically.",
+        "sending": "Sending test notification…"
+    },
     "links": {
         "access": "Resource access",
         "access_for": "Access for {{peer}}",

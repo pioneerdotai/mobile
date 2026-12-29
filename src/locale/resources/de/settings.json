@@ -1,4 +1,24 @@
 {
+    "notifications": {
+        "title": "Benachrichtigungen",
+        "prompt": "Benachrichtigungen aktivieren",
+        "description": "Erhalte Benachrichtigungen über @Erwähnungen, Anfragen von Agenten, Änderungen an Aufgaben und mehr.",
+        "turnOn": "Aktivieren",
+        "delay": "Später",
+        "open": "Öffnen",
+        "retry": "Einstellungen konnten nicht synchronisiert werden",
+        "retryButton": "Erneut versuchen",
+        "delayed": "Bestätigung verzögert sich",
+        "waiting": "Gerät wird bestätigt…",
+        "test": "Testbenachrichtigung senden",
+        "sent": "Testbenachrichtigung in der Warteschlange",
+        "failed": "Testbenachrichtigung konnte nicht gesendet werden",
+        "device": "Dieses Gerät",
+        "connecting": "Verbindung wird hergestellt…",
+        "ready": "Gerät bestätigt",
+        "autoRetry": "Pioneer versucht es automatisch erneut.",
+        "sending": "Testbenachrichtigung wird gesendet…"
+    },
     "links": {
         "access": "Ressourcenzugriff",
         "access_for": "Zugriff für {{peer}}",

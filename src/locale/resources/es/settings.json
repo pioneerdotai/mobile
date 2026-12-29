@@ -1,4 +1,24 @@
 {
+    "notifications": {
+        "title": "Notificaciones",
+        "prompt": "Activa las notificaciones",
+        "description": "Recibe avisos sobre @menciones, solicitudes de agentes, novedades en tus tareas y más.",
+        "turnOn": "Activar",
+        "delay": "Ahora no",
+        "open": "Abrir",
+        "retry": "No se pudieron sincronizar los ajustes",
+        "retryButton": "Reintentar",
+        "delayed": "Verificación demorada",
+        "waiting": "Verificando el dispositivo…",
+        "test": "Enviar una notificación de prueba",
+        "sent": "Notificación de prueba en cola",
+        "failed": "No se pudo enviar la notificación de prueba",
+        "device": "Este dispositivo",
+        "connecting": "Conectando…",
+        "ready": "Dispositivo verificado",
+        "autoRetry": "Pioneer volverá a intentarlo automáticamente.",
+        "sending": "Enviando notificación de prueba…"
+    },
     "links": {
         "access": "Acceso a recursos",
         "access_for": "Acceso para {{peer}}",

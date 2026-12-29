@@ -1,6 +1,6 @@
 import { turnStartupBackgrounded } from '@/services/telemetry/turn-startup';
 import * as Network from 'expo-network';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { mobileClientBinding, type GatewayEndpoint } from '@/client';
 import { subscribeMobileSessionDiagnostics } from '@/services/gateway/session-coordinator';
@@ -10,10 +10,10 @@ let lifecycleGeneration = 0;
 /** Native observations only; Client schedules connection, refresh and recovery. */
 export const useGatewaySession = (endpoint: GatewayEndpoint | null, sessionRevision: number) => {
     const endpointId = endpoint?.id ?? null;
+    const networkAvailable = useRef(true);
     useEffect(() => {
         let active = true;
         let visibility = AppState.currentState;
-        let networkAvailable = true;
         const publish = () => {
             if (!active || mobileClientBinding.isClosed()) return;
             mobileClientBinding.dispatch({
@@ -28,19 +28,22 @@ export const useGatewaySession = (endpoint: GatewayEndpoint | null, sessionRevis
                                 : visibility === 'background'
                                   ? 'background'
                                   : 'inactive',
-                        network_available: networkAvailable,
+                        network_available: networkAvailable.current,
                         generation: ++lifecycleGeneration,
                     },
                 },
             });
         };
         const app = AppState.addEventListener('change', (state) => {
+            if (!active || state === visibility) return;
             if (state === 'background') turnStartupBackgrounded();
             visibility = state;
             publish();
         });
         const network = Network.addNetworkStateListener((state) => {
-            networkAvailable = state.isConnected !== false;
+            const available = state.isConnected !== false;
+            if (!active || networkAvailable.current === available) return;
+            networkAvailable.current = available;
             publish();
         });
         let releaseDiagnostics =
@@ -75,6 +78,13 @@ export const useGatewaySession = (endpoint: GatewayEndpoint | null, sessionRevis
             network.remove();
             stopDiagnostics();
             stopObservingFinalization();
+        };
+    }, [endpointId, sessionRevision]);
+
+    // Switching endpoints is one demand update. A synthetic suspension in between
+    // would retire the connection just established by the onboarding handoff.
+    useEffect(() => {
+        return () => {
             if (!mobileClientBinding.isClosed())
                 mobileClientBinding.dispatch({
                     schema_version: 1,
@@ -89,5 +99,5 @@ export const useGatewaySession = (endpoint: GatewayEndpoint | null, sessionRevis
                     },
                 });
         };
-    }, [endpointId, sessionRevision]);
+    }, []);
 };

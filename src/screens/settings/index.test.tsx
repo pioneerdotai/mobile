@@ -55,6 +55,7 @@ jest.mock('react-native-unistyles', () => ({
 }));
 
 jest.mock('lucide-react-native', () => ({
+    Bell: () => null,
     ChevronRight: (props: Record<string, unknown>) =>
         mockReact.createElement('ChevronRight', props),
     Link2: (props: Record<string, unknown>) => mockReact.createElement('Link2', props),
@@ -291,13 +292,16 @@ describe('SettingsScreen', () => {
         const labels = renderedLabels(tree!);
         expect(labels).toEqual(expect.arrayContaining(['language.eyebrow', 'theme.eyebrow']));
         expect(labels).not.toContain('devices.eyebrow');
+        expect(labels).toContain('notifications.title');
 
         const rows = tree!.root.findAllByType(mockPressable);
         await act(async () => {
             rows[0].props.onPress();
             rows[1].props.onPress();
+            pressableWithLabel(tree!, 'notifications.title')!.props.onPress();
         });
 
+        expect(mockNavigate).toHaveBeenNthCalledWith(3, { pathname: '/settings/notifications' });
         expect(mockNavigate).toHaveBeenNthCalledWith(1, { pathname: '/settings/language' });
         expect(mockNavigate).toHaveBeenNthCalledWith(2, { pathname: '/settings/theme' });
     });

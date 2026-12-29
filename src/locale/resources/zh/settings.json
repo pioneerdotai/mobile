@@ -1,4 +1,24 @@
 {
+    "notifications": {
+        "title": "通知",
+        "prompt": "开启通知",
+        "description": "接收聊天中提及你的消息、智能体请求、任务更新等重要通知。",
+        "turnOn": "开启",
+        "delay": "暂不开启",
+        "open": "打开",
+        "retry": "无法同步设置",
+        "retryButton": "重试",
+        "delayed": "设备验证延迟",
+        "waiting": "正在验证此设备…",
+        "test": "发送测试通知",
+        "sent": "测试通知已加入发送队列",
+        "failed": "无法发送测试通知",
+        "device": "此设备",
+        "connecting": "正在连接…",
+        "ready": "设备已验证",
+        "autoRetry": "Pioneer 将自动重试。",
+        "sending": "正在发送测试通知…"
+    },
     "links": {
         "access": "资源访问权限",
         "access_for": "授予 {{peer}} 的访问权限",

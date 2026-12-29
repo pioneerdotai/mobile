@@ -74,6 +74,7 @@ module.exports = {
     android: {
         versionCode: Number(appBuildNumber) || 1,
         package: appBundleIdentifier,
+        googleServicesFile: cleanEnv(process.env.GOOGLE_SERVICES_JSON),
         softwareKeyboardLayoutMode: 'pan',
         adaptiveIcon: {
             foregroundImage: './assets/images/adaptive-icon.png',

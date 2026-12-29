@@ -2,8 +2,10 @@ import React from 'react';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
+jest.mock('../push-banner', () => ({ PushBanner: () => null }));
 const mockReact = React;
 const mockNavigateEditor = jest.fn();
+const mockOpenSwitcher = jest.fn();
 const mockPush = jest.fn();
 const mockThreadTreeList = (props: Record<string, unknown>) =>
     mockReact.createElement('ThreadTreeList', props);
@@ -18,7 +20,7 @@ let mockBootstrappedConnectionId: number | null = null;
 let mockConnectionId: number | null = null;
 let mockConnectionState = 'Idle';
 let mockTerminalReason: string | null = null;
-let mockRemotes: { id: string }[] = [];
+let mockRemotes: { id: string; session_ref?: string }[] = [];
 let mockCanManageWorkspace = false;
 let mockAgentsDocSummary: Record<string, unknown> | null = null;
 
@@ -55,6 +57,7 @@ jest.mock('react-native-unistyles', () => ({
     },
 }));
 
+jest.mock('@/components/buttons/base', () => ({ Button: 'Button' }));
 jest.mock('@/components/buttons/create', () => ({
     CreateButton: mockCreateButton,
 }));
@@ -120,6 +123,7 @@ jest.mock('@/stores/gateway', () => ({
             connectionId: mockConnectionId,
             connectionState: mockConnectionState,
             sessionTerminalReason: mockTerminalReason,
+            setGatewaySwitcherOpen: mockOpenSwitcher,
         }),
 }));
 jest.mock('../workspace', () => ({
@@ -172,6 +176,19 @@ describe('ThreadTree', () => {
         });
 
         expect(mockNavigateEditor).toHaveBeenCalledWith({ type: 'gateway__create' });
+    });
+
+    it('lets a paired phone select a saved Gateway after an interrupted first connection', async () => {
+        mockRemotes = [{ id: 'saved', session_ref: 'ref' }];
+        let tree!: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(<ThreadTree />);
+        });
+        const select = tree.root.findByProps({ title: 'manageButton' });
+        act(() => select.props.onPress());
+        expect(mockOpenSwitcher).toHaveBeenCalledWith(true);
+        expect(mockNavigateEditor).not.toHaveBeenCalled();
+        await act(async () => tree.unmount());
     });
 
     it('does not flash thread or workspace content while the Gateway is connecting', async () => {
