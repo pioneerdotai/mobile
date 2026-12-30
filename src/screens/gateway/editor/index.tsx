@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native-unistyles';
@@ -13,9 +13,9 @@ import {
 } from '@/client/onboarding';
 import { mobileClientBinding } from '@/client/mobile-client-binding';
 import type { GatewaySetupPublication } from '@/client/generated/gateway_setup_publication';
-import { Title } from '@/components/typography/title';
 import { Box } from '@/components/primitives/box';
 import { Container } from '@/screens/editor/components/container';
+
 type GatewaySetupScreenProps = {
     activationPrefill?: GatewayActivationPrefill;
     authenticateOnly?: boolean;
@@ -53,6 +53,7 @@ const GatewayEditorScreen = ({
     const prefillAddress = activationPrefill?.gateway_base_url;
     const prefillActivation = activationPrefill?.activationCode;
     const prefillGateway = activationPrefill?.serverGatewayId;
+
     useEffect(() => {
         let disposed = false;
         const open = async () => {
@@ -102,6 +103,7 @@ const GatewayEditorScreen = ({
         prefillGateway,
         initializeAttempt,
     ]);
+
     useEffect(() => {
         if (
             !form ||
@@ -117,8 +119,10 @@ const GatewayEditorScreen = ({
         if (authenticateOnly || isEdit) router.back();
         else router.replace('/');
     }, [form, authenticateOnly, isEdit, router]);
+
     const submitting = form?.pending ?? false;
     const initializationFailed = Boolean(destinations?.error && !destinations.installation_id);
+
     const onSubmit = () => {
         if (initializationFailed) {
             setInitializeAttempt((attempt) => attempt + 1);
@@ -131,6 +135,7 @@ const GatewayEditorScreen = ({
                 local: false,
             });
     };
+
     const addressError = form?.address_error ? t('invalidAddress') : null;
     const activationError = form?.activation_error ? t('invalidActivation') : null;
     const error = destinations?.error
@@ -154,13 +159,16 @@ const GatewayEditorScreen = ({
         : isEdit
           ? t('saveButton')
           : t('addButton');
+
     const edit = (change: () => void) => {
         if (!form) return;
         setInitialErrorDismissed(true);
         change();
     };
+
     return (
         <Container
+            title={title}
             handleSubmit={onSubmit}
             handleClose={!blocker ? () => router.back() : null}
             loading={submitting}
@@ -172,9 +180,6 @@ const GatewayEditorScreen = ({
             buttonLabel={buttonLabel}
         >
             <Box style={styles.container}>
-                <View style={styles.header}>
-                    <Title type="h2">{title}</Title>
-                </View>
                 <Input
                     value={form?.name ?? ''}
                     label={t('nameLabel')}
@@ -238,16 +243,11 @@ const GatewayEditorScreen = ({
     );
 };
 
-const styles = StyleSheet.create((theme, rt) => ({
+const styles = StyleSheet.create((theme) => ({
     container: {
         paddingHorizontal: theme.space(4),
-        paddingBottom: rt.insets.bottom + theme.space(24),
         gap: theme.space(5),
         backgroundColor: theme.colors.background,
-    },
-    header: {
-        paddingTop: theme.screenContentPadding('child').paddingTop,
-        gap: theme.space(2),
     },
     error: {
         ...theme.fontSize.sm,

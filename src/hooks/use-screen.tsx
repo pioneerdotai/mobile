@@ -25,7 +25,7 @@ export const useScreen = () => {
         headerStyle: { backgroundColor: theme.colors.background },
         headerTitleStyle: {
             fontWeight: 'bold',
-            fontSize: 18,
+            fontSize: 17,
             color: theme.colors.typography,
         },
         contentStyle: { backgroundColor: theme.colors.background },

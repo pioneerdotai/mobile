@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,6 @@ import { StyleSheet } from 'react-native-unistyles';
 
 import { ControlledInput } from '@/components/forms/controlled/input';
 import { Box } from '@/components/primitives/box';
-import { Title } from '@/components/typography/title';
 import { useAdministrationCapabilities } from '@/hooks/use-administration-capabilities';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { WorkspaceOperationError } from '@/services/workspace/management';
@@ -148,6 +147,7 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
 
     return (
         <Container
+            title={title}
             handleSubmit={() => void onSubmit()}
             handleClose={() => router.back()}
             loading={submitting}
@@ -155,10 +155,6 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
             buttonLabel={buttonLabel}
         >
             <Box style={styles.container}>
-                <View style={styles.header}>
-                    <Title type="h2">{title}</Title>
-                </View>
-
                 <ControlledInput
                     control={control}
                     name="name"
@@ -199,16 +195,11 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
     );
 };
 
-const styles = StyleSheet.create((theme, rt) => ({
+const styles = StyleSheet.create((theme) => ({
     container: {
         paddingHorizontal: theme.space(4),
-        paddingBottom: rt.insets.bottom + theme.space(24),
         gap: theme.space(5),
         backgroundColor: theme.colors.background,
-    },
-    header: {
-        paddingTop: theme.screenContentPadding('child').paddingTop,
-        gap: theme.space(2),
     },
     error: {
         ...theme.fontSize.sm,

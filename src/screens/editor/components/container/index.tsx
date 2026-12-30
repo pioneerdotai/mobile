@@ -1,4 +1,6 @@
 import { FC, ReactNode, useMemo } from 'react';
+import { Platform } from 'react-native';
+import { ScrollViewMarker } from 'react-native-screens/experimental';
 import { StyleSheet, useUnistyles } from 'react-native-unistyles';
 import { useTranslation } from 'react-i18next';
 
@@ -7,6 +9,7 @@ import { ScrollView } from '@/components/primitives/scrollview';
 import { Box } from '@/components/primitives/box';
 import { KeyboardAvoidingView } from '@/components/primitives/keyboard';
 
+import { screenScrollEdgeEffects } from '@/hooks/use-screen';
 import { Header } from '../header';
 import Button from '../button';
 
@@ -22,7 +25,7 @@ interface ContainerProps {
     children: ReactNode;
 }
 
-const styles = StyleSheet.create((theme, rt) => ({
+const styles = StyleSheet.create((theme) => ({
     keyboard: {
         flex: 1,
     },
@@ -30,11 +33,13 @@ const styles = StyleSheet.create((theme, rt) => ({
         flex: 1,
         backgroundColor: theme.colors.background,
     },
+    scroll: { flex: 1 },
     contentWrapper: {
         flexGrow: 1,
+        ...theme.screenContentPadding('editor'),
     },
     content: {
-        flex: 1,
+        flexGrow: 1,
         gap: theme.space(3),
     },
 }));
@@ -60,6 +65,12 @@ const Container: FC<ContainerProps> = ({
         return t('save', { ns: 'common' });
     }, [buttonLabel, t]);
 
+    const form = (
+        <ScrollView contentContainerStyle={styles.contentWrapper}>
+            <VStack style={styles.content}>{children}</VStack>
+        </ScrollView>
+    );
+
     return (
         <KeyboardAvoidingView
             behavior="padding"
@@ -68,9 +79,16 @@ const Container: FC<ContainerProps> = ({
         >
             <Box style={styles.container}>
                 <Header title={title} description={description} handleClose={handleClose} />
-                <ScrollView contentContainerStyle={styles.contentWrapper}>
-                    <VStack style={styles.content}>{children}</VStack>
-                </ScrollView>
+                {Platform.OS === 'ios' ? (
+                    <ScrollViewMarker
+                        style={styles.scroll}
+                        scrollEdgeEffects={screenScrollEdgeEffects}
+                    >
+                        {form}
+                    </ScrollViewMarker>
+                ) : (
+                    form
+                )}
                 {!buttonHidden && (
                     <Button
                         title={button}

@@ -1,12 +1,14 @@
-import { FC, ReactNode } from 'react';
+import { Stack } from 'expo-router';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native-unistyles';
 
-import { HStack } from '@/components/primitives/hstack';
-import { VStack } from '@/components/primitives/vstack';
-import { Title } from '@/components/typography/title';
-import { Box } from '@/components/primitives/box';
-import { Text } from '@/components/primitives/text';
 import { CloseButton } from '@/components/buttons/close';
+import { rightHeaderButton } from '@/components/navigation/header-buttons';
+import { HStack } from '@/components/primitives/hstack';
+import { Text } from '@/components/primitives/text';
+import { VStack } from '@/components/primitives/vstack';
+import { useScreen } from '@/hooks/use-screen';
 
 interface HeaderProps {
     title?: string | null;
@@ -16,66 +18,63 @@ interface HeaderProps {
     actions?: ReactNode;
 }
 
-const styles = StyleSheet.create((theme) => ({
-    container: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        zIndex: 1000,
-        justifyContent: 'flex-end',
-        height: theme.screenHeaderHeight(),
-        paddingHorizontal: theme.space(4),
-    },
-    titleContainer: {
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    actionsContainer: {
-        gap: theme.space(2),
-    },
-    closeContainer: {
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    description: {
-        color: theme.colors.neutral[600],
-    },
-}));
-
-const Header: FC<HeaderProps> = ({
+export const Header = ({
     title,
     description,
     handleClose,
     actions,
-    closeDisabled = false,
-}) => {
-    const handleClosePress = () => {
-        if (!closeDisabled && handleClose) handleClose();
-    };
+    closeDisabled,
+}: HeaderProps) => {
+    const { t } = useTranslation('threads');
+    const { options } = useScreen();
+
+    const right =
+        actions || handleClose ? (
+            <HStack style={styles.actions}>
+                {actions}
+                {handleClose && (
+                    <CloseButton
+                        accessibilityLabel={t('dismiss')}
+                        disabled={closeDisabled}
+                        onPressHandler={handleClose}
+                    />
+                )}
+            </HStack>
+        ) : null;
 
     return (
-        <VStack style={styles.container}>
-            <HStack style={styles.titleContainer}>
-                <Box>{title && <Title type="h2">{title}</Title>}</Box>
-                <HStack style={styles.actionsContainer}>
-                    {actions && actions}
-                    {handleClose && (
-                        <Box style={styles.closeContainer}>
-                            <CloseButton onPressHandler={handleClosePress} />
-                        </Box>
-                    )}
-                </HStack>
-            </HStack>
-            {description && (
-                <Box>
-                    <Text fontSize="lg" fontWeight="medium" style={styles.description}>
-                        {description}
-                    </Text>
-                </Box>
-            )}
-        </VStack>
+        <Stack.Screen
+            options={{
+                headerTitle: description
+                    ? () => (
+                          <VStack style={styles.title}>
+                              {title && (
+                                  <Text style={options.headerTitleStyle} numberOfLines={1}>
+                                      {title}
+                                  </Text>
+                              )}
+                              <Text fontSize="xs" numberOfLines={1} style={styles.description}>
+                                  {description}
+                              </Text>
+                          </VStack>
+                      )
+                    : (title ?? ''),
+                ...rightHeaderButton(right),
+            }}
+        />
     );
 };
 
-export { Header };
+const styles = StyleSheet.create((theme) => ({
+    title: {
+        alignItems: 'center',
+        maxWidth: '100%',
+    },
+    description: {
+        color: theme.colors.textMuted,
+    },
+    actions: {
+        alignItems: 'center',
+        gap: theme.space(2),
+    },
+}));

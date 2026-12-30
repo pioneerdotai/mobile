@@ -7,12 +7,17 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { ExpoRoot, router, usePathname } from 'expo-router';
 import { ActionsButton } from '@/components/buttons/actions';
 import { BackButton } from '@/components/buttons/back';
+import { Container as EditorContainer } from '@/screens/editor/components/container';
+import { ScrollView } from '@/components/primitives/scrollview';
+import { CloseButton } from '@/components/buttons/close';
 import { CollapseButton } from '@/components/buttons/collapse';
 import { ThreadCallButton } from '@/components/calls';
 import ThreadRoute from '@/routes/thread/[threadId]';
 import InboxThreadRoute from '@/routes/inbox/thread/[threadId]';
 import ThreadScreen from '@/screens/thread';
 import { AppStack } from '@/components/navigation/app-stack';
+import EditorLayout from '@/routes/editor/_layout';
+import ActivateLayout from '@/routes/activate/_layout';
 import TabLayout from '@/routes/(tabs)/_layout';
 import HomeStackLayout from '@/routes/(tabs)/(home)/_layout';
 import CapabilitiesLayout from '@/routes/composer-capabilities/_layout';
@@ -28,6 +33,7 @@ import ChildThreadRoute from '@/routes/thread/child/[threadId]';
 jest.mock('react-native-unistyles', () => ({
     StyleSheet: { create: () => ({}) },
     useUnistyles: () => ({
+        rt: { insets: { bottom: 0 } },
         theme: {
             appearance: 'dark',
             screenHeaderHeight: () => 90,
@@ -55,6 +61,11 @@ jest.mock('@/components/overlays/menu', () => ({ Menu: () => null }));
 jest.mock('@/components/buttons/inbox', () => ({ InboxButton: () => null }));
 jest.mock('@/screens/home/hooks', () => ({ useHomeTab: () => ({ name: 'index' }) }));
 jest.mock('@/components/buttons/back', () => ({ BackButton: () => null }));
+jest.mock('@/components/primitives/keyboard', () => ({
+    KeyboardAvoidingView: 'KeyboardAvoidingView',
+}));
+jest.mock('@/screens/editor/components/button', () => () => null);
+jest.mock('@/components/buttons/close', () => ({ CloseButton: () => null }));
 jest.mock('@/components/buttons/collapse', () => ({ CollapseButton: () => null }));
 
 jest.mock('@/client/navigation', () => ({
@@ -97,9 +108,26 @@ jest.mock('@/screens/thread', () => ({
     default: () => <MockRoute />,
 }));
 
+function EditorRoute() {
+    const activation = usePathname() === '/activate';
+    return (
+        <EditorContainer
+            title={activation ? 'Gateway' : 'Workspace'}
+            handleClose={activation ? null : () => router.back()}
+            handleSubmit={() => {}}
+        >
+            <MockRoute />
+        </EditorContainer>
+    );
+}
+
 // Exercise the real router and native screen components without starting Client or Metro.
 const layouts: Record<string, React.ComponentType> = {
     './_layout.tsx': AppStack,
+    './editor/_layout.tsx': EditorLayout,
+    './editor/index.tsx': EditorRoute,
+    './activate/_layout.tsx': ActivateLayout,
+    './activate/index.tsx': EditorRoute,
     './(tabs)/_layout.tsx': TabLayout,
     './(tabs)/(home)/_layout.tsx': HomeStackLayout,
     './thread/_layout.tsx': ThreadStackLayout,
@@ -162,6 +190,56 @@ test.each([
     expect(currentPath()).toBe(path);
     await act(async () => router.back());
     expect(currentPath()).toBe('/');
+});
+
+test('the editor uses the native header with a right close button, except during required activation', async () => {
+    await act(async () => router.push('/editor'));
+    const expectEditorHeader = (title: string) => {
+        const [transition, screen] = nativeNodes('RNSScreen').slice(-2);
+        expect(transition.props.stackAnimation).toBe('slide_from_bottom');
+        const headers = transition.findAll(
+            (node) => String(node.type) === 'RNSScreenStackHeaderConfig',
+        );
+        const [inner] = screen.findAll(
+            (node) => String(node.type) === 'RNSScreenStackHeaderConfig',
+        );
+        expect(headers).toHaveLength(2);
+        expect(headers.find((node) => node !== inner)?.props.hidden).toBe(true);
+        expect(inner.props).toMatchObject({
+            hidden: false,
+            title,
+            titleFontSize: 18,
+            titleFontWeight: 'bold',
+            titleColor: '#fff',
+            hideBackButton: true,
+            translucent: true,
+        });
+        expect(headers.some((node) => node === inner)).toBe(true);
+        expect(screen.props.topScrollEdgeEffect).toBe('soft');
+        const markers = screen.findAll((node) => String(node.type) === 'RNSScrollViewMarker');
+        if (Platform.OS === 'ios') {
+            expect(markers).toHaveLength(1);
+            expect(markers[0].props.topScrollEdgeEffect).toBe('soft');
+            expect(markers[0].findByType(ScrollView)).toBe(screen.findByType(ScrollView));
+        } else {
+            expect(markers).toHaveLength(0);
+        }
+    };
+    expectEditorHeader('Workspace');
+    const right = nativeNodes('RNSScreenStackHeaderSubview').find(
+        (node) => node.props.type === 'right',
+    )!;
+    const close = right.findByType(CloseButton);
+    if (Platform.OS === 'ios') {
+        expect(right.findAll((node) => String(node.type) === 'RNSScrollToTopGuard')).toHaveLength(
+            1,
+        );
+    }
+    await act(async () => close.props.onPressHandler());
+    expect(currentPath()).toBe('/');
+    await act(async () => router.push('/activate'));
+    expectEditorHeader('Gateway');
+    expect(tree.root.findAllByType(CloseButton)).toHaveLength(0);
 });
 
 test('closing a thread opened in a folder restores the folder and its history', async () => {

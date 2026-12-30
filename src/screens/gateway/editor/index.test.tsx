@@ -27,9 +27,6 @@ jest.mock('@/components/forms/input', () => ({
 jest.mock('@/components/forms/otp-input', () => ({
     OtpInput: (props: Record<string, unknown>) => mockReact.createElement('OtpInput', props),
 }));
-jest.mock('@/components/typography/title', () => ({
-    Title: (props: Record<string, unknown>) => mockReact.createElement('Title', props),
-}));
 jest.mock('@/components/primitives/box', () => ({
     Box: (props: Record<string, unknown>) => mockReact.createElement('Box', props),
 }));
@@ -58,6 +55,7 @@ describe('native Gateway editor Client wiring', () => {
         await act(async () => {
             tree = renderer.create(<Screen />);
         });
+        expect(tree.root.findByType('Container' as never).props.title).toBe('setupTitle');
         const [name, address] = tree.root.findAllByType('Input' as never);
         act(() => name.props.onChangeText('Edited'));
         expect(mockDispatch).toHaveBeenLastCalledWith({
