@@ -14,8 +14,19 @@ import { VStack } from '@/components/primitives/vstack';
 import { useGatewayStore } from '@/stores/gateway';
 import { linkForEndpoint, type SavedEndpoint } from '@/services/push/bindings';
 import { categories } from '@/services/push/categories';
-import { usePushStore, setCategory, setGatewayPush, type Status } from '@/services/push/preferences';
-import { confirmedLinks, refreshPush, syncPushPreferences, sendTest, togglePush } from '@/services/push/runtime';
+import {
+    usePushStore,
+    setCategory,
+    setGatewayPush,
+    type Status,
+} from '@/services/push/preferences';
+import {
+    confirmedLinks,
+    refreshPush,
+    syncPushPreferences,
+    sendTest,
+    togglePush,
+} from '@/services/push/runtime';
 
 function DeviceAction({
     icon: Icon,
@@ -56,7 +67,12 @@ function DeviceAction({
     );
 }
 
-function DeviceStatus({ status, endpoint, name, available }: {
+function DeviceStatus({
+    status,
+    endpoint,
+    name,
+    available,
+}: {
     status: Status;
     endpoint?: SavedEndpoint;
     name?: string;
@@ -95,6 +111,9 @@ function DeviceStatus({ status, endpoint, name, available }: {
 
     return (
         <VStack style={styles.section}>
+            <Text fontWeight="medium" style={styles.groupTitle}>
+                {t('notifications.device')}
+            </Text>
             <VStack style={styles.deviceCard}>
                 <HStack style={styles.deviceRow} accessible accessibilityLiveRegion="polite">
                     <Box style={styles.icon}>{indicator()}</Box>
@@ -118,7 +137,9 @@ function DeviceStatus({ status, endpoint, name, available }: {
                 )}
                 {status === 'ready' && (
                     <DeviceAction
-                        title={name ? t('notifications.testFor', { name }) : t('notifications.test')}
+                        title={
+                            name ? t('notifications.testFor', { name }) : t('notifications.test')
+                        }
                         disabled={!available || test === 'sending'}
                         onPress={tryTest}
                     />
@@ -140,7 +161,9 @@ function SwitchGroup({ title, items }: { title: string; items: Setting[] }) {
     if (!items.length) return null;
     return (
         <VStack style={styles.section}>
-            <Text fontWeight="medium" style={styles.groupTitle}>{title}</Text>
+            <Text fontWeight="medium" style={styles.groupTitle}>
+                {title}
+            </Text>
             <VStack style={styles.deviceCard}>
                 {items.map((item, index) => (
                     <VStack key={item.key}>
@@ -148,7 +171,11 @@ function SwitchGroup({ title, items }: { title: string; items: Setting[] }) {
                         <HStack style={styles.deviceRow}>
                             <VStack style={styles.message}>
                                 <Text fontWeight="medium">{item.title}</Text>
-                                {item.notice && <Text fontSize="sm" style={styles.description}>{item.notice}</Text>}
+                                {item.notice && (
+                                    <Text fontSize="sm" style={styles.description}>
+                                        {item.notice}
+                                    </Text>
+                                )}
                             </VStack>
                             <Switch
                                 accessibilityLabel={item.title}
@@ -169,27 +196,42 @@ function SwitchGroup({ title, items }: { title: string; items: Setting[] }) {
 
 export default function NotificationSettings() {
     const { t } = useTranslation('settings');
-    const { permission, asking, enabled, status, choices, gateways, muted, notices,
-        failedSubscriptions } = usePushStore();
+    const {
+        permission,
+        asking,
+        enabled,
+        status,
+        choices,
+        gateways,
+        muted,
+        notices,
+        failedSubscriptions,
+    } = usePushStore();
     const registry = useGatewayStore((s) => s.registry);
     const endpoints = [...(registry.remotes ?? []), ...(registry.local ? [registry.local] : [])];
     const active = endpoints.find((e) => e.id === registry.active_gateway_id);
     const links = confirmedLinks();
     const items: Setting[] = [];
     const seen = new Set<string>();
-    for (const endpoint of active ? [active, ...endpoints.filter((e) => e !== active)] : endpoints) {
+    for (const endpoint of active
+        ? [active, ...endpoints.filter((e) => e !== active)]
+        : endpoints) {
         const link = linkForEndpoint(links, endpoint);
         if (link && seen.has(link.owner)) continue;
         if (link) seen.add(link.owner);
-        const problem = notices[endpoint.id] ??
+        const problem =
+            notices[endpoint.id] ??
             (link && failedSubscriptions.includes(link.id) ? 'retry' : null);
         items.push({
             key: endpoint.id,
             title: endpoint.name,
             on: !!link && (gateways[link.owner] ?? !muted.includes(link.id)),
             change: link ? (value) => setGatewayPush(link.owner, value) : undefined,
-            notice: problem ? t(`notifications.${problem}`) :
-                !link ? t('notifications.notLinked') : undefined,
+            notice: problem
+                ? t(`notifications.${problem}`)
+                : !link
+                  ? t('notifications.notLinked')
+                  : undefined,
         });
     }
     const on = permission === 'granted' && enabled;
@@ -217,12 +259,15 @@ export default function NotificationSettings() {
             )}
             {on && (
                 <>
-                    <SwitchGroup title={t('notifications.events')} items={categories.map((category) => ({
-                        key: category,
-                        title: t(`notifications.${category}`),
-                        on: choices[category] !== false,
-                        change: (value) => setCategory(category, value),
-                    }))} />
+                    <SwitchGroup
+                        title={t('notifications.events')}
+                        items={categories.map((category) => ({
+                            key: category,
+                            title: t(`notifications.${category}`),
+                            on: choices[category] !== false,
+                            change: (value) => setCategory(category, value),
+                        }))}
+                    />
                     <SwitchGroup title={t('notifications.gateways')} items={items} />
                 </>
             )}
@@ -232,7 +277,9 @@ export default function NotificationSettings() {
                     status={status}
                     endpoint={active}
                     name={active?.name}
-                    available={!endpoints.length || (!!active && !!items[0]?.on && !items[0].notice)}
+                    available={
+                        !endpoints.length || (!!active && !!items[0]?.on && !items[0].notice)
+                    }
                 />
             )}
         </ScrollView>
