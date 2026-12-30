@@ -45,6 +45,7 @@ export type TimelineAvatarGroup = {
     endIndex: number;
     startKey: string;
     endKey: string;
+    runningKey?: string;
     bottomInsetUnits: number;
     source: TimelineAvatarSource;
 };
@@ -136,8 +137,16 @@ export class TimelineGroupingIndex {
                 };
                 avatarGroups.push(group);
                 avatarGroupsByKey.set(group.key, group);
-                for (let index = startIndex; index <= endIndex; index++)
+                for (let index = startIndex; index <= endIndex; index++) {
                     avatarGroupsByRow[index] = group;
+                    if (
+                        avatarSource.kind === 'agent' &&
+                        avatarSource.showsRunningDino &&
+                        rows[index].type === 'running' &&
+                        !rows[index].mediaPlaceholder
+                    )
+                        group.runningKey = rows[index].key;
+                }
             }
         }
         return new TimelineGroupingIndex({

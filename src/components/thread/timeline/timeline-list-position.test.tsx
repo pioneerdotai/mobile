@@ -1,9 +1,10 @@
 import React, { useRef } from 'react';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ViewInstance } from 'react-native';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import type { TimelineRow } from '@/services/threads/conversation/timeline';
+import { RunningAnchors } from './running-anchor';
 import { TIMELINE_SCROLL_BEHAVIOR, useTimelineScroll } from './use-timeline-scroll';
 
 const item = (key: string): TimelineRow =>
@@ -169,6 +170,31 @@ describe('timeline with the installed LegendList', () => {
         await view.publish(page(10), 'b');
         expect(view.list.getState().scroll).toBe(280);
         expect(view.list.getState().isAtEnd).toBe(true);
+        await view.unmount();
+    });
+
+    it('realigns the running avatar when work is inserted before the same status cell', async () => {
+        const running = { type: 'running', key: 'running', turnId: 'turn' } as TimelineRow;
+        const anchors = new RunningAnchors();
+        const view = await mount([...page(), running]);
+        anchors.contentRef.current = {} as ViewInstance;
+        const update = jest.fn();
+        const unsubscribe = anchors.watch(running.key, update, view.list);
+        const detach = anchors.attach(running.key, {
+            measureLayout(_, done) {
+                done(0, view.nativeItem(running.key).top + 12, 200, 20);
+            },
+        } as ViewInstance);
+        const initial = view.nativeItem(running.key).top;
+        await act(async () => {
+            jest.advanceTimersByTime(20);
+        });
+        expect(update).toHaveBeenLastCalledWith(initial + 22);
+        await view.publish([...page(), item('tool-1'), item('tool-2'), running]);
+        expect(view.nativeItem(running.key).top).toBe(initial + 80);
+        expect(update).toHaveBeenLastCalledWith(initial + 80 + 22);
+        detach();
+        unsubscribe();
         await view.unmount();
     });
 

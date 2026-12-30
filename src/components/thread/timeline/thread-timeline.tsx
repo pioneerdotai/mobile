@@ -73,6 +73,7 @@ import {
     mobileArtifactActionKey,
     type MobileArtifactActionState,
 } from '@/services/artifacts/mobile-action-state';
+import type { RunningAnchors } from './running-anchor';
 import { TimelineAvatarRail, TimelineAvatarRailController } from './timeline-avatar-rail';
 import {
     TIMELINE_AVATAR_RAIL_WIDTH_UNITS,
@@ -248,6 +249,7 @@ const ThreadTimelineContent = ({
     );
 
     const avatarRailController = useMemo(() => new TimelineAvatarRailController(), []);
+    const { runningAnchors } = avatarRailController;
     const reducedMotion = useReducedMotion();
     const listScrollOffset = useSharedValue(0);
     const listSharedValues = useMemo(
@@ -322,12 +324,13 @@ const ThreadTimelineContent = ({
     );
     const handleTimelineItemSizeChanged = useCallback(
         ({ index }: { index: number }) => {
+            runningAnchors.schedule();
             const group = timelineGrouping.avatarGroupAt(index);
             if (group?.endIndex === index) {
                 avatarRailController.synchronizeGroup(group.key);
             }
         },
-        [avatarRailController, timelineGrouping],
+        [avatarRailController, runningAnchors, timelineGrouping],
     );
 
     useEffect(() => {
@@ -601,6 +604,7 @@ const ThreadTimelineContent = ({
                 row={item}
                 threadId={conversation.thread_id ?? ''}
                 rowLayout={timelineGrouping.rowLayout(index)}
+                runningAnchors={runningAnchors}
                 avatarSource={timelineGrouping.avatarGroupAt(index)?.source ?? null}
                 expanded={expandedRows[item.key]}
                 mcpServerIdByName={mcpServerIdByName}
@@ -626,6 +630,7 @@ const ThreadTimelineContent = ({
         ),
         [
             expandedRows,
+            runningAnchors,
             conversation.thread_id,
             timelineGrouping,
             mcpServerIdByName,
@@ -706,6 +711,7 @@ const ThreadTimelineContent = ({
                 <KeyboardAwareLegendList<TimelineRow>
                     key={timelineIdentityKey}
                     ref={internalTimelineRef}
+                    innerViewRef={runningAnchors.contentRef}
                     {...TIMELINE_SCROLL_BEHAVIOR}
                     contentInsetEndAdjustment={contentInsetEndAdjustment}
                     data={rows}
@@ -720,6 +726,7 @@ const ThreadTimelineContent = ({
                     keyboardOffset={keyboardOffset}
                     ListHeaderComponent={ListHeaderComponent}
                     onMomentumScrollBegin={timelineScroll.markScrollIntent}
+                    onContentSizeChange={runningAnchors.schedule}
                     onItemSizeChanged={handleTimelineItemSizeChanged}
                     onScroll={measureHtmlViewport}
                     onLayout={measureHtmlViewport}
@@ -842,6 +849,7 @@ const TimelineRowContainer = ({
     threadId,
     rowLayout,
     avatarSource,
+    runningAnchors,
     expanded,
     mcpServerIdByName,
     artifactWorkspaceId,
@@ -867,6 +875,7 @@ const TimelineRowContainer = ({
     threadId: string;
     rowLayout: TimelineRowLayout;
     avatarSource: TimelineAvatarSource | null;
+    runningAnchors: RunningAnchors;
     expanded?: boolean;
     mcpServerIdByName: Readonly<Record<string, string>>;
     artifactWorkspaceId?: string | null;
@@ -927,6 +936,7 @@ const TimelineRowContainer = ({
                 </HStack>
             ) : null}
             <TimelineRowRenderer
+                runningAnchors={runningAnchors}
                 row={row}
                 threadId={threadId}
                 compactTopSpacing={rowLayout.compactTopSpacing}
@@ -974,6 +984,7 @@ const TimelineRowRenderer = ({
     row,
     threadId,
     compactTopSpacing,
+    runningAnchors,
     expanded,
     mcpServerIdByName,
     artifactWorkspaceId,
@@ -999,6 +1010,7 @@ const TimelineRowRenderer = ({
     row: TimelineRow;
     threadId: string;
     compactTopSpacing: boolean;
+    runningAnchors: RunningAnchors;
     expanded: boolean;
     mcpServerIdByName: Readonly<Record<string, string>>;
     artifactWorkspaceId?: string | null;
@@ -1099,7 +1111,12 @@ const TimelineRowRenderer = ({
         case 'tool-group':
             return <ToolGroupRow row={row} expanded={expanded} onToggle={onToggleExpanded} />;
         case 'running':
-            return <RunningRow row={row} showDino={!presentationContext?.taskChildThread} />;
+            return (
+                <RunningRow
+                    row={row}
+                    anchors={presentationContext?.taskChildThread ? runningAnchors : undefined}
+                />
+            );
         case 'pending-request': {
             const message = workflowMessage(row.entry.request);
             if (message) {

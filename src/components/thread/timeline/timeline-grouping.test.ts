@@ -284,6 +284,23 @@ describe('TimelineGroupingIndex', () => {
         ]);
     });
 
+    it('tracks the child status row by key as work is inserted around it', () => {
+        const running = timelineRow({ type: 'running', key: 'status', turnId: 'turn' });
+        const step = timelineRow({ type: 'tool-call', key: 'step', turnId: 'turn' });
+        const pending = timelineRow({ type: 'pending-request', key: 'request', turnId: 'turn' });
+        for (const rows of [[running], [step, running], [step, running, pending]]) {
+            const child = fixtureGrouping(rows, null, TASK_CHILD_TIMELINE_PRESENTATION_CONTEXT);
+            expect(child.avatarGroupAt(0)?.runningKey).toBe('status');
+            expect(fixtureGrouping(rows).avatarGroupAt(0)?.runningKey).toBeUndefined();
+        }
+        const media = fixtureGrouping(
+            [{ ...running, mediaPlaceholder: true }],
+            null,
+            TASK_CHILD_TIMELINE_PRESENTATION_CONTEXT,
+        );
+        expect(media.avatarGroupAt(0)?.runningKey).toBeUndefined();
+    });
+
     it('uses the live responding agent snapshot for the running avatar group', () => {
         const author = {
             actor: { kind: 'agent_execution' as const, id: 'execution-responding' },

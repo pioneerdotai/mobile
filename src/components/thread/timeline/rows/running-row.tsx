@@ -1,3 +1,5 @@
+import { useCallback } from 'react';
+import type { ViewInstance } from 'react-native';
 import { Image } from 'expo-image';
 import { ShieldAlert, ShieldCheck, ShieldX } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
@@ -9,9 +11,11 @@ import {
     securityDiagnosticRows,
     securitySummaryLabel,
 } from '@/services/threads/conversation/security';
+import { Box } from '@/components/primitives/box';
 import { HStack } from '@/components/primitives/hstack';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
+import type { RunningAnchors } from '../running-anchor';
 import { TIMELINE_RUNNING_ROW_BOTTOM_PADDING_UNITS } from '../timeline-grouping';
 
 const DINO_DARK = require('../../../../../assets/images/dino-dark.webp');
@@ -19,7 +23,7 @@ const DINO_LIGHT = require('../../../../../assets/images/dino-light.webp');
 
 type RunningRowProps = {
     row: Extract<TimelineRow, { type: 'running' }>;
-    showDino?: boolean;
+    anchors?: RunningAnchors;
 };
 
 type RunningActivityContentProps = {
@@ -27,12 +31,24 @@ type RunningActivityContentProps = {
     showDino?: boolean;
 };
 
-export const RunningRow = ({ row, showDino = true }: RunningRowProps) => {
+export const RunningRow = ({ row, anchors }: RunningRowProps) => {
+    const attach = useCallback(
+        (view: ViewInstance | null) => {
+            if (view) return anchors?.attach(row.key, view);
+        },
+        [anchors, row.key],
+    );
     return (
         <VStack style={styles.wrap}>
-            <RunningActivityContent elapsedLabel={row.elapsedLabel} showDino={showDino} />
+            {anchors ? (
+                <Box ref={attach} collapsable={false} onLayout={anchors.schedule}>
+                    <RunningActivityContent elapsedLabel={row.elapsedLabel} showDino={false} />
+                </Box>
+            ) : (
+                <RunningActivityContent elapsedLabel={row.elapsedLabel} />
+            )}
             {row.securitySummary ? (
-                <RunningSecuritySummary summary={row.securitySummary} indent={showDino} />
+                <RunningSecuritySummary summary={row.securitySummary} indent={!anchors} />
             ) : null}
         </VStack>
     );

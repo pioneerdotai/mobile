@@ -39,6 +39,7 @@ import {
     type TimelineGroupingIndex,
 } from './timeline-grouping';
 import { timelineAgentDefaultAvatar } from './timeline-author-label';
+import { RunningAnchors } from './running-anchor';
 import { calculateTimelineEndAlignmentPadding } from './timeline-avatar-rail-layout';
 
 const DINO_DARK = require('../../../../assets/images/dino-dark.webp');
@@ -56,6 +57,7 @@ const EMPTY_VISIBLE_GROUPS: VisibleAvatarGroupsSnapshot = {
 const EMPTY_AGENT_AVATARS: Readonly<Record<string, ResolvedAgentAvatar>> = {};
 
 export class TimelineAvatarRailController {
+    readonly runningAnchors = new RunningAnchors();
     private readonly synchronizers = new Map<string, () => void>();
     private readonly visibleGroupsListeners = new Set<() => void>();
     private visibleGroupsSnapshot: VisibleAvatarGroupsSnapshot = EMPTY_VISIBLE_GROUPS;
@@ -277,6 +279,7 @@ export const TimelineAvatarRail = ({
             );
         };
         const applyExactPadding = (padding: number) => {
+            controller.runningAnchors.schedule();
             receivedExactPadding = true;
             endAlignmentPadding.set(Math.max(0, padding));
         };
@@ -300,6 +303,7 @@ export const TimelineAvatarRail = ({
     }, [
         contentInsetEndAdjustment,
         contentTopInset,
+        controller,
         endAlignmentPadding,
         listRef,
         timelineIdentityKey,
@@ -315,6 +319,7 @@ export const TimelineAvatarRail = ({
                 <TimelineAvatarRailItem
                     key={group.key}
                     controller={controller}
+                    viewportTopInset={viewportTopInset}
                     agentAvatars={connected ? agentAvatars : EMPTY_AGENT_AVATARS}
                     pioneerUri={connected && pioneerRevision ? pioneerAvatar : null}
                     pioneerFrame={pioneerFrame}
@@ -334,6 +339,7 @@ export const TimelineAvatarRail = ({
 const TimelineAvatarRailItem = memo(
     ({
         controller,
+        viewportTopInset,
         agentAvatars,
         pioneerUri,
         pioneerFrame,
@@ -352,6 +358,7 @@ const TimelineAvatarRailItem = memo(
         contentInsetEndAdjustment: SharedValue<number>;
         contentOriginOffset: number;
         endAlignmentPadding: SharedValue<number>;
+        viewportTopInset: number;
         group: TimelineAvatarGroup;
         listRef: RefObject<LegendListRef | null>;
         scrollOffset: SharedValue<number>;
@@ -365,6 +372,18 @@ const TimelineAvatarRailItem = memo(
         const bottomStopOffset = theme.space(TIMELINE_AVATAR_BOTTOM_STOP_OFFSET_UNITS);
         const groupBottomInset = theme.space(group.bottomInsetUnits);
         const naturalOffset = theme.space(TIMELINE_GROUP_VERTICAL_PADDING_UNITS);
+        const runningCenter = useSharedValue<number | null>(null);
+        const { runningKey } = group;
+        const { runningAnchors } = controller;
+        useLayoutEffect(() => {
+            runningCenter.set(null);
+            if (!runningKey) return;
+            return runningAnchors.watch(
+                runningKey,
+                (center) => runningCenter.set(center),
+                listRef.current,
+            );
+        }, [runningAnchors, runningCenter, runningKey, listRef]);
         const groupStart = useSharedValue(0);
         const groupEnd = useSharedValue(0);
         const geometryReady = useSharedValue(0);
@@ -391,8 +410,9 @@ const TimelineAvatarRailItem = memo(
 
             const start = state.positionByKey(group.startKey);
             const endPosition = state.positionByKey(group.endKey);
-            const endSize = state.sizeAtIndex(group.endIndex);
-            if (start === undefined || endPosition === undefined) return;
+            // During insertion the row may already have moved past its previous index.
+            const endSize = state.sizes.get(group.endKey);
+            if (start === undefined || endPosition === undefined || endSize === undefined) return;
 
             const end = endPosition + endSize;
             if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return;
@@ -400,15 +420,7 @@ const TimelineAvatarRailItem = memo(
             groupStart.set(start);
             groupEnd.set(end);
             geometryReady.set(1);
-        }, [
-            geometryReady,
-            group.endIndex,
-            group.endKey,
-            group.startKey,
-            groupEnd,
-            groupStart,
-            listRef,
-        ]);
+        }, [geometryReady, group.endKey, group.startKey, groupEnd, groupStart, listRef]);
 
         useEffect(() => {
             const unregisterController = controller.register(group.key, synchronizeGeometry);
@@ -446,7 +458,11 @@ const TimelineAvatarRailItem = memo(
                 endAlignmentPadding.get() +
                 groupEnd.get() -
                 scrollOffset.get();
-            const naturalBottomTop = groupBottom - avatarSize - groupBottomInset - bottomStopOffset;
+            const center = runningCenter.get();
+            const naturalBottomTop =
+                center === null
+                    ? groupBottom - avatarSize - groupBottomInset - bottomStopOffset
+                    : center - viewportTopInset - scrollOffset.get() - avatarSize / 2;
             const visibleBottom = Math.max(
                 0,
                 railHeight - Math.max(0, contentInsetEndAdjustment.get()),
@@ -467,6 +483,8 @@ const TimelineAvatarRailItem = memo(
             groupBottomInset,
             naturalOffset,
             stickyBottomGap,
+            runningCenter,
+            viewportTopInset,
             viewportHeight,
         ]);
 
