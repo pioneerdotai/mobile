@@ -26,6 +26,7 @@ import ThreadStackLayout from '@/routes/thread/_layout';
 import ChildThreadRoute from '@/routes/thread/child/[threadId]';
 
 jest.mock('react-native-unistyles', () => ({
+    StyleSheet: { create: () => ({}) },
     useUnistyles: () => ({
         theme: {
             appearance: 'dark',

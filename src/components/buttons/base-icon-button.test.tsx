@@ -1,4 +1,5 @@
 import React from 'react';
+import { leftHeaderButton, rightHeaderButton } from '../navigation/header-buttons';
 import type { LucideIcon } from 'lucide-react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
@@ -39,8 +40,8 @@ jest.mock('@/components/primitives/pressable', () => ({ Pressable: mockPressable
 jest.mock('@/components/primitives/box', () => ({ Box: mockBox }));
 jest.mock('@/components/feedback/spinner', () => ({ __esModule: true, default: mockSpinner }));
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { BaseIconButton } = require('./base-icon-button') as typeof import('./base-icon-button');
+const { BaseIconButton } =
+    jest.requireActual<typeof import('./base-icon-button')>('./base-icon-button');
 
 describe('BaseIconButton', () => {
     let tree: ReactTestRenderer | null = null;
@@ -52,6 +53,44 @@ describe('BaseIconButton', () => {
     afterEach(() => {
         act(() => tree?.unmount());
         tree = null;
+    });
+
+    it.each(['left', 'right'])('uses a native control for each %s header action', (side) => {
+        const press = jest.fn();
+        const button = (label: string) => (
+            <BaseIconButton
+                Icon={mockIcon as unknown as LucideIcon}
+                accessibilityLabel={label}
+                onPressHandler={() => press(label)}
+            />
+        );
+        const items =
+            side === 'left'
+                ? leftHeaderButton(button('Collapse')).unstable_headerLeftItems()
+                : rightHeaderButton(
+                      <>
+                          {button('Call')}
+                          {button('Actions')}
+                      </>,
+                  ).unstable_headerRightItems();
+        act(() => {
+            tree = renderer.create(items[0].element);
+        });
+        const controls = tree!.root.findAll(
+            (node) => String(node.type) === 'RNGestureHandlerButton',
+        );
+        const labels = side === 'left' ? ['Collapse'] : ['Call', 'Actions'];
+        expect(controls.map((control) => control.props.accessibilityLabel)).toEqual(labels);
+        for (const control of controls) {
+            act(() => {
+                const event = { nativeEvent: { x: 22, y: 22 } };
+                control.props.onLayout({ nativeEvent: { layout: { width: 44, height: 44 } } });
+                control.props.onButtonPressIn(event);
+                control.props.onButtonPressOut(event);
+                control.props.onButtonPress(event);
+            });
+        }
+        expect(press.mock.calls).toEqual(labels.map((label) => [label]));
     });
 
     it('passes the themed foreground through the Lucide color prop', () => {

@@ -18,6 +18,7 @@ jest.mock('@/components/buttons/back', () => ({ BackButton: mockButton }));
 jest.mock('@/components/buttons/collapse', () => ({ CollapseButton: () => null }));
 jest.mock('@/components/buttons/actions', () => ({ ActionsButton: () => null }));
 jest.mock('react-native-unistyles', () => ({
+    StyleSheet: { create: () => ({}) },
     useUnistyles: () => ({ theme: { colors: { background: 'white' } } }),
 }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));

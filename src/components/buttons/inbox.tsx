@@ -22,7 +22,7 @@ export const InboxButton = () => {
         <View>
             <BaseIconButton
                 Icon={Bell}
-                iconSize={theme.space(5)}
+                iconSize={theme.space(4.5)}
                 accessibilityLabel={t('inboxOpen', { count })}
                 onPressHandler={() =>
                     router.push({ pathname: '/inbox', params: { returnTo: path } })

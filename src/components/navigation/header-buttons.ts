@@ -1,17 +1,23 @@
 import type { NativeStackHeaderItemCustom, NativeStackNavigationOptions } from 'expo-router';
-import { createElement, type ReactElement } from 'react';
+import { createContext, createElement, type ReactElement } from 'react';
 import { ScrollToTopGuard } from 'react-native-screens/experimental';
+
+// Only the iOS native stack renders these custom items. Its navigation bar
+// can treat a tap on a plain React Native view as a scroll-to-top request.
+export const NativeHeaderItemContext = createContext(false);
 
 // Pioneer buttons draw their own backgrounds. iOS uses the item API to opt out
 // of the shared Liquid Glass capsule. Android uses the regular header slots.
 function customItems(element: ReactElement | null): NativeStackHeaderItemCustom[] {
     if (!element) return [];
-    // A tap on a custom bar item can also trigger UIKit's scroll-to-top gesture.
-    // Guard only the button so taps on the rest of the bar still work.
     return [
         {
             type: 'custom',
-            element: createElement(ScrollToTopGuard, null, element),
+            element: createElement(
+                ScrollToTopGuard,
+                null,
+                createElement(NativeHeaderItemContext, { value: true }, element),
+            ),
             hidesSharedBackground: true,
         },
     ];

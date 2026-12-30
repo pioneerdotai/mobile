@@ -1,8 +1,10 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
+import { Pressable as NativePressable } from 'react-native-gesture-handler';
 import type { LucideIcon, LucideProps } from 'lucide-react-native';
 import { StyleSheet, type UnistylesVariants, useUnistyles } from 'react-native-unistyles';
 
 import Spinner from '../feedback/spinner';
+import { NativeHeaderItemContext } from '../navigation/header-buttons';
 import { Box } from '../primitives/box';
 import { Pressable } from '../primitives/pressable';
 
@@ -68,6 +70,9 @@ const BaseIconButton = ({
 
     const { theme } = useUnistyles();
 
+    // UIKit excludes UIControl hits from the header's scroll-to-top gesture.
+    // Gesture Handler backs each Pressable with its own UIControl on iOS.
+    const Button = useContext(NativeHeaderItemContext) ? NativePressable : Pressable;
     const unavailable = disabled || loading;
 
     const iconColors = useMemo<Record<BaseIconButtonVariant, string>>(
@@ -84,7 +89,7 @@ const BaseIconButton = ({
     const iconColor = iconColors[variant ?? 'default'];
 
     return (
-        <Pressable
+        <Button
             accessibilityLabel={accessibilityLabel}
             accessibilityRole="button"
             accessibilityState={{ disabled: unavailable, busy: loading }}
@@ -100,7 +105,7 @@ const BaseIconButton = ({
                     <Icon color={iconColor} size={iconSize ?? theme.space(7)} style={iconStyle} />
                 )}
             </Box>
-        </Pressable>
+        </Button>
     );
 };
 
