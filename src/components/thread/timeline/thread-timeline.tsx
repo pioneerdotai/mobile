@@ -86,8 +86,13 @@ import {
 } from './timeline-grouping';
 import { timelineAgentAuthorLabel, timelineAgentAuthorPresentation } from './timeline-author-label';
 
+export type TimelineConversation = Pick<
+    ClientActiveThreadSnapshot,
+    'thread_id' | 'workspace_id' | 'thread'
+>;
+
 type ThreadTimelineProps = {
-    conversation: ClientActiveThreadSnapshot;
+    conversation: TimelineConversation;
     pioneerAvatar?: PioneerAvatar | null;
     timelineIdentityKey: string;
     loading: boolean;

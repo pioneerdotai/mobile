@@ -35,7 +35,7 @@ const mockState = {
     setExpandedKeys: jest.fn(),
 };
 const mockSnapshot = (id: string | null) =>
-    id
+    id && id !== 'new-child'
         ? {
               thread_id: id,
               workspace_id: 'workspace',
@@ -618,3 +618,26 @@ for (const fault of ['first-read', 'coherence-read'] as const) {
         },
     );
 }
+
+it('reports a failed child subscription before the first snapshot and clears it on reconnect', async () => {
+    let hook!: ReturnType<typeof useActiveThread>;
+    const Probe = () => {
+        hook = useActiveThread(null, 'workspace', true, 'new-child');
+        return null;
+    };
+    mockOpen.mockRejectedValueOnce(new Error('subscription rejected'));
+    let root!: renderer.ReactTestRenderer;
+    await act(async () => {
+        root = renderer.create(<Probe />);
+    });
+    try {
+        expect(hook.snapshot).toBeNull();
+        expect(hook.error).toBe('loadFailed');
+        mockConnection++;
+        await act(async () => root.update(<Probe />));
+        expect(mockOpen).toHaveBeenCalledTimes(2);
+        expect(hook.error).toBeNull();
+    } finally {
+        await act(async () => root.unmount());
+    }
+});

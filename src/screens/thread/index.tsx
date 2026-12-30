@@ -34,9 +34,9 @@ import {
     useComposerPublication,
     type ComposerOperationIdentity,
 } from '@/client/composer';
-import { dispatchNavigation, navigationSnapshot } from '@/client/navigation';
+import { dispatchNavigation, navigationSnapshot, useClientNavigation } from '@/client/navigation';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { router, useFocusEffect, useNavigation, usePathname } from 'expo-router';
+import { router, useFocusEffect, useIsFocused, useNavigation, usePathname } from 'expo-router';
 import { CALL_BANNER_HEIGHT, useCallBanner } from '@/components/calls';
 import { useTranslation } from 'react-i18next';
 import { type LayoutChangeEvent, Text, View, type ViewInstance } from 'react-native';
@@ -92,7 +92,7 @@ import { useActiveThreadStore } from '@/stores/active-thread';
 import { WorkflowDraftScope, pruneWorkflowForms } from '@/components/thread/workflow-form-drafts';
 import { useGatewayStore } from '@/stores/gateway';
 import { useThreadTreeStore } from '@/stores/thread-tree';
-import { useWorkspaceStore } from '@/stores/workspace';
+import { threadContent } from './thread-content';
 import { useThreadCapabilities, retryThreadCapabilities } from '@/client/thread-capabilities';
 import {
     MessageMutationModal,
@@ -132,14 +132,16 @@ const ThreadScreen = ({
     const openingNavigation = useNavigation();
     const { theme, rt } = useUnistyles();
 
-    const [focused, setFocused] = useState(false);
+    const focused = useIsFocused();
+    useFocusEffect(useCallback(() => mobileClientBinding.focusTimeline(threadId), [threadId]));
     const [messageMutationTarget, setMessageMutationTarget] =
         useState<MessageMutationTarget | null>(null);
 
     const treeSnapshot = useThreadTreeStore((state) => state.snapshot);
     const currentPrincipalId = useGatewayStore((state) => state.sessionPrincipalId);
 
-    const activeWorkspaceId = useWorkspaceStore((state) => state.activeWorkspaceId);
+    const navigation = useClientNavigation();
+    const activeWorkspaceId = navigation?.workspace_id ?? null;
 
     const thread = treeSnapshot?.threads_by_id[threadId] ?? null;
     const activeThread = thread ?? initialThread ?? null;
@@ -571,8 +573,11 @@ const ThreadScreen = ({
     const timelineIdentityKey = visibleThreadId;
     const visibleTurnId = visibleSnapshot?.projection.in_flight_turn_id ?? null;
 
-    const hasNativeTimelineRows = useTimelineSelector(visibleThreadId, (snapshot) =>
-        Boolean(timelineIndex(snapshot)?.ids.length ?? snapshot?.rows.length),
+    const hasNativeTimelineRows = useTimelineSelector(
+        visibleThreadId,
+        (snapshot) =>
+            snapshot?.thread_id === visibleThreadId &&
+            Boolean(timelineIndex(snapshot)?.ids.length ?? snapshot?.rows.length),
     );
     const voiceOperation =
         composerPublication?.operation?.kind === 'voice' ? composerPublication.operation : null;
@@ -611,17 +616,22 @@ const ThreadScreen = ({
             : null;
     const screenError = error ?? semanticTimelineError;
 
-    const waitingForInitialTimelinePage = Boolean(
-        visibleSnapshot &&
-        !hasNativeTimelineRows &&
-        !isLiveDraftThread &&
-        !threadTimelineBlocksQuery.hasLoadedPage &&
-        threadTimelineBlocksQuery.isLoading &&
-        !screenError,
-    );
-    const showThreadLoader = Boolean(
-        (!visibleSnapshot && waitingForSnapshot) || waitingForInitialTimelinePage,
-    );
+    const content = threadContent({
+        threadId,
+        taskChildThread,
+        navigation,
+        snapshot: visibleSnapshot,
+        hasRows: hasNativeTimelineRows,
+        hasThread: !!activeThread,
+        treeReady: !!treeSnapshot,
+        waitingForPage:
+            !isLiveDraftThread &&
+            !threadTimelineBlocksQuery.hasLoadedPage &&
+            threadTimelineBlocksQuery.isLoading,
+        waitingForSnapshot,
+        error: screenError,
+    });
+    const showThreadLoader = content.kind === 'loading';
     const callBannerInset = useCallBanner() ? CALL_BANNER_HEIGHT : 0;
     const contentTopInset = theme.screenContentPadding('child').paddingTop + callBannerInset;
     const avatarRailTopInset = theme.screenHeaderHeight() + callBannerInset;
@@ -967,17 +977,6 @@ const ThreadScreen = ({
         composerAttachments.length === 0 &&
         composerCapabilities.length === 0 &&
         composerSkillSelections.length === 0,
-    );
-
-    useFocusEffect(
-        useCallback(() => {
-            const release = mobileClientBinding.focusTimeline(visibleThreadId);
-            setFocused(true);
-            return () => {
-                release();
-                setFocused(false);
-            };
-        }, [visibleThreadId]),
     );
 
     useLayoutEffect(() => {
@@ -1530,11 +1529,7 @@ const ThreadScreen = ({
         }, [syncComposerModelSelection]),
     );
 
-    if (!activeThread && !visibleSnapshot && !treeSnapshot) {
-        return <ThreadState loading label={t('loadingThread')} />;
-    }
-
-    if (!activeThread && !visibleSnapshot && !loading) {
+    if (content.kind === 'invalid') {
         return <ThreadState label={t('invalidThread')} />;
     }
 
@@ -1553,14 +1548,14 @@ const ThreadScreen = ({
                             label={t('loadingThread')}
                             color={theme.colors.typography}
                         />
-                    ) : visibleSnapshot ? (
+                    ) : content.kind === 'timeline' ? (
                         <WorkflowDraftScope.Provider value={draftScope}>
                             <ThreadTimeline
                                 ref={timelineRef}
-                                conversation={visibleSnapshot}
+                                conversation={content.conversation}
                                 pioneerAvatar={
                                     (personal || pioneerChild) &&
-                                    treeSnapshot?.workspace_id === visibleSnapshot.workspace_id
+                                    treeSnapshot?.workspace_id === content.conversation.workspace_id
                                         ? treeSnapshot?.pioneer_avatar
                                         : null
                                 }

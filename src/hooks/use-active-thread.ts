@@ -1,5 +1,5 @@
 import { threadOpening, threadOpeningScope } from '@/services/telemetry/thread-opening';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 
@@ -48,7 +48,6 @@ export const useActiveThread = (
     const snapshotQuery = useActiveThreadSnapshotQuery(threadId);
     const snapshot = snapshotQuery.data ?? null;
     const loading = snapshotQuery.isFetching;
-    const error = snapshotQuery.error ? errorMessage(snapshotQuery.error, t('loadFailed')) : null;
 
     const {
         sending,
@@ -111,6 +110,24 @@ export const useActiveThread = (
         })),
     );
 
+    const [failedOpen, setFailedOpen] = useState<{ threadId: string; connectionId: number } | null>(
+        null,
+    );
+    if (
+        failedOpen &&
+        (!active ||
+            failedOpen.threadId !== threadId ||
+            failedOpen.connectionId !== connectionId ||
+            snapshot)
+    ) {
+        setFailedOpen(null);
+    }
+    const error = snapshotQuery.error
+        ? errorMessage(snapshotQuery.error, t('loadFailed'))
+        : failedOpen
+          ? t('loadFailed')
+          : null;
+
     const openingAttemptRef = useRef(openingAttempt);
     useLayoutEffect(() => {
         openingAttemptRef.current = openingAttempt;
@@ -143,47 +160,25 @@ export const useActiveThread = (
         threadRef.current = thread;
     }, [thread]);
 
-    const open = useCallback(
-        async (threadToOpen: Thread) => {
-            const attempt = openingAttemptRef.current;
-            if (active && connected)
-                await openActiveThread({ thread: threadToOpen }).catch(() => {
-                    if (attempt !== null)
-                        threadOpening.observe(attempt, threadOpeningScope(), 'degraded');
-                });
-        },
-        [active, connected],
-    );
-    const openById = useCallback(
-        async (id: string) => {
-            const attempt = openingAttemptRef.current;
-            if (active && connected)
-                await openActiveThreadById({ thread_id: id }).catch(() => {
-                    if (attempt !== null)
-                        threadOpening.observe(attempt, threadOpeningScope(), 'degraded');
-                });
-        },
-        [active, connected],
-    );
-
     const refresh = useCallback(async () => {
-        if (!active) {
-            return;
-        }
-
+        if (!active || !threadId || !connected || connectionId === null) return;
+        const request = { threadId, connectionId };
+        openedConnectionRef.current = request;
+        const attempt = openingAttemptRef.current;
         const threadToOpen = threadRef.current;
-
-        if (!threadId) {
-            return;
+        try {
+            if (threadToOpen?.id === threadId) {
+                await openActiveThread({ thread: threadToOpen });
+            } else {
+                await openActiveThreadById({ thread_id: threadId });
+            }
+        } catch {
+            if (attempt !== null) threadOpening.observe(attempt, threadOpeningScope(), 'degraded');
+            if (openedConnectionRef.current === request && !threadSnapshot(threadId)) {
+                setFailedOpen(request);
+            }
         }
-
-        if (threadToOpen && threadToOpen.id === threadId) {
-            await open(threadToOpen);
-            return;
-        }
-
-        await openById(threadId);
-    }, [active, open, openById, threadId]);
+    }, [active, connected, connectionId, threadId]);
 
     useLayoutEffect(() => {
         if (!active) {
@@ -223,7 +218,6 @@ export const useActiveThread = (
                 });
             return;
         }
-        openedConnectionRef.current = { threadId, connectionId };
         void refresh();
     }, [active, connected, connectionId, refresh, threadId]);
 
