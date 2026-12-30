@@ -59,7 +59,11 @@ jest.mock('@/client/composer-model-picker', () => ({
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock('@/components/overlays/menu', () => ({ Menu: () => null }));
 jest.mock('@/components/buttons/inbox', () => ({ InboxButton: () => null }));
-jest.mock('@/screens/home/hooks', () => ({ useHomeTab: () => ({ name: 'index' }) }));
+jest.mock('@/components/feedback/spinner', () => () => null);
+jest.mock('@/stores/gateway', () => ({
+    useGatewayStore: (selector: (state: unknown) => unknown) =>
+        selector({ registry: { remotes: [], active_gateway_id: null }, connectionState: 'Idle' }),
+}));
 jest.mock('@/components/buttons/back', () => ({ BackButton: () => null }));
 jest.mock('@/components/primitives/keyboard', () => ({
     KeyboardAvoidingView: 'KeyboardAvoidingView',
@@ -192,6 +196,19 @@ test.each([
     expect(currentPath()).toBe('/');
 });
 
+test('Home leaves the native title empty before pairing a Gateway', () => {
+    const home = nativeNodes('RNSScreenStackHeaderConfig').find((node) => !node.props.hidden);
+    expect(
+        nativeNodes('RNSScreenStackHeaderSubview').filter((node) => node.props.type === 'right'),
+    ).toHaveLength(0);
+    expect(home?.props).toMatchObject({
+        title: '',
+        translucent: true,
+        hideShadow: true,
+        largeTitleHideShadow: true,
+    });
+});
+
 test('the editor uses the native header with a right close button, except during required activation', async () => {
     await act(async () => router.push('/editor'));
     const expectEditorHeader = (title: string) => {
@@ -208,7 +225,7 @@ test('the editor uses the native header with a right close button, except during
         expect(inner.props).toMatchObject({
             hidden: false,
             title,
-            titleFontSize: 18,
+            titleFontSize: 17,
             titleFontWeight: 'bold',
             titleColor: '#fff',
             hideBackButton: true,

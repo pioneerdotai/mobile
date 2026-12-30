@@ -1,4 +1,6 @@
 import React from 'react';
+import { Platform } from 'react-native';
+import { ScrollView } from '@/components/primitives/scrollview';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import renderer, { act, type ReactTestRenderer } from 'react-test-renderer';
 
@@ -48,7 +50,7 @@ jest.mock('react-native-unistyles', () => ({
             gatewayCreateContent: {},
             gatewayCreateDescription: {},
             gatewayCreateMessage: {},
-            gatewayCreateOverlay: {},
+            gatewaySetup: {},
             gatewayCreateTitle: {},
             headerContent: {},
             header: {},
@@ -148,24 +150,23 @@ describe('ThreadTree', () => {
         mockAgentsDocSummary = null;
     });
 
-    it('renders an empty thread list without an active gateway or workspace', async () => {
+    it('shows setup under a soft header before the first gateway is paired', async () => {
         let tree: ReactTestRenderer | null = null;
 
         await act(async () => {
             tree = renderer.create(<ThreadTree />);
         });
 
-        expect(tree!.root.findByType(mockThreadTreeList).props).toMatchObject({
-            emptyLabel: 'emptyLevelTitle',
-            runningTaskThreadIds: [],
-            runningTaskFolderIds: [],
-            folders: [],
-            header: null,
-            hideEmptyState: true,
-            threads: [],
-            loading: false,
-            showAgentsDoc: false,
-        });
+        expect(tree!.root.findAllByType(mockThreadTreeList)).toHaveLength(0);
+        const scroll = tree!.root.findByType(ScrollView);
+        const markers = tree!.root.findAll((node) => String(node.type) === 'RNSScrollViewMarker');
+        if (Platform.OS === 'ios') {
+            expect(markers).toHaveLength(1);
+            expect(markers[0].props.topScrollEdgeEffect).toBe('soft');
+            expect(markers[0].findByType(ScrollView)).toBe(scroll);
+        } else {
+            expect(markers).toHaveLength(0);
+        }
 
         const createButton = tree!.root.findByType(mockCreateButton);
         expect(createButton.props.accessibilityLabel).toBe('noGatewayAction');
@@ -298,14 +299,7 @@ describe('ThreadTree', () => {
             tree = renderer.create(<ThreadTree />);
         });
 
-        expect(tree!.root.findByType(mockThreadTreeList).props).toMatchObject({
-            folders: [],
-            header: null,
-            hideEmptyState: true,
-            threads: [],
-            loading: false,
-            showAgentsDoc: false,
-        });
+        expect(tree!.root.findAllByType(mockThreadTreeList)).toHaveLength(0);
 
         const messages = tree!.root.findAllByType(mockText).map((node) => node.props.children);
         expect(messages).toEqual([

@@ -32,6 +32,13 @@ const useHomeTab = () => {
     const activeGateway =
         registry.remotes?.find((remote) => remote.id === registry.active_gateway_id) ?? null;
 
+    if (!activeGateway) {
+        return {
+            name: 'index',
+            options: { ...rightHeaderButton(null), headerTitle: '' },
+        };
+    }
+
     const statusLabel =
         connectionState === 'Idle'
             ? t('sessionIdle')
@@ -55,10 +62,6 @@ const useHomeTab = () => {
     };
 
     const gateway = () => {
-        if (!activeGateway) {
-            return null;
-        }
-
         return (
             <Pressable onPress={showGatewaySwitcher} style={{ maxWidth: '100%' }}>
                 <VStack style={styles.container}>

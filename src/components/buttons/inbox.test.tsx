@@ -6,6 +6,7 @@ const mockPush = jest.fn();
 let mockPath = '/';
 let mockCount = 125;
 let mockEnabled = true;
+let mockActiveGatewayId: string | null = 'remote';
 const mockBase = (props: any) => React.createElement('HeaderButton', props);
 const mockLabel = (props: any) => React.createElement('Label', props);
 jest.mock('./base-icon-button', () => ({ BaseIconButton: mockBase }));
@@ -25,7 +26,7 @@ jest.mock('react-i18next', () => ({
     }),
 }));
 jest.mock('react-native-unistyles', () => ({
-    StyleSheet: { create: () => ({}) },
+    StyleSheet: { create: () => ({ statusDot: () => ({}) }) },
     useUnistyles: () => ({
         theme: {
             space: (units: number) => units * 4,
@@ -35,7 +36,14 @@ jest.mock('react-native-unistyles', () => ({
 }));
 jest.mock('@/hooks/use-screen', () => ({ useScreen: () => ({ options: {} }) }));
 jest.mock('@/stores/gateway', () => ({
-    useGatewayStore: (selector: any) => selector({ connectionState: 'Idle', registry: {} }),
+    useGatewayStore: (selector: any) =>
+        selector({
+            connectionState: 'Connected',
+            registry: {
+                active_gateway_id: mockActiveGatewayId,
+                remotes: [{ id: 'remote', name: 'Gateway' }],
+            },
+        }),
 }));
 const { useHomeTab } =
     jest.requireActual<typeof import('@/screens/home/hooks')>('@/screens/home/hooks');
@@ -46,6 +54,32 @@ const { InboxButton } = jest.requireActual<typeof import('./inbox')>('./inbox');
 
 // Exercises both header owners with the shared server count, including nested folders.
 describe('thread list inbox headers', () => {
+    it('shows the Gateway name and inbox button when a Gateway becomes active', () => {
+        const Header = () => {
+            const { headerTitle, headerRight } = useHomeTab().options;
+            return (
+                <>
+                    {typeof headerTitle === 'function' ? headerTitle() : headerTitle}
+                    {headerRight()}
+                </>
+            );
+        };
+        mockEnabled = true;
+        mockActiveGatewayId = null;
+        let tree: ReactTestRenderer;
+        act(() => {
+            tree = create(<Header />);
+        });
+        expect(tree!.toJSON()).toBeNull();
+        mockActiveGatewayId = 'remote';
+        act(() => tree!.update(<Header />));
+        expect(tree!.root.findAllByType(mockLabel).map((node) => node.props.children)).toContain(
+            'Gateway',
+        );
+        expect(tree!.root.findAllByType(mockBase)).toHaveLength(1);
+        act(() => tree!.unmount());
+    });
+
     it.each(['/', '/threads/folder', '/threads/nested-folder'])(
         'opens from %s without depending on loaded rows',
         (path) => {

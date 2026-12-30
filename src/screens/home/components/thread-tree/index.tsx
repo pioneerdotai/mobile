@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { Platform } from 'react-native';
+import { ScrollViewMarker } from 'react-native-screens/experimental';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -10,11 +12,13 @@ import { useAuthenticatedAvatar } from '@/client/avatars';
 import { Button } from '@/components/buttons/base';
 import { CreateButton } from '@/components/buttons/create';
 import { Box } from '@/components/primitives/box';
+import { ScrollView } from '@/components/primitives/scrollview';
 import { Text } from '@/components/primitives/text';
 import { VStack } from '@/components/primitives/vstack';
 import { ThreadTreeList, type FlatThreadSection } from '@/components/thread-tree/thread-tree-list';
 import { useAdministrationCapabilities } from '@/hooks/use-administration-capabilities';
 import { useEditor } from '@/hooks/use-editor';
+import { screenScrollEdgeEffects } from '@/hooks/use-screen';
 import { useThreadTreeLevel } from '@/hooks/use-thread-tree';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { beginThreadOpening } from '@/services/telemetry/thread-opening';
@@ -166,6 +170,55 @@ const ThreadTree = () => {
         navigate({ type: 'gateway__create' });
     };
 
+    if (showGatewayAction) {
+        const setup = (
+            <ScrollView
+                style={styles.container}
+                contentContainerStyle={styles.gatewaySetup}
+                alwaysBounceVertical={false}
+            >
+                <VStack style={styles.gatewayCreateContent}>
+                    <VStack style={styles.gatewayCreateMessage}>
+                        {terminalReason ? (
+                            <Text style={styles.gatewayCreateTitle}>
+                                {t(`terminal.${terminalReason}.title`, { ns: 'gateway' })}
+                            </Text>
+                        ) : null}
+                        <Text style={styles.gatewayCreateDescription}>
+                            {terminalReason
+                                ? t(`terminal.${terminalReason}.description`, {
+                                      ns: 'gateway',
+                                  })
+                                : t('noGatewayDescription')}
+                        </Text>
+                    </VStack>
+                    {!hasActiveGateway && hasSavedGateway ? (
+                        <Button
+                            type="link"
+                            title={t('manageButton', { ns: 'gateway' })}
+                            onPress={() => setGatewaySwitcherOpen(true)}
+                        />
+                    ) : null}
+                    <CreateButton
+                        accessibilityLabel={
+                            terminalReason
+                                ? t('terminal.activateAction', { ns: 'gateway' })
+                                : t('noGatewayAction')
+                        }
+                        onPressHandler={openGatewayEditor}
+                    />
+                </VStack>
+            </ScrollView>
+        );
+        return Platform.OS === 'ios' ? (
+            <ScrollViewMarker style={styles.container} scrollEdgeEffects={screenScrollEdgeEffects}>
+                {setup}
+            </ScrollViewMarker>
+        ) : (
+            setup
+        );
+    }
+
     return (
         <Box style={styles.container}>
             <ThreadTreeList
@@ -202,41 +255,6 @@ const ThreadTree = () => {
                 unreadByThreadId={canBrowseThreads ? unreadByThreadId : {}}
                 untitledLabel={t('untitled')}
             />
-            {showGatewayAction ? (
-                <Box pointerEvents="box-none" style={styles.gatewayCreateOverlay}>
-                    <VStack style={styles.gatewayCreateContent}>
-                        <VStack style={styles.gatewayCreateMessage}>
-                            {terminalReason ? (
-                                <Text style={styles.gatewayCreateTitle}>
-                                    {t(`terminal.${terminalReason}.title`, { ns: 'gateway' })}
-                                </Text>
-                            ) : null}
-                            <Text style={styles.gatewayCreateDescription}>
-                                {terminalReason
-                                    ? t(`terminal.${terminalReason}.description`, {
-                                          ns: 'gateway',
-                                      })
-                                    : t('noGatewayDescription')}
-                            </Text>
-                        </VStack>
-                        {!hasActiveGateway && hasSavedGateway ? (
-                            <Button
-                                type="link"
-                                title={t('manageButton', { ns: 'gateway' })}
-                                onPress={() => setGatewaySwitcherOpen(true)}
-                            />
-                        ) : null}
-                        <CreateButton
-                            accessibilityLabel={
-                                terminalReason
-                                    ? t('terminal.activateAction', { ns: 'gateway' })
-                                    : t('noGatewayAction')
-                            }
-                            onPressHandler={openGatewayEditor}
-                        />
-                    </VStack>
-                </Box>
-            ) : null}
         </Box>
     );
 };
@@ -249,9 +267,9 @@ const styles = StyleSheet.create((theme, rt) => ({
     list: {
         flex: 1,
     },
-    gatewayCreateOverlay: {
-        position: 'absolute',
-        inset: 0,
+    gatewaySetup: {
+        flexGrow: 1,
+        ...theme.screenContentPadding('root'),
         alignItems: 'center',
         justifyContent: 'center',
     },
