@@ -450,6 +450,9 @@
         "unavailable": "Настройки доступа к треду недоступны.",
         "actionFailed": "Изменение не применено. Будет загружено актуальное состояние."
     },
+    "modelSelectorSearchServiceTiers": "Поиск режимов обслуживания",
+    "modelSelectorSearchContextWindows": "Поиск по размеру окна",
+    "modelSelectorContextAutoShort": "Авто",
     "modelSelectorServiceLabel": "Режим обслуживания",
     "modelSelectorServiceStandard": "Стандартный",
     "modelSelectorServiceInvalid": "Сохранённый режим недоступен. Выберите стандартный или другой режим.",

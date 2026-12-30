@@ -160,17 +160,18 @@ export function SelectorList<T>({
     );
 }
 
-type SelectorOption<Id extends string | null> = {
+type OptionId = string | number | null;
+
+type SelectorOption<Id extends OptionId> = {
     id: Id;
     label: string;
     detail?: string;
     disabled?: boolean;
 };
 
-const optionKeyExtractor = ({ id }: SelectorOption<string | null>) =>
-    id === null ? 'local' : 'id:' + id;
+const optionKeyExtractor = ({ id }: SelectorOption<OptionId>) => `${typeof id}:${id}`;
 
-export function SearchableOptionList<Id extends string | null = string>({
+export function SearchableOptionList<Id extends OptionId = string>({
     options,
     selected,
     onSelect,
@@ -243,19 +244,6 @@ export const SelectorOptionRow = ({
             {selected ? <Box style={styles.checkContainer} /> : null}
         </HStack>
     </Pressable>
-);
-
-export const SelectorRadioContent = ({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) => (
-    <HStack style={styles.listRow}>
-        <Text style={styles.listRowTitle}>{label}</Text>
-        {children}
-    </HStack>
 );
 
 const styles = StyleSheet.create((theme, rt) => ({

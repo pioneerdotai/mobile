@@ -444,6 +444,9 @@
         "unavailable": "थ्रेड एक्सेस उपलब्ध नहीं है।",
         "actionFailed": "बदलाव लागू नहीं हुआ। नवीनतम स्थिति लोड की जाएगी।"
     },
+    "modelSelectorSearchServiceTiers": "सेवा स्तर खोजें",
+    "modelSelectorSearchContextWindows": "संदर्भ विंडो खोजें",
+    "modelSelectorContextAutoShort": "ऑटो",
     "modelSelectorServiceLabel": "सेवा स्तर",
     "modelSelectorServiceStandard": "मानक",
     "modelSelectorServiceInvalid": "सहेजा गया सेवा स्तर उपलब्ध नहीं है। मानक या दूसरा मोड चुनें।",

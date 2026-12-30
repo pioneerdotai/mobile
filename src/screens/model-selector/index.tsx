@@ -1,18 +1,15 @@
 import { useCallback, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Check as CheckIcon } from 'lucide-react-native';
 
 import type { ProviderModelInfo, ReasoningEffortRow } from '@/client';
-import { Pressable } from '@/components/primitives/pressable';
-import { Text } from '@/components/primitives/text';
 import {
     ScreenScroll,
     SearchableOptionList,
     SelectorCard,
     SelectorList,
     SelectorOptionRow,
-    SelectorRadioContent,
+    SelectorError,
     SelectorRow,
     SelectorSeparator,
 } from '@/components/thread/composer/selector';
@@ -65,7 +62,7 @@ const reasoningEffortOptionFromRow = (row: ReasoningEffortRow): ReasoningEffortO
 });
 
 export const ModelSelectorHomeScreen = () => {
-    const { t } = useTranslation('threads');
+    const { t, i18n } = useTranslation('threads');
 
     const input = useComposerModelPicker();
     const selectedProviderReady = input?.selected_provider_ready ?? false;
@@ -80,6 +77,13 @@ export const ModelSelectorHomeScreen = () => {
         input?.selector.models.find((row) => row.id === presentedModel)?.name ?? presentedModel;
     const selectedModelDisplayNameLoading = input?.models_request.state.kind === 'loading';
     const defaultComposerSelectionLoading = !input;
+    const service = input?.service_rows?.find((row) => row.selected);
+    const context = input?.context_rows?.find((row) => row.selected);
+    const showService = Boolean(input?.service_rows?.length);
+    const showContext = Boolean(input?.context_rows?.length);
+    const serviceInvalid =
+        showService && input?.selected_service_mode != null && !service?.available;
+    const contextInvalid = showContext && input?.selected_context_window != null && !context;
     const reasoningRows = input?.reasoning_rows ?? [];
     const selectedReasoningEffortRow = reasoningRows.find((row) => row.selected) ?? null;
     const selectedReasoningEffortLabel =
@@ -113,76 +117,40 @@ export const ModelSelectorHomeScreen = () => {
                     selected={Boolean(presentedModel)}
                     onPress={() => router.push({ pathname: '/model-selector/model' })}
                 />
-                {(input?.service_rows?.length ?? 0) > 0 ? (
+                {showService ? (
                     <>
                         <SelectorSeparator />
-                        <Text>{t('modelSelectorServiceLabel')}</Text>
-                        {input?.selected_service_mode != null &&
-                        !input.service_rows?.some((row) => row.selected && row.available) ? (
-                            <Text>{t('modelSelectorServiceInvalid')}</Text>
-                        ) : null}
-                        {input?.service_rows?.map((row) => (
-                            <Pressable
-                                key={row.id}
-                                accessibilityRole="radio"
-                                accessibilityState={{
-                                    checked: row.selected,
-                                    disabled: !row.available,
-                                }}
-                                disabled={!row.available}
-                                onPress={() =>
-                                    dispatchComposerModelPicker({
-                                        kind: 'select_service_mode',
-                                        identity: input.identity,
-                                        id: row.id,
-                                    })
-                                }
-                            >
-                                <SelectorRadioContent
-                                    label={
-                                        row.id === 'standard'
-                                            ? t('modelSelectorServiceStandard')
-                                            : row.label
-                                    }
-                                >
-                                    {row.selected ? <CheckIcon /> : null}
-                                </SelectorRadioContent>
-                            </Pressable>
-                        ))}
+                        <SelectorRow
+                            label={t('modelSelectorServiceLabel')}
+                            value={
+                                service?.id === 'standard'
+                                    ? t('modelSelectorServiceStandard')
+                                    : (service?.label ?? '—')
+                            }
+                            selected={Boolean(service?.available)}
+                            onPress={() =>
+                                router.push({ pathname: '/model-selector/service-tier' })
+                            }
+                        />
                     </>
                 ) : null}
-                {(input?.context_rows?.length ?? 0) > 0 ? (
+                {showContext ? (
                     <>
                         <SelectorSeparator />
-                        <Text>{t('modelSelectorContextLabel')}</Text>
-                        {input?.selected_context_window != null &&
-                        !input.context_rows?.some((row) => row.selected) ? (
-                            <Text>{t('modelSelectorContextInvalid')}</Text>
-                        ) : null}
-                        {input?.context_rows?.map((row) => (
-                            <Pressable
-                                key={row.window == null ? 'auto' : String(row.window)}
-                                accessibilityRole="radio"
-                                accessibilityState={{ checked: row.selected }}
-                                onPress={() =>
-                                    dispatchComposerModelPicker({
-                                        kind: 'select_context_window',
-                                        identity: input.identity,
-                                        window: row.window ?? null,
-                                    })
-                                }
-                            >
-                                <SelectorRadioContent
-                                    label={
-                                        row.window == null
-                                            ? t('modelSelectorContextAuto', { tokens: row.tokens })
-                                            : t('modelSelectorContextUpTo', { tokens: row.tokens })
-                                    }
-                                >
-                                    {row.selected ? <CheckIcon /> : null}
-                                </SelectorRadioContent>
-                            </Pressable>
-                        ))}
+                        <SelectorRow
+                            label={t('modelSelectorContextLabel')}
+                            value={
+                                !context
+                                    ? '—'
+                                    : context.window == null
+                                      ? t('modelSelectorContextAutoShort')
+                                      : context.tokens.toLocaleString(i18n.language)
+                            }
+                            selected={Boolean(context)}
+                            onPress={() =>
+                                router.push({ pathname: '/model-selector/context-window' })
+                            }
+                        />
                     </>
                 ) : null}
                 {showReasoningEffortRow ? (
@@ -197,6 +165,12 @@ export const ModelSelectorHomeScreen = () => {
                     </>
                 ) : null}
             </SelectorCard>
+            {serviceInvalid ? (
+                <SelectorError>{t('modelSelectorServiceInvalid')}</SelectorError>
+            ) : null}
+            {contextInvalid ? (
+                <SelectorError>{t('modelSelectorContextInvalid')}</SelectorError>
+            ) : null}
         </ScreenScroll>
     );
 };
@@ -320,6 +294,79 @@ export const ModelSelectorModelScreen = () => {
                 placeholder: t('modelSelectorSearchModels'),
                 onChangeText: setQuery,
             }}
+        />
+    );
+};
+
+export const ModelSelectorServiceTierScreen = () => {
+    const { t } = useTranslation('threads');
+    const input = useComposerModelPicker();
+    const rows = input?.service_rows ?? [];
+
+    return (
+        <SearchableOptionList
+            options={rows.map((row) => ({
+                id: row.id,
+                label: row.id === 'standard' ? t('modelSelectorServiceStandard') : row.label,
+                disabled: !row.available,
+            }))}
+            selected={rows.find((row) => row.selected)?.id}
+            onSelect={(id) => {
+                if (!input) return;
+                dispatchComposerModelPicker({
+                    kind: 'select_service_mode',
+                    identity: input.identity,
+                    id,
+                });
+                goBackToModelSelector();
+            }}
+            placeholder={t('modelSelectorSearchServiceTiers')}
+            emptyLabel={t('timelineNoSearchResults')}
+            loading={!input || input.models_request.state.kind === 'loading'}
+            loadingLabel={t('modelSelectorLoadingModels')}
+            error={
+                input?.models_request.state.kind === 'failed'
+                    ? t('modelSelectorModelsFailed')
+                    : null
+            }
+        />
+    );
+};
+
+export const ModelSelectorContextWindowScreen = () => {
+    const { t } = useTranslation('threads');
+    const input = useComposerModelPicker();
+    const rows = input?.context_rows ?? [];
+    const selected = rows.find((row) => row.selected);
+
+    return (
+        <SearchableOptionList
+            options={rows.map((row) => ({
+                id: row.window ?? null,
+                label:
+                    row.window == null
+                        ? t('modelSelectorContextAuto', { tokens: row.tokens })
+                        : t('modelSelectorContextUpTo', { tokens: row.tokens }),
+            }))}
+            selected={selected ? (selected.window ?? null) : undefined}
+            onSelect={(window) => {
+                if (!input) return;
+                dispatchComposerModelPicker({
+                    kind: 'select_context_window',
+                    identity: input.identity,
+                    window,
+                });
+                goBackToModelSelector();
+            }}
+            placeholder={t('modelSelectorSearchContextWindows')}
+            emptyLabel={t('timelineNoSearchResults')}
+            loading={!input || input.models_request.state.kind === 'loading'}
+            loadingLabel={t('modelSelectorLoadingModels')}
+            error={
+                input?.models_request.state.kind === 'failed'
+                    ? t('modelSelectorModelsFailed')
+                    : null
+            }
         />
     );
 };

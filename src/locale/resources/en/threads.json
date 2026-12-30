@@ -450,6 +450,9 @@
         "unavailable": "Thread access is unavailable.",
         "actionFailed": "The change could not be applied. The latest state will be loaded."
     },
+    "modelSelectorSearchServiceTiers": "Search service tiers",
+    "modelSelectorSearchContextWindows": "Search context windows",
+    "modelSelectorContextAutoShort": "Auto",
     "modelSelectorServiceLabel": "Service tier",
     "modelSelectorServiceStandard": "Standard",
     "modelSelectorServiceInvalid": "Saved service tier is unavailable. Choose Standard or reselect a mode.",

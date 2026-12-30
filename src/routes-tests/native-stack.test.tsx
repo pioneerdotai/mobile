@@ -243,12 +243,19 @@ test('inbox retains its own thread and member history', async () => {
     expect(currentPath()).toBe('/inbox');
 });
 
-test('the model selector opens from below and pushes providers inside its own stack', async () => {
+test.each([
+    '/model-selector/provider',
+    '/model-selector/model',
+    '/model-selector/service-tier',
+    '/model-selector/context-window',
+    '/model-selector/reasoning-effort',
+] as const)('pushes %s inside the model selector stack', async (path) => {
     await act(async () => router.push('/model-selector'));
     const selector = animations();
     expect(selector).toContain('slide_from_bottom');
-    await act(async () => router.push('/model-selector/provider'));
+    await act(async () => router.push(path));
     expect(animations()).toEqual([...selector, 'slide_from_right']);
+    expect(currentPath()).toBe(path);
     await act(async () => router.back());
     expect(currentPath()).toBe('/model-selector');
 });

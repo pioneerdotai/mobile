@@ -15,6 +15,14 @@ export default function ModelSelectorStackLayout() {
                 />
                 <Stack.Screen name="model" options={{ title: t('modelSelectorModelTitle') }} />
                 <Stack.Screen
+                    name="service-tier"
+                    options={{ title: t('modelSelectorServiceLabel') }}
+                />
+                <Stack.Screen
+                    name="context-window"
+                    options={{ title: t('modelSelectorContextLabel') }}
+                />
+                <Stack.Screen
                     name="reasoning-effort"
                     options={{ title: t('modelSelectorReasoningTitle') }}
                 />

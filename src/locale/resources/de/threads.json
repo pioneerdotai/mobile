@@ -444,6 +444,9 @@
         "unavailable": "Der Thread-Zugriff ist nicht verfügbar.",
         "actionFailed": "Die Änderung konnte nicht angewendet werden. Der aktuelle Zustand wird geladen."
     },
+    "modelSelectorSearchServiceTiers": "Servicestufen suchen",
+    "modelSelectorSearchContextWindows": "Kontextfenster suchen",
+    "modelSelectorContextAutoShort": "Automatisch",
     "modelSelectorServiceLabel": "Servicestufe",
     "modelSelectorServiceStandard": "Standard",
     "modelSelectorServiceInvalid": "Die gespeicherte Servicestufe ist nicht verfügbar. Wählen Sie Standard oder einen anderen Modus.",
