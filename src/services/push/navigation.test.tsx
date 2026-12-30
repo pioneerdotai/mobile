@@ -205,6 +205,16 @@ describe('push navigation across asynchronous transitions', () => {
         expect(mockAlert).not.toHaveBeenCalled();
         expect(mockFinish).toHaveBeenCalledWith(mockIntent);
     });
+    it('discards a test tap for a removed subscription without opening settings', async () => {
+        mockIntent.kind = 'test';
+        mockIntent.subscriptionId = 'removed';
+        await act(async () => {
+            tree = create(<Controller />);
+        });
+        expect(mockNavigate).not.toHaveBeenCalled();
+        expect(mockAlert).not.toHaveBeenCalled();
+        expect(mockFinish).toHaveBeenCalledWith(mockIntent);
+    });
     it('finishes a test tap only once the notifications screen is active', async () => {
         mockIntent.kind = 'test';
         await act(async () => {

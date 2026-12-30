@@ -14,6 +14,7 @@ export type Installation = {
     generation: number;
     address?: string;
     pending?: Attempt;
+    // Legacy device-only test subscription, removed on the next sync.
     test?: { subscriptionId: string; sendToken: string };
 };
 type Ports = {
@@ -193,12 +194,30 @@ export class PushRegistration {
         });
     }
 
+    private async removeLegacyTest(state: Installation) {
+        if (!state.test) return;
+        try {
+            await this.ports.call(
+                state.key,
+                'subscriptions/' + state.test.subscriptionId,
+                undefined,
+                'DELETE',
+            );
+        } catch (error) {
+            // Retry transient failures on the next sync without blocking real Gateway bindings.
+            if (!(error instanceof PushError && [403, 404, 410].includes(error.status))) return;
+        }
+        delete state.test;
+        await this.ports.save(state);
+    }
+
     sync(enabled: boolean, locale: string, address?: string): Promise<RegistrationStatus> {
         return this.run<RegistrationStatus>(async () => {
             const { call, save, read, projectId, platform } = this.ports;
             let state = await read();
             let device: Device | undefined;
             if (state) {
+                await this.removeLegacyTest(state);
                 try {
                     device = await call<Device>(state.key, 'devices/me');
                     // verify may have succeeded just before the connection was lost.
@@ -271,39 +290,15 @@ export class PushRegistration {
     }
 
     // Owned only by this installation. Gateway subscriptions are separate.
-    sendTest(subscriptionId?: string) {
+    sendTest(subscriptionId: string) {
         return this.run(async () => {
             const state = await this.ports.read();
             if (!state?.generation || state.pending) throw new Error('Device is not verified');
-            if (subscriptionId) {
-                const reply = await this.ports.call<{ result: string }>(state.key, 'tests', {
-                    subscriptionId,
-                    eventId: uuid(),
-                });
-                if (reply.result !== 'queued') throw new Error('Test suppressed');
-                return;
-            }
-            if (!state.test) {
-                state.test = { subscriptionId: uuid(), sendToken: token() };
-                await this.ports.save(state);
-            }
-            const { call } = this.ports;
-            try {
-                await call(state.key, 'subscriptions', state.test);
-                const device = await call<Device>(state.key, 'devices/me');
-                await this.accept(state, device);
-                const response = await call<{ result: string }>(state.key, 'tests', {
-                    subscriptionId: state.test.subscriptionId,
-                    eventId: uuid(),
-                });
-                if (response.result !== 'queued') throw new Error('Test suppressed');
-            } catch (error) {
-                if (error instanceof PushError && [404, 410].includes(error.status)) {
-                    delete state.test;
-                    await this.ports.save(state);
-                }
-                throw error;
-            }
+            const reply = await this.ports.call<{ result: string }>(state.key, 'tests', {
+                subscriptionId,
+                eventId: uuid(),
+            });
+            if (reply.result !== 'queued') throw new Error('Test suppressed');
         });
     }
 }

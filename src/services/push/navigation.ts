@@ -154,13 +154,7 @@ async function taskThread(
     throw unavailable;
 }
 
-async function openEvent(
-    intent: OpenIntent,
-    check: Guard,
-    previous: { from?: string; to?: string },
-) {
-    const { subscriptionId, eventId } = intent;
-    const params = { subscriptionId, eventId };
+async function savedDestination(subscriptionId: string, check: Guard) {
     await waitFor(check, () =>
         gateway().bootstrapped && !gateway().busy && AppState.currentState === 'active'
             ? true
@@ -172,6 +166,18 @@ async function openEvent(
     const selected = gateway().registry.active_gateway_id;
     const endpoint = linkedEndpoint(link, selected, endpoints());
     if (!endpoint) throw removed;
+    return { selected, endpoint };
+}
+
+async function openEvent(
+    intent: OpenIntent,
+    check: Guard,
+    previous: { from?: string; to?: string },
+) {
+    const { subscriptionId, eventId } = intent;
+    const params = { subscriptionId, eventId };
+    const { selected, endpoint } = await savedDestination(subscriptionId, check);
+    check();
     if (selected !== endpoint) {
         previous.from ??= selected ?? undefined;
         previous.to = endpoint;
@@ -376,7 +382,7 @@ export function usePushNavigation() {
             try {
                 check();
                 if (intent.kind === 'test') {
-                    await waitFor(check, () => (AppState.currentState === 'active' ? true : null));
+                    await savedDestination(intent.subscriptionId, check);
                     check();
                     if (gateway().sessionTerminalReason) throw unavailable;
                     if (screen.current.path !== '/settings/notifications')

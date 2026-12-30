@@ -94,6 +94,9 @@ const styles = StyleSheet.create((theme, rt) => ({
 const SettingsScreen = () => {
     const { t } = useTranslation('settings');
     const { theme } = useUnistyles();
+    const hasGateways = useGatewayStore(
+        ({ registry }) => !!registry.local || !!registry.remotes?.length,
+    );
     const canManageDevices = useGatewayStore(
         (gatewayState) =>
             gatewayState.sessionTerminalReason === null &&
@@ -119,12 +122,14 @@ const SettingsScreen = () => {
             title: t('theme.eyebrow'),
             onPress: () => router.navigate({ pathname: '/settings/theme' }),
         },
-        {
+    ];
+    if (hasGateways) {
+        settings.push({
             icon: Bell,
             title: t('notifications.title'),
             onPress: () => router.navigate({ pathname: '/settings/notifications' }),
-        },
-    ];
+        });
+    }
     const memberSettings = [
         ...(capabilities.data?.can_view_member_directory
             ? [
@@ -286,7 +291,7 @@ const SettingsScreen = () => {
                 </VStack>
             ) : null}
             <VStack style={styles.fieldContainer}>
-                <Label>{t('title')}</Label>
+                {hasGateways ? <Label>{t('title')}</Label> : null}
                 <VStack style={styles.settingsContainer}>
                     <VStack style={styles.settingsWrapper}>
                         {settings.map((setting, index) => (

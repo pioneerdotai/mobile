@@ -8,6 +8,7 @@ const mockPressable = (props: Record<string, unknown>) =>
     mockReact.createElement('Pressable', props, props.children as React.ReactNode);
 const mockText = (props: Record<string, unknown>) =>
     mockReact.createElement('Text', props, props.children as React.ReactNode);
+let mockHasGateways = true;
 let mockTerminalReason: 'session_revoked' | null = null;
 let mockCanViewInvitations = false;
 let mockCanViewMembers = false;
@@ -127,8 +128,8 @@ jest.mock('@/stores/gateway', () => ({
     useGatewayStore: (selector: (state: Record<string, unknown>) => unknown) =>
         selector({
             registry: {
-                active_gateway_id: 'gateway-1',
-                remotes: [{ id: 'gateway-1' }],
+                active_gateway_id: mockHasGateways ? 'gateway-1' : null,
+                remotes: mockHasGateways ? [{ id: 'gateway-1' }] : [],
             },
             sessionTerminalReason: mockTerminalReason,
         }),
@@ -150,12 +151,35 @@ const pressableWithLabel = (tree: ReactTestRenderer, label: string) =>
 describe('SettingsScreen', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        mockHasGateways = true;
         mockTerminalReason = null;
         mockCanViewInvitations = false;
         mockCanViewMembers = false;
         mockManageGateway = false;
         mockCapabilitiesLoaded = true;
         mockCurrentPrincipal = null;
+    });
+
+    it('shows the local settings without a section title until the first Gateway is added', async () => {
+        mockHasGateways = false;
+        let tree: ReactTestRenderer;
+        await act(async () => {
+            tree = renderer.create(<SettingsScreen />);
+        });
+        expect(renderedLabels(tree!)).toEqual(['language.eyebrow', 'theme.eyebrow']);
+
+        mockHasGateways = true;
+        await act(async () => {
+            tree!.update(<SettingsScreen />);
+        });
+        expect(renderedLabels(tree!)).toContain('title');
+        expect(renderedLabels(tree!)).toContain('notifications.title');
+
+        mockHasGateways = false;
+        await act(async () => {
+            tree!.update(<SettingsScreen />);
+        });
+        expect(renderedLabels(tree!)).toEqual(['language.eyebrow', 'theme.eyebrow']);
     });
 
     it('keeps verified account identity visible while capabilities are unavailable', async () => {

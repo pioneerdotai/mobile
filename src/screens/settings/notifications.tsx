@@ -1,3 +1,4 @@
+import { Redirect } from 'expo-router';
 import { CircleAlert, CircleCheck, Clock, RotateCw, type LucideIcon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -82,6 +83,7 @@ function DeviceStatus({
     const { theme } = useUnistyles();
     const [test, setTest] = useState<'sending' | 'sent' | 'failed' | null>(null);
     const tryTest = async () => {
+        if (!endpoint || !available) return;
         setTest('sending');
         try {
             await sendTest(endpoint);
@@ -207,8 +209,11 @@ export default function NotificationSettings() {
         notices,
         failedSubscriptions,
     } = usePushStore();
-    const registry = useGatewayStore((s) => s.registry);
+    const { registry, bootstrapped, busy } = useGatewayStore((s) => s);
     const endpoints = [...(registry.remotes ?? []), ...(registry.local ? [registry.local] : [])];
+    if (!endpoints.length) {
+        return bootstrapped && !busy ? <Redirect href="/(tabs)/settings" /> : null;
+    }
     const active = endpoints.find((e) => e.id === registry.active_gateway_id);
     const links = confirmedLinks();
     const items: Setting[] = [];
@@ -277,9 +282,7 @@ export default function NotificationSettings() {
                     status={status}
                     endpoint={active}
                     name={active?.name}
-                    available={
-                        !endpoints.length || (!!active && !!items[0]?.on && !items[0].notice)
-                    }
+                    available={!!active && !!items[0]?.on && !items[0].notice}
                 />
             )}
         </ScrollView>

@@ -81,8 +81,18 @@ jest.mock('expo-notifications', () => ({
 }));
 describe('Expo push callbacks', () => {
     beforeAll(() => {
-        storage.set('push.subscriptions', JSON.stringify([subscriptionId]));
+        storage.set('push.subscriptions', JSON.stringify([subscriptionId, eventId]));
+        storage.set(
+            'pioneer.push.local.test.links',
+            JSON.stringify([{ id: subscriptionId, endpoints: ['mac'], owner: 'mac', revision: 1 }]),
+        );
         initializePush();
+    });
+    it('ignores a device-only subscription even if the service still lists it', async () => {
+        const test = { ...event, kind: 'test', subscriptionId: eventId };
+        expect(await mockShow(notification(test, true))).toMatchObject({ shouldShowBanner: false });
+        mockTap(response(test));
+        expect(usePushStore.getState().opened).toBeNull();
     });
     it('verifies a headless challenge without producing a visible notification', async () => {
         expect(await mockShow(notification(challenge, true))).toEqual({

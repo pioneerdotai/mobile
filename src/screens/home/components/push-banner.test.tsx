@@ -5,13 +5,23 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { storage } from '@/storage';
 import { usePushStore, WEEK } from '@/services/push/preferences';
 import { refreshPush } from '@/services/push/runtime';
-import { PushError } from '@/services/push/protocol';
+import { PUSH_ORIGIN, PushError } from '@/services/push/protocol';
 import NotificationSettings from '@/screens/settings/notifications';
 import { PushBanner } from './push-banner';
 
+let mockHasGateway = true;
+jest.mock('expo-router', () => ({ Redirect: 'Redirect' }));
 jest.mock('@/stores/gateway', () => ({
-    useGatewayStore: (select: (state: { registry: object }) => unknown) =>
-        select({ registry: { remotes: [], local: null, active_gateway_id: null } }),
+    useGatewayStore: (select: (state: object) => unknown) =>
+        select({
+            bootstrapped: true,
+            busy: false,
+            registry: {
+                remotes: mockHasGateway ? [{ id: 'mac', name: 'Mac' }] : [],
+                local: null,
+                active_gateway_id: mockHasGateway ? 'mac' : null,
+            },
+        }),
 }));
 jest.mock('@/storage', () => {
     const mockValues = new Map<string, unknown>();
@@ -30,7 +40,7 @@ const granted = { granted: true, canAskAgain: false };
 const blocked = { granted: false, canAskAgain: false };
 const mockCheck = jest.fn(async () => ask);
 const mockRequest = jest.fn(async () => granted);
-const mockSendTest = jest.fn(async () => {});
+const mockSendTest = jest.fn(async (_subscriptionId: string) => {});
 const mockToken = jest.fn(async () => ({ data: 'test' }));
 const mockSync = jest.fn(async (_on: boolean, _locale: string, _address?: string) => ({
     state: 'ready',
@@ -50,8 +60,8 @@ jest.mock('expo-notifications', () => ({
 }));
 jest.mock('@/services/push/registration', () => ({
     PushRegistration: class {
-        sendTest() {
-            return mockSendTest();
+        sendTest(id: string) {
+            return mockSendTest(id);
         }
         sync(on: boolean, locale: string, address?: string) {
             return mockSync(on, locale, address);
@@ -100,6 +110,15 @@ describe('Home push prompt and notification settings', () => {
         jest.useFakeTimers();
         jest.clearAllMocks();
         storage.clearAll();
+        mockHasGateway = true;
+        const link = {
+            id: 'sub',
+            endpoints: ['mac'],
+            owner: JSON.stringify([PUSH_ORIGIN, 'server', 'user', 'device']),
+            revision: 1,
+        };
+        storage.set('pioneer.push.test.test.links', JSON.stringify([link]));
+        storage.set('push.subscriptions', JSON.stringify([link.id]));
         mockCheck.mockResolvedValue(ask);
         mockRequest.mockResolvedValue(granted);
         usePushStore.setState({
@@ -122,6 +141,17 @@ describe('Home push prompt and notification settings', () => {
     afterEach(async () => {
         await act(async () => tree.unmount());
         jest.useRealTimers();
+    });
+    it('leaves notification settings when the last Gateway is removed', async () => {
+        mockHasGateway = false;
+        await act(async () => {
+            usePushStore.setState({ permission: 'granted', enabled: true, status: 'ready' });
+        });
+        const screen = tree.root.findByType(NotificationSettings);
+        expect(screen.findByProps({ href: '/(tabs)/settings' })).toBeTruthy();
+        expect(screen.findAllByType(Switch)).toHaveLength(0);
+        expect(screen.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
+        expect(usePushStore.getState().enabled).toBe(true);
     });
     it('does not prompt on mount and defers for seven days in MMKV', async () => {
         expect(buttons()).toHaveLength(2);
@@ -202,6 +232,7 @@ describe('Home push prompt and notification settings', () => {
                 'notifications.reviews',
                 'notifications.workflows',
                 'notifications.mentions',
+                'Mac',
             ]);
             if (typeof controls === 'string' || typeof device === 'string')
                 throw Error('Expected sections');
@@ -232,6 +263,7 @@ describe('Home push prompt and notification settings', () => {
             screen().findByProps({ accessibilityRole: 'button' }).props.onPress(),
         );
         expect(mockSendTest).toHaveBeenCalledTimes(1);
+        expect(mockSendTest).toHaveBeenCalledWith('sub');
         expect(screen().findByProps({ children: 'notifications.sent' })).toBeTruthy();
         await act(async () => master().props.onValueChange(false));
         expect(scroll().children).toHaveLength(1);

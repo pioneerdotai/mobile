@@ -320,8 +320,7 @@ export function syncPushPreferences() {
         .catch(failed);
 }
 
-export function sendTest(endpoint?: SavedEndpoint) {
-    if (!endpoint) return registration.sendTest();
+export function sendTest(endpoint: SavedEndpoint) {
     const link = linkForEndpoint(confirmedLinks(), endpoint);
     if (
         !link ||
@@ -346,9 +345,9 @@ export function onPushData(handler: (event: Event) => void) {
 function known(id: string) {
     const link = confirmedLinks().find((l) => l.id === id);
     return (
-        bindings.allows(id) &&
+        !!link &&
         subscriptions().includes(id) &&
-        (!link || usePushStore.getState().gateways[link.owner] !== false)
+        usePushStore.getState().gateways[link.owner] !== false
     );
 }
 async function receive(raw: unknown) {

@@ -186,17 +186,26 @@ describe('Pioneer Push registration', () => {
         await fresh.client.sync(false, 'ru');
         expect(fresh.call).not.toHaveBeenCalled();
     });
-    it('requires an active verified device and reuses its isolated test subscription', async () => {
-        await expect(setup().client.sendTest()).rejects.toThrow();
-        const { client, call } = setup(active());
-        for (let i = 0; i < 2; i++) {
-            call.mockResolvedValueOnce({})
-                .mockResolvedValueOnce(device)
-                .mockResolvedValueOnce({ result: 'queued' });
-            await client.sendTest();
-        }
-        expect(call.mock.calls[0]).toEqual(call.mock.calls[3]);
-        expect(call.mock.calls[2][2]).not.toEqual(call.mock.calls[5][2]);
+    it('requires verification before sending a Gateway test', async () => {
+        await expect(setup().client.sendTest(subscriptionId)).rejects.toThrow();
+    });
+    it('retires a legacy device-only test subscription and retries after a network failure', async () => {
+        const test = { subscriptionId: uuid(), sendToken: token() };
+        const state = { ...active(), test };
+        const { client, call, read } = setup(state);
+        call.mockRejectedValueOnce(new PushError(503)).mockResolvedValueOnce(device);
+        await client.sync(true, 'ru', address);
+        expect((await read())?.test).toEqual(test);
+        call.mockResolvedValueOnce(undefined).mockResolvedValueOnce(device);
+        await client.sync(true, 'ru', address);
+        expect(call.mock.calls[2]).toEqual([
+            state.key,
+            'subscriptions/' + test.subscriptionId,
+            undefined,
+            'DELETE',
+        ]);
+        expect((await read())?.test).toBeUndefined();
+        expect(client.subscriptionIds).toEqual(device.subscriptions.map((s) => s.subscriptionId));
     });
     it('parses foreground and headless data without rewriting nested user payload', () => {
         const payload = {
