@@ -86,7 +86,11 @@ function HtmlInstance({
     const [document, setDocument] = useState<string | null>(null);
     const [failure, setFailure] = useState<MobileArtifactActionErrorCode | null>(null);
     const [height, setHeight] = useState(1);
-    const active = permitted && available && viewable && intersects && foreground;
+    const visible = permitted && available && viewable && intersects;
+    const shouldDownload = visible && foreground;
+    // iOS snapshots the window for the app switcher after it resigns active.
+    // Keep the visible document mounted while downloads and measurements pause.
+    const showWebView = visible && (foreground || Platform.OS === 'ios');
     useEffect(() => {
         if (!viewport || !viewable || !foreground) return;
         let alive = true;
@@ -122,7 +126,7 @@ function HtmlInstance({
     );
 
     useEffect(() => {
-        if (!active || document !== null || failure) return;
+        if (!shouldDownload || document !== null || failure) return;
         let cancelled = false;
         let identity: ReturnType<typeof beginArtifactAction> = null;
         const load = async () => {
@@ -182,7 +186,7 @@ function HtmlInstance({
             if (identity) dispatchArtifact({ kind: 'cancel_action', identity });
         };
     }, [
-        active,
+        shouldDownload,
         document,
         failure,
         responseThreadId,
@@ -213,7 +217,7 @@ function HtmlInstance({
                 </Pressable>
             ) : document === null ? (
                 <BodyText>{t('loading')}</BodyText>
-            ) : active ? (
+            ) : showWebView ? (
                 <HtmlWebView
                     html={document}
                     palette={palette}

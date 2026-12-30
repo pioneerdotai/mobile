@@ -1,6 +1,6 @@
 import { afterEach, expect, it, jest } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { AppState, Share } from 'react-native';
+import { AppState, Platform, Share, type AppStateStatus } from 'react-native';
 import { HtmlViewportContext, type HtmlViewport } from '../html-viewport';
 import { getPioneerClientNitro } from '@pioneer/client-nitro';
 import type { ClientArtifactDownloadRequest } from '@/client/generated/client_artifact_download_request';
@@ -472,8 +472,18 @@ it('prepares verified inline source through artifactDownload, preserves exact me
                 for (const notify of listeners) notify(0, 700);
             });
         }
+        let changeAppState!: (state: AppStateStatus) => void;
+        jest.spyOn(AppState, 'addEventListener').mockImplementationOnce((event, listener) => {
+            expect(event).toBe('change');
+            changeAppState = listener;
+            return { remove: jest.fn() };
+        });
         const finish = await mount(viewport);
         expect(binding.payload.actions).toHaveLength(0);
+        await act(async () => changeAppState('inactive'));
+        await scroll(0, 700);
+        expect(binding.payload.actions).toHaveLength(0);
+        await act(async () => changeAppState('active'));
         await scroll(0, 700);
         expect(binding.payload.actions).toHaveLength(1);
         expect(binding.payload.actions[0].state).toBe('resolving');
@@ -498,6 +508,26 @@ it('prepares verified inline source through artifactDownload, preserves exact me
         const renderer = root!.root.findAllByProps({ testID: 'html-renderer' })[0];
         expect(renderer.props.source.html.endsWith(source)).toBe(true);
         const rendererProps = renderer.props;
+        // iOS takes the app switcher snapshot as the app resigns active.
+        // Retain the actual WebView (including its interactive state), not just its height.
+        if (Platform.OS === 'ios') {
+            for (const state of [
+                'inactive',
+                'active',
+                'inactive',
+                'background',
+                'inactive',
+                'active',
+            ] as const) {
+                await act(async () => changeAppState(state));
+                const current = root!.root.findAllByProps({ testID: 'html-renderer' })[0];
+                expect(current).toBeDefined();
+                expect(current).toBe(renderer);
+                expect(current.props.source).toBe(rendererProps.source);
+                expect(listeners.size).toBe(state === 'active' ? 1 : 0);
+            }
+            expect(read).toHaveBeenCalledTimes(1);
+        }
         const instance = /const id="([^"]+)"/.exec(rendererProps.source.html)![1];
         const frame = jest.spyOn(globalThis, 'requestAnimationFrame').mockImplementation(() => 0);
         // Drive the real width/IPC/height path, then flush only its captured frame.
