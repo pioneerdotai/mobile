@@ -3,7 +3,7 @@ import { leftHeaderButton, rightHeaderButton } from '@/components/navigation/hea
 import { dispatchNavigation, navigationSnapshot } from '@/client/navigation';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useUnistyles } from 'react-native-unistyles';
+import { useUnistyles, StyleSheet } from 'react-native-unistyles';
 
 import { ActionsButton } from '@/components/buttons/actions';
 import { CollapseButton } from '@/components/buttons/collapse';
@@ -66,22 +66,23 @@ const useThreadScreen = ({
     };
 
     const headerLeft = isTaskChildThread ? (
-        <BackButton variant="secondary" onPressHandler={handleTaskBack} />
+        <BackButton onPressHandler={handleTaskBack} />
     ) : backToInbox ? (
-        <BackButton variant="secondary" onPressHandler={handleBack} />
+        <BackButton onPressHandler={handleBack} />
     ) : (
-        <CollapseButton variant="secondary" onPressHandler={handleBack} />
+        <CollapseButton onPressHandler={handleBack} />
     );
+
     const actions = !isTaskChildThread && threadId ? onActionsPress : undefined;
+
     const headerRight =
         callTarget || actions ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={styles.headerRightContainer}>
                 {callTarget && <ThreadCallButton target={callTarget} />}
                 {actions && (
                     <ActionsButton
                         accessibilityLabel={t('threadActions')}
                         onPressHandler={actions}
-                        variant="secondary"
                     />
                 )}
             </View>
@@ -120,5 +121,13 @@ const normalizeRouteParam = (value: string | string[] | undefined): string | nul
     const normalized = raw?.trim();
     return normalized ? normalized : null;
 };
+
+const styles = StyleSheet.create((theme, rt) => ({
+    headerRightContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.space(1),
+    },
+}));
 
 export { useThreadScreen };

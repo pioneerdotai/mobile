@@ -11,6 +11,8 @@ import {
 } from '@/services/calls/controller';
 import type { CallTarget } from '@/services/calls/gateway';
 
+import { CallButton } from '../buttons/call';
+
 export const CALL_BANNER_HEIGHT = 28;
 
 export function ThreadCallButton({ target }: { target: CallTarget }) {
@@ -23,8 +25,8 @@ export function ThreadCallButton({ target }: { target: CallTarget }) {
     useEffect(() => {
         if (connected) void refreshCall(target).catch(() => undefined);
     }, [connected, target]);
-    const label = t(missed ? 'callAgain' : call?.phase === 'active' ? 'callJoin' : 'callStart');
     if (!connected) return null;
+
     return (
         <View style={styles.threadButtonGroup}>
             {missed && <Text style={styles.missed}>{t('callMissed')}</Text>}
@@ -33,18 +35,7 @@ export function ThreadCallButton({ target }: { target: CallTarget }) {
                     {t('callFailed')}
                 </Text>
             )}
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                disabled={busy}
-                onPress={() => void openCall(target)}
-                style={styles.threadButton}
-            >
-                <Phone size={19} color="#3478f6" />
-                {(missed || call?.phase === 'active') && (
-                    <Text style={styles.threadButtonText}>{label}</Text>
-                )}
-            </Pressable>
+            <CallButton disabled={busy} onPressHandler={() => void openCall(target)} />
         </View>
     );
 }
