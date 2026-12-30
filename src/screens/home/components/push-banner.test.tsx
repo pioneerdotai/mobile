@@ -5,9 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { storage } from '@/storage';
 import { usePushStore, WEEK } from '@/services/push/preferences';
 import { refreshPush } from '@/services/push/runtime';
+import { PushError } from '@/services/push/protocol';
 import NotificationSettings from '@/screens/settings/notifications';
 import { PushBanner } from './push-banner';
 
+jest.mock('@/stores/gateway', () => ({
+    useGatewayStore: (select: (state: { registry: object }) => unknown) =>
+        select({ registry: { remotes: [], local: null, active_gateway_id: null } }),
+}));
 jest.mock('@/storage', () => {
     const mockValues = new Map<string, unknown>();
     const mockStorage = {
@@ -32,7 +37,8 @@ const mockSync = jest.fn(async (_on: boolean, _locale: string, _address?: string
 }));
 
 jest.mock('expo-constants', () => ({ easConfig: { projectId: 'test' } }));
-jest.mock('expo-secure-store', () => ({ getItemAsync: async () => null }));
+const mockReadInstallation = jest.fn<() => Promise<string | null>>(async () => null);
+jest.mock('expo-secure-store', () => ({ getItemAsync: () => mockReadInstallation() }));
 jest.mock('expo-task-manager', () => ({}));
 jest.mock('react-native-permissions', () => ({ openSettings: (value: string) => mockOpen(value) }));
 jest.mock('expo-notifications', () => ({
@@ -78,6 +84,9 @@ jest.mock('@/components/typography/title', () => ({ Title: 'Title' }));
 
 describe('Home push prompt and notification settings', () => {
     let tree: ReactTestRenderer;
+    const master = () => tree.root.findByType(NotificationSettings).find(
+        (node) => node.type === Switch && node.props.accessibilityLabel === 'notifications.title',
+    );
     const buttons = () =>
         tree.root
             .findByType(PushBanner)
@@ -130,26 +139,53 @@ describe('Home push prompt and notification settings', () => {
     it('allows enabling from settings immediately after deferral', async () => {
         await act(async () => buttons()[1].props.onPress());
         mockCheck.mockResolvedValueOnce(ask).mockResolvedValue(granted);
-        await act(async () => tree.root.findByType(Switch).props.onValueChange(true));
+        await act(async () => master().props.onValueChange(true));
         expect(mockRequest).toHaveBeenCalledTimes(1);
         expect(mockSync).toHaveBeenCalledWith(true, 'en', 'test');
         expect(storage.getNumber('push.laterUntil')).toBeUndefined();
-        expect(tree.root.findByType(Switch).props.value).toBe(true);
+        expect(master().props.value).toBe(true);
         expect(buttons()).toHaveLength(0);
-        await act(async () => tree.root.findByType(Switch).props.onValueChange(false));
+        await act(async () => master().props.onValueChange(false));
         expect(storage.getBoolean('push.enabled')).toBe(false);
-        expect(tree.root.findByType(Switch).props.value).toBe(false);
+        expect(master().props.value).toBe(false);
+    });
+    it('shows a failed opt-out until the Push service accepts the retry', async () => {
+        mockCheck.mockResolvedValue(granted);
+        await act(async () => {
+            usePushStore.setState({ permission: 'granted', enabled: true, status: 'ready' });
+        });
+        expect(master().props.value).toBe(true);
+        mockReadInstallation.mockResolvedValueOnce(JSON.stringify({ generation: 1 }))
+            .mockResolvedValueOnce(JSON.stringify({ generation: 1 }));
+        mockSync.mockRejectedValueOnce(new PushError(503, 60));
+        await act(async () => master().props.onValueChange(false));
+        expect(master().props.value).toBe(false);
+        expect(storage.getBoolean('push.enabled')).toBe(false);
+        expect(usePushStore.getState().status).toBe('retry');
+        const screen = tree.root.findByType(NotificationSettings);
+        expect(screen.findByProps({ children: 'notifications.retry' })).toBeTruthy();
+        await act(async () => { await refreshPush(); });
+        expect(mockSync).toHaveBeenLastCalledWith(false, 'en', undefined);
+        expect(usePushStore.getState().status).toBe('off');
+        expect(screen.findAllByProps({ children: 'notifications.retry' })).toHaveLength(0);
     });
     it('keeps verification, retry and test feedback below the original controls', async () => {
         mockCheck.mockResolvedValue(granted);
-        await act(async () => tree.root.findByType(Switch).props.onValueChange(true));
+        await act(async () => master().props.onValueChange(true));
         const screen = () => tree.root.findByType(NotificationSettings);
         const scroll = () => screen().findByType('ScrollView' as React.ElementType);
         for (const status of ['connecting', 'waiting', 'delayed', 'retry', 'ready'] as const) {
             await act(async () => {
                 usePushStore.setState({ status });
             });
-            const [controls, device] = scroll().children;
+            const sections = scroll().children;
+            const controls = sections[0];
+            const device = sections[sections.length - 1];
+            expect(screen().findAllByType(Switch).map((node) => node.props.accessibilityLabel)).toEqual([
+                'notifications.title', 'notifications.approvals', 'notifications.questions',
+                'notifications.completions', 'notifications.errors', 'notifications.tasks',
+                'notifications.reviews', 'notifications.workflows', 'notifications.mentions',
+            ]);
             if (typeof controls === 'string' || typeof device === 'string')
                 throw Error('Expected sections');
             expect(controls.findByType(Switch).props.accessibilityLabel).toBe(
@@ -180,7 +216,7 @@ describe('Home push prompt and notification settings', () => {
         );
         expect(mockSendTest).toHaveBeenCalledTimes(1);
         expect(screen().findByProps({ children: 'notifications.sent' })).toBeTruthy();
-        await act(async () => screen().findByType(Switch).props.onValueChange(false));
+        await act(async () => master().props.onValueChange(false));
         expect(scroll().children).toHaveLength(1);
     });
     it('opens system settings only through the switch after denial and rechecks on return', async () => {
@@ -192,9 +228,9 @@ describe('Home push prompt and notification settings', () => {
         const screen = tree.root.findByType(NotificationSettings);
         expect(screen.findAllByProps({ accessibilityRole: 'button' })).toHaveLength(0);
         expect(screen.findAll((node) => typeof node.props.onPress === 'function')).toHaveLength(0);
-        expect(screen.findByType(Switch).props.value).toBe(false);
+        expect(master().props.value).toBe(false);
         expect(mockOpen).not.toHaveBeenCalled();
-        await act(async () => screen.findByType(Switch).props.onValueChange(true));
+        await act(async () => master().props.onValueChange(true));
         expect(mockOpen).toHaveBeenCalledTimes(1);
         expect(mockRequest).toHaveBeenCalledTimes(1);
         expect(mockOpen).toHaveBeenCalledWith('notifications');
@@ -203,7 +239,7 @@ describe('Home push prompt and notification settings', () => {
             await refreshPush();
         });
         expect(buttons()).toHaveLength(0);
-        expect(screen.findByType(Switch).props.value).toBe(true);
+        expect(master().props.value).toBe(true);
         expect(mockSync).toHaveBeenCalledWith(true, 'en', 'test');
     });
 });

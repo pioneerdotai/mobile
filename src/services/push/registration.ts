@@ -6,7 +6,7 @@ type Device = {
     generation: number;
     state: 'active' | 'suspended';
     settings: Settings;
-    subscriptions: { subscriptionId: string; enabled: boolean }[];
+    subscriptions: { subscriptionId: string; enabled: boolean; revision: number }[];
 };
 type Attempt = { id: string; address: string; expiresAt: number; sent?: boolean; nonce?: string };
 export type Installation = {
@@ -22,7 +22,11 @@ type Ports = {
     projectId: string;
     platform: string;
     call: typeof request;
-    subscriptions: (ids: string[]) => void;
+    subscriptions: (ids: string[], muted: string[]) => void;
+    currentSettings?: () => { enabled: boolean; locale: string };
+    types?: (existing: string[]) => string[];
+    gatewayEnabled?: (id: string) => boolean | undefined;
+    gatewaySyncFailures?: (ids: string[]) => void;
 };
 
 const attemptLifetime = 300_000;
@@ -52,6 +56,7 @@ export class PushRegistration {
         this.owned = device.subscriptions.map((s) => s.subscriptionId);
         this.ports.subscriptions(
             device.subscriptions.filter((s) => s.enabled).map((s) => s.subscriptionId),
+            device.subscriptions.filter((s) => !s.enabled).map((s) => s.subscriptionId),
         );
         if (!state.pending || device.generation <= state.generation) return;
         state.generation = device.generation;
@@ -90,6 +95,74 @@ export class PushRegistration {
         });
     }
 
+    private async reconcile(state: Installation, device: Device, enabled: boolean, locale: string) {
+        const { call, gatewayEnabled, types } = this.ports;
+        for (let attempt = 0; ; attempt++) {
+            try {
+                const current = this.ports.currentSettings?.();
+                if (current) ({ enabled, locale } = current);
+                const settings = device.settings;
+                const desired = types?.(settings.enabledTypes) ?? settings.enabledTypes;
+                if (settings.enabled !== enabled || settings.locale !== locale ||
+                    (types && desired.join() !== [...settings.enabledTypes].sort().join())) {
+                    const write = (enabledTypes: string[]) => call(state.key, 'devices/settings', {
+                        enabled, locale, expectedRevision: settings.revision, enabledTypes,
+                    }, 'PUT');
+                    try {
+                        await write(desired);
+                    } catch (error) {
+                        // Older v1 deployments predate mentions. Preserve the local choice
+                        // and retry the full list on the next reconciliation.
+                        if (!(error instanceof PushError && error.status === 400 &&
+                            desired.includes('message.mentioned') &&
+                            !settings.enabledTypes.includes('message.mentioned'))) throw error;
+                        const legacy = desired.filter((type) => type !== 'message.mentioned');
+                        if (settings.enabled !== enabled || settings.locale !== locale ||
+                            legacy.join() !== [...settings.enabledTypes].sort().join()) await write(legacy);
+                    }
+                }
+                const failures = new Map<string, unknown>();
+                for (const sub of device.subscriptions) {
+                    const value = gatewayEnabled?.(sub.subscriptionId);
+                    if (value === undefined || value === sub.enabled) continue;
+                    try {
+                        const updated = await call<typeof sub>(state.key, 'subscriptions/' + sub.subscriptionId,
+                            { enabled: value, expectedRevision: sub.revision }, 'PUT');
+                        if (updated.subscriptionId !== sub.subscriptionId || updated.enabled !== value)
+                            throw new Error('Unexpected subscription');
+                        Object.assign(sub, updated);
+                    } catch (error) {
+                        // Each subscription has its own revision. A rejected write on
+                        // one gateway must not starve the others on every reconnect.
+                        failures.set(sub.subscriptionId, error);
+                        continue;
+                    }
+                    await this.accept(state, device);
+                }
+                this.ports.gatewaySyncFailures?.([...failures.keys()]);
+                if (failures.size) {
+                    const errors = [...failures.values()];
+                    throw errors.find((e) => e instanceof PushError && e.status === 409) ?? errors[0];
+                }
+                return;
+            } catch (error) {
+                if (!(error instanceof PushError && error.status === 409) || attempt >= 2) throw error;
+                device = await call<Device>(state.key, 'devices/me');
+                await this.accept(state, device);
+            }
+        }
+    }
+
+    syncPreferences(enabled: boolean, locale: string) {
+        return this.run(async () => {
+            const state = await this.ports.read();
+            if (!state?.generation) return;
+            const device = await this.ports.call<Device>(state.key, 'devices/me');
+            await this.accept(state, device);
+            await this.reconcile(state, device, enabled, locale);
+        });
+    }
+
     sync(enabled: boolean, locale: string, address?: string): Promise<RegistrationStatus> {
         return this.run<RegistrationStatus>(async () => {
             const { call, save, read, projectId, platform } = this.ports;
@@ -107,27 +180,12 @@ export class PushRegistration {
             }
             if (!device) {
                 this.owned = [];
-                this.ports.subscriptions([]);
+                this.ports.subscriptions([], []);
             }
             if (enabled && state?.pending?.nonce && state.pending.expiresAt > Date.now()) {
                 device = await this.verify(state, state.pending);
             }
-            if (device && state) {
-                const settings = device.settings;
-                if (settings.enabled !== enabled || settings.locale !== locale) {
-                    await call(
-                        state.key,
-                        'devices/settings',
-                        {
-                            enabled,
-                            locale,
-                            expectedRevision: settings.revision,
-                            enabledTypes: settings.enabledTypes,
-                        },
-                        'PUT',
-                    );
-                }
-            }
+            if (device && state) await this.reconcile(state, device, enabled, locale);
             if (!enabled) return { state: 'off' };
             if (!address || !projectId) throw new Error('Push configuration is unavailable');
             if (!state) state = { key: token(), generation: 0 };
@@ -183,10 +241,17 @@ export class PushRegistration {
     }
 
     // Owned only by this installation. Gateway subscriptions are separate.
-    sendTest() {
+    sendTest(subscriptionId?: string) {
         return this.run(async () => {
             const state = await this.ports.read();
             if (!state?.generation || state.pending) throw new Error('Device is not verified');
+            if (subscriptionId) {
+                const reply = await this.ports.call<{ result: string }>(state.key, 'tests', {
+                    subscriptionId, eventId: uuid(),
+                });
+                if (reply.result !== 'queued') throw new Error('Test suppressed');
+                return;
+            }
             if (!state.test) {
                 state.test = { subscriptionId: uuid(), sendToken: token() };
                 await this.ports.save(state);

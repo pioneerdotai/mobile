@@ -27,7 +27,9 @@ import { openSettings } from 'react-native-permissions';
 import { storage } from '@/storage';
 import { parsePioneerClientResponse } from '@/client/response';
 import type * as Nitro from '@pioneer/client-nitro';
-import { PushBindings, type Link, type Reply, type Route } from './bindings';
+import { PushBindings, linkForEndpoint, type SavedEndpoint, type Link, type Action, type Reply, type Route } from './bindings';
+import { accepts, enabledTypes } from './categories';
+import { alreadyVisible } from './targets';
 import { listenForSessionRemoval } from './session-removal';
 import { parseMessage, PushError, request, uuid, type PushMessage } from './protocol';
 import { PushRegistration, type Installation } from './registration';
@@ -60,19 +62,53 @@ const registration = new PushRegistration({
         SecureStore.setItemAsync(key, JSON.stringify(state), {
             keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
         }),
-    subscriptions: (ids) => storage.set('push.subscriptions', JSON.stringify(ids)),
+    currentSettings: () => {
+        const state = usePushStore.getState();
+        return { enabled: state.enabled && state.permission === 'granted', locale };
+    },
+    types: (existing) => enabledTypes(usePushStore.getState().choices, existing),
+    gatewaySyncFailures: (failedSubscriptions) => usePushStore.setState({ failedSubscriptions }),
+    gatewayEnabled: (id) => {
+        const link = confirmedLinks().find((l) => l.id === id);
+        return link && usePushStore.getState().gateways[link.owner];
+    },
+    subscriptions: (ids, muted = []) => {
+        storage.set('push.subscriptions', JSON.stringify(ids));
+        storage.set('push.muted', JSON.stringify(muted));
+        usePushStore.setState({ muted });
+    },
 });
 
 const journal = key + '.links';
 const stageKey = (id: string) => key + '.sender.' + id;
 const subscriptions = (): string[] => JSON.parse(storage.getString('push.subscriptions') ?? '[]');
 const loadLinks = () => JSON.parse(storage.getString(journal) ?? '[]') as Link[];
+export function confirmedLinks() {
+    return loadLinks().filter((l) => !l.retiring && l.revision !== undefined);
+}
+
+export async function pushRpc({ endpoint: _endpoint, ...identity }: Route, action: Action) {
+    const client = (require('@pioneer/client-nitro') as typeof Nitro).getPioneerClientNitro();
+    return parsePioneerClientResponse<Reply>(
+        await client.pushSubscriptionJson(JSON.stringify({ ...identity, action })),
+    );
+}
+let currentRoute: Route | null = null;
 const bindings = new PushBindings({
-    notice: (gatewayNotice) => usePushStore.setState({ gatewayNotice }),
+    muted: (owner) => usePushStore.getState().gateways[owner] === false,
+    notice: (gatewayNotice) => {
+        const endpoint = currentRoute?.endpoint;
+        if (!endpoint) return;
+        usePushStore.setState((state) => ({
+            notices: { ...state.notices, [endpoint]: gatewayNotice },
+        }));
+    },
     load: loadLinks,
     save: (links) => {
         const confirmed = new Set(loadLinks().filter((l) => l.revision !== undefined).map((l) => l.id));
-        storage.set(journal, JSON.stringify(links));
+        const serialized = JSON.stringify(links);
+        storage.set(journal, serialized);
+        if (usePushStore.getState().journal !== serialized) usePushStore.setState({ journal: serialized });
         const ids = new Set(subscriptions());
         for (const link of links) {
             if (link.retiring) ids.delete(link.id);
@@ -86,15 +122,11 @@ const bindings = new PushBindings({
     }),
     erase: (id) => SecureStore.deleteItemAsync(stageKey(id)),
     call: request,
-    rpc: async ({ endpoint: _endpoint, ...identity }, action) => {
-        const client = (require('@pioneer/client-nitro') as typeof Nitro).getPioneerClientNitro();
-        return parsePioneerClientResponse<Reply>(
-            await client.pushSubscriptionJson(JSON.stringify({ ...identity, action })),
-        );
-    },
+    rpc: pushRpc,
 });
 
 export function setPushRoutes(route: Route | null, endpoints?: string[]) {
+    currentRoute = route;
     bindings.update(route, endpoints);
     if (bindings.hasRevocations()) void drainBindings().catch(failed);
 }
@@ -110,6 +142,7 @@ async function drainBindings(previous?: Route | null) {
 }
 
 listenForSessionRemoval((endpoint) => {
+    if (currentRoute?.endpoint === endpoint) currentRoute = null;
     const previous = bindings.remove(endpoint);
     void drainBindings(previous).catch(failed);
 });
@@ -130,7 +163,11 @@ function schedule(ms: number) {
     }, ms);
 }
 function failed(error: unknown) {
-    const paused = error instanceof PushError && error.status === 503;
+    // The delayed label describes verification only. A failed settings write
+    // must remain visible even if the master switch is now off.
+    const { enabled, permission, status } = usePushStore.getState();
+    const paused = error instanceof PushError && error.status === 503 && enabled &&
+        permission === 'granted' && (status === 'waiting' || status === 'delayed');
     usePushStore.setState({ status: paused ? 'delayed' : 'retry' });
     const delay = error instanceof PushError ? error.retryAfter : 0;
     schedule(1000 * Math.max(delay, Math.min(300, 5 * 2 ** Math.min(failures++, 6))));
@@ -172,12 +209,20 @@ async function sync() {
     if (!projectId) throw new Error('Missing EAS project');
     if (Platform.OS === 'android') await ensureChannel();
     const native = latestNative;
-    const result = await expoAddress(native);
+    const result = await expoAddress(native).catch(async (error) => {
+        await registration.syncPreferences(usePushStore.getState().enabled, locale);
+        throw error;
+    });
     if (!usePushStore.getState().enabled || native !== latestNative) return;
     const next = await registration.sync(true, locale, result.data);
     if (next.state === 'ready' && usePushStore.getState().enabled) {
         const state = await read();
-        if (state) await bindings.sync(state.key, registration.subscriptionIds, true);
+        if (state) {
+            await bindings.sync(state.key, registration.subscriptionIds, true);
+            if (confirmedLinks().some((l) => !registration.subscriptionIds.includes(l.id) &&
+                usePushStore.getState().gateways[l.owner] === false))
+                await registration.syncPreferences(usePushStore.getState().enabled, locale);
+        }
     }
     failures = 0;
     usePushStore.setState({ status: next.state });
@@ -242,8 +287,20 @@ export async function togglePush(enabled: boolean) {
     }
 }
 
-export function sendTest() {
-    return registration.sendTest();
+export function syncPushPreferences() {
+    const { enabled, permission } = usePushStore.getState();
+    return registration.syncPreferences(enabled && permission === 'granted', locale)
+        .then(() => {
+            if (usePushStore.getState().status !== 'ready') void refreshPush();
+        }).catch(failed);
+}
+
+export function sendTest(endpoint?: SavedEndpoint) {
+    if (!endpoint) return registration.sendTest();
+    const link = linkForEndpoint(confirmedLinks(), endpoint);
+    if (!link || !known(link.id) || (currentRoute && (currentRoute.endpoint !== endpoint.id ||
+        !bindings.matches(link.id, currentRoute)))) return Promise.reject(new Error('No active subscription'));
+    return registration.sendTest(link.id);
 }
 
 // Expo can deliver a single message through both the listener and the task.
@@ -257,7 +314,9 @@ export function onPushData(handler: (event: Event) => void) {
     };
 }
 function known(id: string) {
-    return bindings.allows(id) && subscriptions().includes(id);
+    const link = confirmedLinks().find((l) => l.id === id);
+    return bindings.allows(id) && subscriptions().includes(id) &&
+        (!link || usePushStore.getState().gateways[link.owner] !== false);
 }
 async function receive(raw: unknown) {
     const message = parseMessage(raw);
@@ -268,7 +327,7 @@ async function receive(raw: unknown) {
         if (verified && ready) void refreshPush();
         return verified;
     }
-    if (message.kind !== 'event' || !known(message.subscriptionId)) return false;
+    if (message.kind !== 'event' || !accepts(usePushStore.getState().choices, message.type) || !known(message.subscriptionId)) return false;
     const id = message.subscriptionId + '/' + message.eventId;
     if (seen.has(id)) return false;
     seen.add(id);
@@ -283,29 +342,55 @@ function isInboxEvent(message: Event) {
 }
 
 const openKey = 'push.open';
+const handled = () => JSON.parse(storage.getString('push.recent') ?? '[]') as string[];
+function remember(id: string) {
+    storage.set('push.recent', JSON.stringify([...handled().slice(-31), id]));
+}
+let receivedTap = false;
 function handleTap(response: NotificationResponse) {
     const message = parseMessage(response.notification.request.content.data);
-    if (!message || message.kind === 'verify' || !usePushStore.getState().enabled || !known(message.subscriptionId)) return;
+    if (!message || message.kind === 'verify') return;
     const intent: OpenIntent = {
         kind: message.kind,
         target: message.kind === 'event' ? (isInboxEvent(message) ? 'inbox' : 'app') : undefined,
         eventId: message.eventId,
         subscriptionId: message.subscriptionId,
         action: response.actionIdentifier,
+        responseId: response.notification.request.identifier,
     };
     const id = JSON.stringify(intent);
-    if (id === storage.getString('push.handled')) return;
+    const previous = storage.getString(openKey);
+    if (id === storage.getString('push.handled') || handled().includes(id)) return;
+    if (!usePushStore.getState().enabled || !known(intent.subscriptionId)) {
+        // A dismissed tap must not replay on a later launch after re-enabling.
+        remember(id);
+        if (previous === id) {
+            storage.remove(openKey);
+            usePushStore.setState({ opened: null });
+        }
+        clearMatchingResponse(intent);
+        return;
+    }
+    receivedTap = true;
+    if (previous === id && usePushStore.getState().opened) return;
+    if (previous && previous !== id) remember(previous);
     storage.set(openKey, id);
     usePushStore.setState({ opened: intent });
 }
 export function finishTap(intent: OpenIntent) {
     if (usePushStore.getState().opened !== intent) return;
+    remember(JSON.stringify(intent));
     storage.set('push.handled', JSON.stringify(intent));
     storage.remove(openKey);
     usePushStore.setState({ opened: null });
-    if (
-        getLastNotificationResponse()?.notification.request.content.data?.eventId === intent.eventId
-    )
+    clearMatchingResponse(intent);
+}
+function clearMatchingResponse(intent: OpenIntent) {
+    const last = getLastNotificationResponse();
+    const message = parseMessage(last?.notification.request.content.data);
+    if (last && last.notification.request.identifier === intent.responseId &&
+        last.actionIdentifier === intent.action && message && message.kind !== 'verify' &&
+        message.subscriptionId === intent.subscriptionId && message.eventId === intent.eventId)
         clearLastNotificationResponse();
 }
 
@@ -315,12 +400,16 @@ export function initializePush() {
             const message = parseMessage(content.data);
             const allowed =
                 !!message && message.kind !== 'verify' && known(message.subscriptionId) && usePushStore.getState().enabled;
-            const visible = allowed && !!(content.title || content.body || content.subtitle);
+            const present = allowed && (message.kind !== 'event' ||
+                (accepts(usePushStore.getState().choices, message.type) &&
+                    !(AppState.currentState === 'active' && currentRoute &&
+                        bindings.matches(message.subscriptionId, currentRoute) && alreadyVisible(message))));
+            const visible = present && !!(content.title || content.body || content.subtitle);
             return {
                 shouldShowBanner: visible,
                 shouldShowList: visible,
-                shouldPlaySound: allowed && !!content.sound,
-                shouldSetBadge: allowed && content.badge != null,
+                shouldPlaySound: present && !!content.sound,
+                shouldSetBadge: present && content.badge != null,
             };
         },
     });
@@ -355,16 +444,27 @@ export function startPush(
     openLabel: string,
     channel: string,
 ) {
+    const first = !ready;
     ready = true;
     connected = authenticated;
     locale = language;
     channelName = channel;
     if (storage.getBoolean('push.refresh')) markRefresh(true);
+    if (first && !receivedTap) {
+        const last = getLastNotificationResponse();
+        if (last) handleTap(last);
+    }
     const pending = storage.getString(openKey);
-    if (pending && !usePushStore.getState().opened)
-        usePushStore.setState({ opened: JSON.parse(pending) });
-    const last = getLastNotificationResponse();
-    if (last) handleTap(last);
+    if (pending && !usePushStore.getState().opened) {
+        const intent = JSON.parse(pending) as OpenIntent;
+        if (handled().includes(pending) || pending === storage.getString('push.handled')) {
+            storage.remove(openKey);
+        } else if (!usePushStore.getState().enabled || !known(intent.subscriptionId)) {
+            remember(pending);
+            storage.remove(openKey);
+            clearMatchingResponse(intent);
+        } else usePushStore.setState({ opened: intent });
+    }
     const action = {
         identifier: 'OPEN',
         buttonTitle: openLabel,

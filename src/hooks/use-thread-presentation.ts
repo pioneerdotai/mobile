@@ -35,9 +35,18 @@ const changesLayout = (a: TimelineRow, b: TimelineRow) => {
     if (a.type !== b.type || a.key !== b.key) return true;
     if ('turnId' in a && 'turnId' in b && a.turnId !== b.turnId) return true;
     if ('itemId' in a && 'itemId' in b && a.itemId !== b.itemId) return true;
-    if (a.type === 'user-message' && b.type === 'user-message') return a.mode !== b.mode;
+    if (a.type === 'tool-call' && b.type === 'tool-call' && !isEqual(a.taskReview, b.taskReview)) return true;
+    // Push navigation and foreground visibility use these row states even when the key is stable.
+    if (a.workDetail !== b.workDetail) return true;
+    if (a.type === 'task-anchor' && b.type === 'task-anchor')
+        return a.runId !== b.runId || a.taskId !== b.taskId || a.status !== b.status ||
+            !!a.errorPreview !== !!b.errorPreview;
+    if (a.type === 'system-event' && b.type === 'system-event') return a.level !== b.level;
+    if (a.type === 'user-message' && b.type === 'user-message')
+        return a.mode !== b.mode || a.deleted !== b.deleted;
     if (a.type === 'assistant-message' && b.type === 'assistant-message') {
         return (
+            a.phase !== b.phase || a.streaming !== b.streaming ||
             a.taskTimeline !== b.taskTimeline ||
             Boolean(
                 a.generatedImages?.length ||

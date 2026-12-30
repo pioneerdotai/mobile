@@ -1,3 +1,4 @@
+import { watchVisible } from '@/services/push/targets';
 import { beginThreadOpening, threadOpening } from '@/services/telemetry/thread-opening';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Stack, router, useFocusEffect, useIsFocused } from 'expo-router';
@@ -20,6 +21,17 @@ export default function InboxScreen() {
     const scope = useInboxScope();
     const inbox = useTaskInbox(scope.enabled ? scope.workspaceId : null);
     const focused = useIsFocused();
+    const visibleRuns = useRef(new Map<string, string>());
+    useEffect(() => {
+        visibleRuns.current.clear();
+    }, [scope.key]);
+    useEffect(() => {
+        if (!focused || !scope.enabled || !scope.workspaceId) return;
+        return watchVisible(({ payload, type }) =>
+            (type === 'task.completed' || type === 'task.failed') &&
+            !!payload && payload.workspaceId === scope.workspaceId && typeof payload.runId === 'string' &&
+            typeof payload.taskId === 'string' && visibleRuns.current.get(payload.runId) === payload.taskId);
+    }, [focused, scope.enabled, scope.workspaceId, scope.key]);
     // This mutable interaction is used by effects and event handlers, not rendered directly.
     // eslint-disable-next-line react-hooks/refs
     const interaction = useRef(new InboxInteraction()).current;
@@ -256,6 +268,11 @@ export default function InboxScreen() {
                     const indices = viewableItems.flatMap((token) =>
                         token.index == null ? [] : [token.index],
                     );
+                    visibleRuns.current.clear();
+                    for (const index of indices) {
+                        const n = inbox?.items[index]?.notification;
+                        if (n) visibleRuns.current.set(n.runId, n.taskId);
+                    }
                     if (indices.length)
                         interaction.range(Math.max(...indices) + 1, inbox?.items.length ?? 0);
                     requestPage();

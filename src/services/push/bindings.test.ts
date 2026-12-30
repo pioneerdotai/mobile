@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { randomFillSync } from 'node:crypto';
-import { PushBindings, type Reply, type Route, type Link, type Action, type GatewayNotice } from './bindings';
+import { linkForEndpoint, linkedEndpoint, PushBindings, type Reply, type Route, type Link, type Action, type GatewayNotice } from './bindings';
 import { PUSH_ORIGIN, type request } from './protocol';
 
 if (!globalThis.crypto?.getRandomValues) {
@@ -105,6 +105,16 @@ describe('Gateway push bindings', () => {
         expect(f.active.size).toBe(1);
         expect(f.active.has(id)).toBe(false);
     });
+    it('reports a binding failure on this gateway and clears it after reconciliation', async () => {
+        const f = fixture();
+        f.bindings.update(phone);
+        f.offline(true);
+        await expect(f.sync()).rejects.toThrow();
+        expect(f.notices.at(-1)).toBe('gatewayUnavailable');
+        f.offline(false);
+        await f.sync();
+        expect(f.notices.at(-1)).toBeNull();
+    });
     it('does not send credentials to an old or incompatible Gateway', async () => {
         const f = fixture();
         f.bindings.update({ ...phone, endpoint: 'legacy' });
@@ -129,5 +139,23 @@ describe('Gateway push bindings', () => {
         await f.sync();
         expect(f.active.has(id)).toBe(false);
         expect(f.active.size).toBe(1);
+    });
+});
+
+describe('routing a push to a saved gateway', () => {
+    it('rejects a reused endpoint and ignores unrelated gateways with the same objects', () => {
+        const link = { id: 's', owner: JSON.stringify([PUSH_ORIGIN, 'g1', 'p', 'd']),
+            endpoints: ['home', 'office'], revision: 4 };
+        const endpoints = [
+            { id: 'home', server_gateway_id: 'g2' },
+            { id: 'other', server_gateway_id: 'g1' },
+            { id: 'office', server_gateway_id: 'g1' },
+        ];
+        expect(linkedEndpoint(link, 'home', endpoints)).toBe('office');
+        expect(linkForEndpoint([link], endpoints[0]!)).toBeUndefined();
+        expect(linkForEndpoint([link], endpoints[2]!)).toBe(link);
+        expect(linkedEndpoint(link, 'home', endpoints.slice(0, 2))).toBeUndefined();
+        expect(linkedEndpoint({ ...link, retiring: true }, 'office', endpoints)).toBeUndefined();
+        expect(linkedEndpoint({ ...link, revision: undefined }, 'office', endpoints)).toBeUndefined();
     });
 });

@@ -18,8 +18,8 @@ const device = {
     deviceId: uuid(),
     settings: { enabled: true, locale: 'ru', enabledTypes: ['task.completed'], revision: 2 },
     subscriptions: [
-        { subscriptionId, enabled: true },
-        { subscriptionId: uuid(), enabled: false },
+        { subscriptionId, enabled: true, revision: 3 },
+        { subscriptionId: uuid(), enabled: false, revision: 2 },
     ],
 };
 function setup(initial: Installation | null = null) {
@@ -43,6 +43,7 @@ function setup(initial: Installation | null = null) {
     });
     return {
         client,
+        ports,
         call,
         read: ports.read,
         subscriptions,
@@ -75,7 +76,7 @@ describe('Pioneer Push registration', () => {
         const state = await read();
         expect(state).toMatchObject({ generation: 1, address });
         expect(state?.pending).toBeUndefined();
-        expect(subscriptions).toHaveBeenLastCalledWith([subscriptionId]);
+        expect(subscriptions).toHaveBeenLastCalledWith([subscriptionId], [device.subscriptions[1].subscriptionId]);
         expect(client.subscriptionIds).toEqual(device.subscriptions.map((s) => s.subscriptionId));
         expect(await client.prove(attemptId, nonce)).toBe(false);
         expect(call).toHaveBeenCalledTimes(2);
@@ -215,5 +216,65 @@ describe('Pioneer Push registration', () => {
         expect(
             parseMessage({ v: 1, kind: 'verify', attemptId: uuid(), nonce: 'invalid' }),
         ).toBeNull();
+    });
+});
+
+describe('device-specific notification choices', () => {
+    it('re-reads the revision and latest choices without changing another gateway', async () => {
+        const state = active();
+        const { call, ports } = setup(state);
+        let latest = ['input.requested'];
+        const client = new PushRegistration({
+            ...ports, types: () => latest,
+            gatewayEnabled: (id) => id === subscriptionId ? false : undefined,
+        });
+        call.mockResolvedValueOnce(device)
+            .mockImplementationOnce(async () => {
+                latest = ['turn.completed'];
+                throw new PushError(409);
+            })
+            .mockResolvedValueOnce({ ...device, subscriptions: device.subscriptions.map((s) => ({ ...s })),
+                settings: { ...device.settings, revision: 8 } })
+            .mockResolvedValueOnce({})
+            .mockResolvedValueOnce({ subscriptionId, enabled: false, revision: 4 });
+        await client.syncPreferences(true, 'ru');
+        expect(call.mock.calls[3]).toEqual([state.key, 'devices/settings',
+            { enabled: true, locale: 'ru', enabledTypes: latest, expectedRevision: 8 }, 'PUT']);
+        expect(call.mock.calls[4]).toEqual([state.key, 'subscriptions/' + subscriptionId,
+            { enabled: false, expectedRevision: 3 }, 'PUT']);
+        expect(call).toHaveBeenCalledTimes(5);
+        expect(client.subscriptionIds).toEqual(device.subscriptions.map((s) => s.subscriptionId));
+    });
+
+    it('continues with the second gateway if the first write fails and clears the failure on retry', async () => {
+        const state = active();
+        const { call, ports } = setup(state);
+        const failures = jest.fn();
+        const client = new PushRegistration({
+            ...ports, gatewayEnabled: (id) => id !== subscriptionId, gatewaySyncFailures: failures,
+        });
+        const first = { ...device.subscriptions[0] };
+        const second = { ...device.subscriptions[1] };
+        call.mockResolvedValueOnce({ ...device, subscriptions: [first, second] })
+            .mockRejectedValueOnce(new Error('failed write'))
+            .mockResolvedValueOnce({ ...second, enabled: true, revision: 3 });
+        await expect(client.syncPreferences(true, 'ru')).rejects.toThrow('failed write');
+        expect(call.mock.calls[2]).toEqual([state.key, 'subscriptions/' + second.subscriptionId,
+            { enabled: true, expectedRevision: 2 }, 'PUT']);
+        expect(failures).toHaveBeenLastCalledWith([subscriptionId]);
+        call.mockResolvedValueOnce({ ...device, subscriptions: [first, { ...second, enabled: true, revision: 3 }] })
+            .mockResolvedValueOnce({ ...first, enabled: false, revision: 4 });
+        await client.syncPreferences(true, 'ru');
+        expect(failures).toHaveBeenLastCalledWith([]);
+        expect(call).toHaveBeenCalledTimes(5);
+    });
+
+    it('uses the selected device subscription directly for tests', async () => {
+        const state = active();
+        const { call, client } = setup(state);
+        call.mockResolvedValueOnce({ result: 'queued' });
+        await client.sendTest(subscriptionId);
+        expect(call).toHaveBeenCalledTimes(1);
+        expect(call).toHaveBeenCalledWith(state.key, 'tests', expect.objectContaining({ subscriptionId }));
     });
 });

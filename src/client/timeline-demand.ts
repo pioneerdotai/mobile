@@ -52,7 +52,7 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
         });
         return () => subscription.remove();
     }, [release]);
-    const publish = useCallback(() => {
+    const publish = useCallback((before?: { row: string; scroll: number }) => {
         if (
             !active ||
             !foreground.current ||
@@ -88,18 +88,18 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
                         consumer_id: consumer,
                         generation: generation.current,
                         source_revision: snapshot.source_revision,
-                        row_ids: input.rowIds,
-                        viewed_row_ids: viewabilityIsCurrent ? input.viewedRowIds : [],
+                        row_ids: before ? [before.row] : input.rowIds,
+                        viewed_row_ids: !before && viewabilityIsCurrent ? input.viewedRowIds : [],
                         threshold: 6,
                         before: true,
-                        after: true,
+                        after: !before,
                         work: true,
                         presented_rows: true,
-                        scroll_generation: input.scrollGeneration,
-                        latest_user_turn_id: input.latest,
-                        viewed_through_turn_id: viewabilityIsCurrent ? input.viewed : null,
+                        scroll_generation: before?.scroll ?? input.scrollGeneration,
+                        latest_user_turn_id: before ? null : input.latest,
+                        viewed_through_turn_id: !before && viewabilityIsCurrent ? input.viewed : null,
                         read_requires_unread: false,
-                        prefetch_on_visibility: false,
+                        prefetch_on_visibility: !!before,
                         boundary_request_limit: 4294967295,
                     },
                 },
@@ -157,5 +157,12 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
         },
         [active, threadId, consumer],
     );
-    return { update, consumeScroll };
+    // A seek asks for the preceding page without claiming that any row was viewed.
+    const earlier = useCallback((nextScroll: () => number) => {
+        if (!snapshot?.page.has_more_before || !snapshot.rows.length) return false;
+        if (typeof snapshot.status === 'string')
+            publish({ row: snapshot.rows[0].id, scroll: nextScroll() });
+        return true;
+    }, [snapshot, publish]);
+    return { update, consumeScroll, earlier };
 }

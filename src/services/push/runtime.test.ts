@@ -27,6 +27,8 @@ const response = (data: object) => ({
     actionIdentifier: 'OPEN',
 });
 type Show = (n: ReturnType<typeof notification>) => Promise<Record<string, boolean>>;
+let mockLast: ReturnType<typeof response> | null = null;
+const mockClear = jest.fn();
 let mockShow: Show;
 let mockTask: (task: { data: object }) => Promise<number>;
 let mockReceived: (n: ReturnType<typeof notification>) => void;
@@ -71,7 +73,8 @@ jest.mock('expo-notifications', () => ({
         mockTap = cb;
     },
     addPushTokenListener: () => {},
-    getLastNotificationResponse: () => null,
+    getLastNotificationResponse: () => mockLast,
+    clearLastNotificationResponse: () => mockClear(),
     getPermissionsAsync: async () => ({ granted: true }),
     BackgroundNotificationTaskResult: { NewData: 0, NoData: 1, Failed: 2 },
     registerTaskAsync: async () => {},
@@ -113,6 +116,39 @@ describe('Expo push callbacks', () => {
         expect(listener).toHaveBeenCalledWith(expect.objectContaining({ payload: event.payload }));
         expect(usePushStore.getState().refresh).toBe(true);
         unsubscribe();
+    });
+    it('does not reopen a tap ignored while disabled or overwrite a newer OS response', () => {
+        const ignored = response({ ...event, eventId: '00000000-0000-4000-a000-000000000005' });
+        Object.assign(ignored.notification.request, { identifier: 'ignored' });
+        mockLast = response(event);
+        Object.assign(mockLast.notification.request, { identifier: 'newer' });
+        usePushStore.setState({ enabled: false });
+        mockTap(ignored);
+        usePushStore.setState({ enabled: true });
+        mockTap(ignored);
+        expect(usePushStore.getState().opened).toBeNull();
+        expect(mockClear).not.toHaveBeenCalled();
+        mockLast = null;
+    });
+    it('keeps the newest OS response when the first callback is delivered twice', () => {
+        const tap = (id: string, eventId: string) => {
+            const item = response({ ...event, eventId });
+            Object.assign(item.notification.request, { identifier: id });
+            mockTap(item);
+        };
+        const a = '00000000-0000-4000-a000-000000000003';
+        const b = '00000000-0000-4000-a000-000000000004';
+        tap('first', a);
+        const first = usePushStore.getState().opened!;
+        tap('second', b);
+        tap('first', a);
+        finishTap(first);
+        const second = usePushStore.getState().opened!;
+        expect(second.eventId).toBe(b);
+        expect(second.responseId).toBe('second');
+        finishTap(second);
+        tap('second', b);
+        expect(usePushStore.getState().opened).toBeNull();
     });
     it('retains only routing identifiers and handles a single action once', async () => {
         mockTap(response({ ...event, subscriptionId: eventId }));
