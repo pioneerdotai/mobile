@@ -60,6 +60,7 @@ import { styles as s } from './styles';
 import { useLinks } from './use-links';
 import { ResourceAccess, useAccess, type AccessScreen } from './access';
 import { moveRoute, parseInvitation, routeKind } from './presentation';
+import { SecondaryButton } from '@/components/buttons/secondary';
 
 type Step =
     | 'actions'
@@ -410,13 +411,11 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
         </View>
     );
     const action = (key: string, onPress: () => void, danger = false) => (
-        <Pressable
-            accessibilityRole="button"
-            style={danger ? s.plainButton : s.mutedButton}
+        <SecondaryButton
+            title={label(key)}
             onPress={onPress}
-        >
-            <Text style={[s.action, danger && s.danger]}>{label(key)}</Text>
-        </Pressable>
+            textStyle={danger ? { color: theme.colors.white } : undefined}
+        />
     );
     const primary = (key: string, onPress: () => void, danger = false) => (
         <Button
@@ -494,7 +493,7 @@ function GatewayLinks({ allowed }: { allowed: boolean }) {
                     <View style={s.center}>
                         <Link2 color={color} size={theme.space(8)} />
                         {heading('empty')}
-                        <Text style={s.note}>{label('empty_hint')}</Text>
+                        <Text style={[s.note, s.emptyHint]}>{label('empty_hint')}</Text>
                     </View>
                 )}
                 {!overview.links.length ? (
