@@ -8,7 +8,7 @@ import {
     SearchableOptionList,
     SelectorCard,
     SelectorRow,
-} from '@/screens/model-selector';
+} from '@/components/thread/composer/selector';
 import { speechSelection } from '@/services/providers/model-selector';
 import { useActiveThreadStore } from '@/stores/active-thread';
 

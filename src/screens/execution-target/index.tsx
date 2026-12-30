@@ -1,186 +1,138 @@
-import { useCallback, useEffect, useState } from 'react';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { useUnistyles } from 'react-native-unistyles';
-import { Check } from 'lucide-react-native';
 
-import { dispatchComposer, useComposerPublication } from '@/client/composer';
-import type { ComposerIntent } from '@/client/generated/client_intent';
-import { HStack } from '@/components/primitives/hstack';
-import { Pressable } from '@/components/primitives/pressable';
-import { Text } from '@/components/primitives/text';
-import { VStack } from '@/components/primitives/vstack';
-import { ScreenScroll, SelectorCard, SelectorRow } from '@/screens/model-selector';
-import { useActiveThreadStore } from '@/stores/active-thread';
+import { useComposerTargetPicker } from '@/client/composer-target-picker';
+import {
+    ScreenScroll,
+    SearchableOptionList,
+    SelectorCard,
+    SelectorError,
+    SelectorRow,
+    SelectorSeparator,
+} from '@/components/thread/composer/selector';
 
-type Choice = Extract<ComposerIntent, { kind: 'target' }>['action'];
-
-const TargetOption = ({
-    name,
-    detail,
-    selected,
-    disabled = false,
-    onPress,
-}: {
-    name: string;
-    detail?: string;
-    selected: boolean;
-    disabled?: boolean;
-    onPress: () => void;
-}) => {
-    const { theme } = useUnistyles();
-    return (
-        <Pressable
-            accessibilityRole="button"
-            disabled={disabled}
-            accessibilityState={{ selected, disabled }}
-            onPress={onPress}
-            style={{ marginVertical: theme.space(0.5) }}
-        >
-            <HStack
-                style={{
-                    padding: theme.space(3),
-                    alignItems: 'center',
-                    gap: theme.space(2),
-                    opacity: disabled ? 0.5 : 1,
-                }}
-            >
-                {detail != null && (
-                    <Text
-                        style={{
-                            color: disabled ? theme.colors.textMuted : theme.colors.typography,
-                        }}
-                    >
-                        ●
-                    </Text>
-                )}
-                <VStack style={{ flex: 1 }}>
-                    <Text numberOfLines={1}>{name}</Text>
-                    {detail != null && (
-                        <Text numberOfLines={1} style={{ color: theme.colors.textMuted }}>
-                            {detail}
-                        </Text>
-                    )}
-                </VStack>
-                {selected && <Check size={theme.space(4)} color={theme.colors.typography} />}
-            </HStack>
-        </Pressable>
-    );
+const backToTarget = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace({ pathname: '/execution-target' });
 };
 
 export const ExecutionTargetScreen = () => {
     const { t } = useTranslation('threads');
-    const { t: common } = useTranslation('common');
-    const { theme } = useUnistyles();
-    const active = useActiveThreadStore((s) => s.activeComposerThreadId);
-    const draft = useComposerPublication(active);
-    const [identity] = useState(
-        () => draft && { thread_id: draft.thread_id, draft_id: draft.draft_id },
-    );
-    const [menu, show] = useState<'gateway' | 'workspace' | null>(null);
-    const choose = useCallback(
-        (action: Choice) => {
-            if (!identity) return;
-            return dispatchComposer({ kind: 'target', ...identity, action });
-        },
-        [identity],
-    );
-    useEffect(() => {
-        choose({ kind: 'open' });
-        return () => {
-            choose({ kind: 'cancel' });
-        };
-    }, [choose]);
-    const state =
-        draft?.thread_id === identity?.thread_id && draft?.draft_id === identity?.draft_id
-            ? draft?.targets
-            : null;
-    if (!state?.editing) return null;
-    const machines = [
-        { id: null, name: state.active_name, detail: state.active_address, available: true },
-        ...state.gateways.map((g) => ({
-            id: g.machine.id,
-            name: g.machine.name,
-            detail:
-                g.machine.name === state.active_name ||
-                state.gateways.some(
-                    (other) =>
-                        other.machine.id !== g.machine.id && other.machine.name === g.machine.name,
-                )
-                    ? `${g.machine.os} · ${g.machine.id}`
-                    : g.machine.os,
-            available: g.supported,
-        })),
-    ];
-    const gateway = machines.find((item) => item.id === (state.gateway ?? null));
-    const space = state.gateway
-        ? state.spaces.find((s) => s.id === state.workspace)?.name
-        : state.active_workspace;
-    const unavailable = state.failed || (state.gateway && !state.loading && !state.spaces.length);
-    const close = () => {
-        if (router.canGoBack()) router.back();
+    const picker = useComposerTargetPicker();
+    if (!picker) return null;
+    const { state, choose } = picker;
+    const gatewayId = state.editing ? state.gateway : state.saved?.pair.gatewayId;
+    const gateway = state.gateways.find((g) => g.machine.id === gatewayId);
+    const gatewayName = gatewayId == null ? state.active_name : gateway?.machine.name;
+    const workspaceName =
+        gatewayId == null
+            ? state.active_workspace
+            : state.editing
+              ? state.spaces.find((space) => space.id === state.workspace)?.name
+              : state.saved?.workspace_name;
+    const unavailable =
+        state.failed ||
+        (gatewayId != null &&
+            !state.loading &&
+            (!gateway?.supported || (state.editing && !state.spaces.length)));
+
+    const open = (pathname: '/execution-target/gateway' | '/execution-target/workspace') => {
+        // Saving ends the native edit session. Start a new one for further choices.
+        if (state.editing || choose({ kind: 'open' })) router.push({ pathname });
     };
+
     return (
         <ScreenScroll>
             <SelectorCard>
                 <SelectorRow
                     label={t('targetGateway')}
-                    value={gateway?.name ?? t('targetUnavailable')}
-                    selected={Boolean(gateway)}
-                    onPress={() => show(menu === 'gateway' ? null : 'gateway')}
+                    value={gatewayName ?? t('targetUnavailable')}
+                    selected={Boolean(gatewayName)}
+                    loading={state.loading && !gatewayName}
+                    onPress={() => open('/execution-target/gateway')}
                 />
-                {menu === 'gateway' &&
-                    machines.map((item) => (
-                        <TargetOption
-                            key={item.id ?? 'active'}
-                            name={item.name}
-                            detail={item.detail}
-                            selected={gateway === item}
-                            disabled={!item.available}
-                            onPress={() => {
-                                choose({ kind: 'gateway', gateway_id: item.id });
-                                show(null);
-                            }}
-                        />
-                    ))}
+                <SelectorSeparator />
                 <SelectorRow
                     label={t('targetWorkspace')}
-                    value={space ?? t('targetChoose')}
-                    loading={state.loading}
-                    selected={Boolean(space)}
-                    disabled={!state.spaces.length || state.loading}
-                    onPress={() => show(menu === 'workspace' ? null : 'workspace')}
+                    value={workspaceName || t('targetChoose')}
+                    selected={Boolean(workspaceName)}
+                    loading={state.loading && gatewayId != null}
+                    disabled={
+                        gatewayId == null ? !workspaceName : state.loading || !gateway?.supported
+                    }
+                    onPress={() => open('/execution-target/workspace')}
                 />
-                {menu === 'workspace' &&
-                    state.spaces.map((s) => (
-                        <TargetOption
-                            key={s.id}
-                            name={s.name}
-                            selected={s.id === state.workspace}
-                            onPress={() => {
-                                choose({ kind: 'workspace', publication_id: s.id });
-                                show(null);
-                            }}
-                        />
-                    ))}
             </SelectorCard>
-            {unavailable ? <Text>{t('targetUnavailable')}</Text> : null}
-            <HStack style={{ justifyContent: 'space-between', padding: theme.space(4) }}>
-                <Pressable accessibilityRole="button" onPress={close}>
-                    <Text>{common('cancel')}</Text>
-                </Pressable>
-                <Pressable
-                    accessibilityRole="button"
-                    disabled={Boolean(
-                        state.loading || unavailable || (state.gateway && !state.workspace),
-                    )}
-                    onPress={() => {
-                        if (choose({ kind: 'save' })?.outcome === 'changed') close();
-                    }}
-                >
-                    <Text>{common('save')}</Text>
-                </Pressable>
-            </HStack>
+            {unavailable ? <SelectorError>{t('targetUnavailable')}</SelectorError> : null}
         </ScreenScroll>
+    );
+};
+
+export const ExecutionGatewayScreen = () => {
+    const { t } = useTranslation('threads');
+    const picker = useComposerTargetPicker();
+    if (!picker) return null;
+    const { state, choose } = picker;
+    const selected = (state.editing ? state.gateway : state.saved?.pair.gatewayId) ?? null;
+    const names = new Set([state.active_name]);
+    const duplicates = new Set<string>();
+    for (const { machine } of state.gateways) {
+        if (names.has(machine.name)) duplicates.add(machine.name);
+        names.add(machine.name);
+    }
+    const options = [
+        { id: null, label: state.active_name, detail: state.active_address },
+        ...state.gateways.map(({ machine, supported }) => ({
+            id: machine.id,
+            label: machine.name,
+            detail: duplicates.has(machine.name) ? `${machine.os} · ${machine.id}` : machine.os,
+            disabled: !supported,
+        })),
+    ];
+
+    return (
+        <SearchableOptionList
+            options={options}
+            selected={selected}
+            onSelect={(id) => {
+                const retry =
+                    state.failed ||
+                    (state.editing && !state.loading && id != null && !state.spaces.length);
+                if (id === selected && !retry) return backToTarget();
+                if (!state.editing && !choose({ kind: 'open' })) return;
+                if (choose({ kind: 'gateway', gateway_id: id })) backToTarget();
+            }}
+            placeholder={t('targetSearchGateways')}
+            emptyLabel={t('timelineNoSearchResults')}
+            loading={state.loading}
+            loadingLabel={t('targetLoadingGateways')}
+            error={state.failed ? t('targetUnavailable') : null}
+        />
+    );
+};
+
+export const ExecutionWorkspaceScreen = () => {
+    const { t } = useTranslation('threads');
+    const picker = useComposerTargetPicker();
+    if (!picker) return null;
+    const { state, choose } = picker;
+    const local = state.gateway == null;
+    const options = local
+        ? [{ id: null, label: state.active_workspace }]
+        : state.spaces.map(({ id, name }) => ({ id, label: name }));
+
+    return (
+        <SearchableOptionList
+            options={options}
+            selected={state.workspace ?? null}
+            onSelect={(id) => {
+                if (id == null || choose({ kind: 'workspace', publication_id: id })) backToTarget();
+            }}
+            placeholder={t('targetSearchWorkspaces')}
+            emptyLabel={t('timelineNoSearchResults')}
+            loading={!local && state.loading}
+            loadingLabel={t('targetLoadingWorkspaces')}
+            error={!options.length ? t('targetUnavailable') : null}
+        />
     );
 };

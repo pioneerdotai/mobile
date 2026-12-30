@@ -43,6 +43,9 @@ jest.mock('expo-linking', () => ({
 jest.mock('@/services/tasks/inbox-scope', () => ({
     useInboxScope: () => ({ enabled: true, key: 'inbox' }),
 }));
+jest.mock('@/client/composer-target-picker', () => ({
+    ComposerTargetPickerProvider: ({ children }: React.PropsWithChildren) => children,
+}));
 jest.mock('@/client/composer-model-picker', () => ({
     ComposerModelPickerProvider: ({ children }: React.PropsWithChildren) => children,
 }));
@@ -67,7 +70,11 @@ function MockRoute() {
     return <Text>{usePathname()}</Text>;
 }
 
-jest.mock('@/services/telemetry/thread-opening', () => ({ useThreadOpeningRoute: () => null }));
+jest.mock('@/services/telemetry/thread-opening', () => ({
+    useThreadOpeningRoute: () => null,
+    beginThreadOpening: jest.fn(),
+    threadOpening: { navigationKey: jest.fn() },
+}));
 jest.mock('@/hooks/use-active-thread-snapshot-query', () => ({
     useActiveThreadSnapshotQuery: (id: string) => ({
         data:
@@ -245,6 +252,19 @@ test('the model selector opens from below and pushes providers inside its own st
     await act(async () => router.back());
     expect(currentPath()).toBe('/model-selector');
 });
+
+test.each(['/execution-target/gateway', '/execution-target/workspace'] as const)(
+    'pushes %s inside the execution destination stack',
+    async (path) => {
+        await act(async () => router.push('/execution-target'));
+        const selector = animations();
+        await act(async () => router.push(path));
+        expect(animations()).toEqual([...selector, 'slide_from_right']);
+        expect(currentPath()).toBe(path);
+        await act(async () => router.back());
+        expect(currentPath()).toBe('/execution-target');
+    },
+);
 
 test('first and repeat visits to settings agree on the top edge across both stacks', async () => {
     await act(async () => router.navigate('/(tabs)/settings'));
