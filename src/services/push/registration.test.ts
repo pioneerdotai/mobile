@@ -76,7 +76,10 @@ describe('Pioneer Push registration', () => {
         const state = await read();
         expect(state).toMatchObject({ generation: 1, address });
         expect(state?.pending).toBeUndefined();
-        expect(subscriptions).toHaveBeenLastCalledWith([subscriptionId], [device.subscriptions[1].subscriptionId]);
+        expect(subscriptions).toHaveBeenLastCalledWith(
+            [subscriptionId],
+            [device.subscriptions[1].subscriptionId],
+        );
         expect(client.subscriptionIds).toEqual(device.subscriptions.map((s) => s.subscriptionId));
         expect(await client.prove(attemptId, nonce)).toBe(false);
         expect(call).toHaveBeenCalledTimes(2);
@@ -225,23 +228,35 @@ describe('device-specific notification choices', () => {
         const { call, ports } = setup(state);
         let latest = ['input.requested'];
         const client = new PushRegistration({
-            ...ports, types: () => latest,
-            gatewayEnabled: (id) => id === subscriptionId ? false : undefined,
+            ...ports,
+            types: () => latest,
+            gatewayEnabled: (id) => (id === subscriptionId ? false : undefined),
         });
         call.mockResolvedValueOnce(device)
             .mockImplementationOnce(async () => {
                 latest = ['turn.completed'];
                 throw new PushError(409);
             })
-            .mockResolvedValueOnce({ ...device, subscriptions: device.subscriptions.map((s) => ({ ...s })),
-                settings: { ...device.settings, revision: 8 } })
+            .mockResolvedValueOnce({
+                ...device,
+                subscriptions: device.subscriptions.map((s) => ({ ...s })),
+                settings: { ...device.settings, revision: 8 },
+            })
             .mockResolvedValueOnce({})
             .mockResolvedValueOnce({ subscriptionId, enabled: false, revision: 4 });
         await client.syncPreferences(true, 'ru');
-        expect(call.mock.calls[3]).toEqual([state.key, 'devices/settings',
-            { enabled: true, locale: 'ru', enabledTypes: latest, expectedRevision: 8 }, 'PUT']);
-        expect(call.mock.calls[4]).toEqual([state.key, 'subscriptions/' + subscriptionId,
-            { enabled: false, expectedRevision: 3 }, 'PUT']);
+        expect(call.mock.calls[3]).toEqual([
+            state.key,
+            'devices/settings',
+            { enabled: true, locale: 'ru', enabledTypes: latest, expectedRevision: 8 },
+            'PUT',
+        ]);
+        expect(call.mock.calls[4]).toEqual([
+            state.key,
+            'subscriptions/' + subscriptionId,
+            { enabled: false, expectedRevision: 3 },
+            'PUT',
+        ]);
         expect(call).toHaveBeenCalledTimes(5);
         expect(client.subscriptionIds).toEqual(device.subscriptions.map((s) => s.subscriptionId));
     });
@@ -251,7 +266,9 @@ describe('device-specific notification choices', () => {
         const { call, ports } = setup(state);
         const failures = jest.fn();
         const client = new PushRegistration({
-            ...ports, gatewayEnabled: (id) => id !== subscriptionId, gatewaySyncFailures: failures,
+            ...ports,
+            gatewayEnabled: (id) => id !== subscriptionId,
+            gatewaySyncFailures: failures,
         });
         const first = { ...device.subscriptions[0] };
         const second = { ...device.subscriptions[1] };
@@ -259,11 +276,17 @@ describe('device-specific notification choices', () => {
             .mockRejectedValueOnce(new Error('failed write'))
             .mockResolvedValueOnce({ ...second, enabled: true, revision: 3 });
         await expect(client.syncPreferences(true, 'ru')).rejects.toThrow('failed write');
-        expect(call.mock.calls[2]).toEqual([state.key, 'subscriptions/' + second.subscriptionId,
-            { enabled: true, expectedRevision: 2 }, 'PUT']);
+        expect(call.mock.calls[2]).toEqual([
+            state.key,
+            'subscriptions/' + second.subscriptionId,
+            { enabled: true, expectedRevision: 2 },
+            'PUT',
+        ]);
         expect(failures).toHaveBeenLastCalledWith([subscriptionId]);
-        call.mockResolvedValueOnce({ ...device, subscriptions: [first, { ...second, enabled: true, revision: 3 }] })
-            .mockResolvedValueOnce({ ...first, enabled: false, revision: 4 });
+        call.mockResolvedValueOnce({
+            ...device,
+            subscriptions: [first, { ...second, enabled: true, revision: 3 }],
+        }).mockResolvedValueOnce({ ...first, enabled: false, revision: 4 });
         await client.syncPreferences(true, 'ru');
         expect(failures).toHaveBeenLastCalledWith([]);
         expect(call).toHaveBeenCalledTimes(5);
@@ -275,6 +298,10 @@ describe('device-specific notification choices', () => {
         call.mockResolvedValueOnce({ result: 'queued' });
         await client.sendTest(subscriptionId);
         expect(call).toHaveBeenCalledTimes(1);
-        expect(call).toHaveBeenCalledWith(state.key, 'tests', expect.objectContaining({ subscriptionId }));
+        expect(call).toHaveBeenCalledWith(
+            state.key,
+            'tests',
+            expect.objectContaining({ subscriptionId }),
+        );
     });
 });

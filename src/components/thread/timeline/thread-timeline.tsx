@@ -399,7 +399,7 @@ const ThreadTimelineContent = ({
         }
     }, [onRefresh]);
 
-    const { consumeScroll } = publishTimelineDemand;
+    const { consumeScroll, earlier } = publishTimelineDemand;
     const toggleExpandedRow = useCallback(
         (row: TimelineRow) => {
             if (row.workDetail) {
@@ -498,7 +498,7 @@ const ThreadTimelineContent = ({
             ready,
             refresh: onRefresh,
             earlier: () =>
-                publishTimelineDemand.earlier(() => {
+                earlier(() => {
                     timelineScroll.markScrollIntent();
                     return timelineScroll.scrollGeneration();
                 }),
@@ -576,7 +576,7 @@ const ThreadTimelineContent = ({
         conversation.workspace_id,
         onRefresh,
         rows,
-        publishTimelineDemand.earlier,
+        earlier,
         timelineScroll,
         expandedRows,
         toggleExpandedRow,

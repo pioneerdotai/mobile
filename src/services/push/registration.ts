@@ -103,22 +103,42 @@ export class PushRegistration {
                 if (current) ({ enabled, locale } = current);
                 const settings = device.settings;
                 const desired = types?.(settings.enabledTypes) ?? settings.enabledTypes;
-                if (settings.enabled !== enabled || settings.locale !== locale ||
-                    (types && desired.join() !== [...settings.enabledTypes].sort().join())) {
-                    const write = (enabledTypes: string[]) => call(state.key, 'devices/settings', {
-                        enabled, locale, expectedRevision: settings.revision, enabledTypes,
-                    }, 'PUT');
+                if (
+                    settings.enabled !== enabled ||
+                    settings.locale !== locale ||
+                    (types && desired.join() !== [...settings.enabledTypes].sort().join())
+                ) {
+                    const write = (enabledTypes: string[]) =>
+                        call(
+                            state.key,
+                            'devices/settings',
+                            {
+                                enabled,
+                                locale,
+                                expectedRevision: settings.revision,
+                                enabledTypes,
+                            },
+                            'PUT',
+                        );
                     try {
                         await write(desired);
                     } catch (error) {
                         // Older v1 deployments predate mentions. Preserve the local choice
                         // and retry the full list on the next reconciliation.
-                        if (!(error instanceof PushError && error.status === 400 &&
+                        if (!(
+                            error instanceof PushError &&
+                            error.status === 400 &&
                             desired.includes('message.mentioned') &&
-                            !settings.enabledTypes.includes('message.mentioned'))) throw error;
+                            !settings.enabledTypes.includes('message.mentioned')
+                        ))
+                            throw error;
                         const legacy = desired.filter((type) => type !== 'message.mentioned');
-                        if (settings.enabled !== enabled || settings.locale !== locale ||
-                            legacy.join() !== [...settings.enabledTypes].sort().join()) await write(legacy);
+                        if (
+                            settings.enabled !== enabled ||
+                            settings.locale !== locale ||
+                            legacy.join() !== [...settings.enabledTypes].sort().join()
+                        )
+                            await write(legacy);
                     }
                 }
                 const failures = new Map<string, unknown>();
@@ -126,9 +146,16 @@ export class PushRegistration {
                     const value = gatewayEnabled?.(sub.subscriptionId);
                     if (value === undefined || value === sub.enabled) continue;
                     try {
-                        const updated = await call<typeof sub>(state.key, 'subscriptions/' + sub.subscriptionId,
-                            { enabled: value, expectedRevision: sub.revision }, 'PUT');
-                        if (updated.subscriptionId !== sub.subscriptionId || updated.enabled !== value)
+                        const updated = await call<typeof sub>(
+                            state.key,
+                            'subscriptions/' + sub.subscriptionId,
+                            { enabled: value, expectedRevision: sub.revision },
+                            'PUT',
+                        );
+                        if (
+                            updated.subscriptionId !== sub.subscriptionId ||
+                            updated.enabled !== value
+                        )
                             throw new Error('Unexpected subscription');
                         Object.assign(sub, updated);
                     } catch (error) {
@@ -142,11 +169,14 @@ export class PushRegistration {
                 this.ports.gatewaySyncFailures?.([...failures.keys()]);
                 if (failures.size) {
                     const errors = [...failures.values()];
-                    throw errors.find((e) => e instanceof PushError && e.status === 409) ?? errors[0];
+                    throw (
+                        errors.find((e) => e instanceof PushError && e.status === 409) ?? errors[0]
+                    );
                 }
                 return;
             } catch (error) {
-                if (!(error instanceof PushError && error.status === 409) || attempt >= 2) throw error;
+                if (!(error instanceof PushError && error.status === 409) || attempt >= 2)
+                    throw error;
                 device = await call<Device>(state.key, 'devices/me');
                 await this.accept(state, device);
             }
@@ -247,7 +277,8 @@ export class PushRegistration {
             if (!state?.generation || state.pending) throw new Error('Device is not verified');
             if (subscriptionId) {
                 const reply = await this.ports.call<{ result: string }>(state.key, 'tests', {
-                    subscriptionId, eventId: uuid(),
+                    subscriptionId,
+                    eventId: uuid(),
                 });
                 if (reply.result !== 'queued') throw new Error('Test suppressed');
                 return;

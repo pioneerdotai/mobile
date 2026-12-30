@@ -27,16 +27,22 @@ jest.mock('react-i18next', () => ({
 jest.mock('react-native-unistyles', () => ({
     StyleSheet: { create: () => ({}) },
     useUnistyles: () => ({
-        theme: { colors: { background: 'white', neutral: {}, lime: {}, red: {} } },
+        theme: {
+            space: (units: number) => units * 4,
+            colors: { background: 'white', neutral: {}, lime: {}, red: {} },
+        },
     }),
 }));
 jest.mock('@/hooks/use-screen', () => ({ useScreen: () => ({ options: {} }) }));
 jest.mock('@/stores/gateway', () => ({
     useGatewayStore: (selector: any) => selector({ connectionState: 'Idle', registry: {} }),
 }));
-const { useHomeTab } = require('@/screens/home/hooks');
-const { useThreadsFolderScreen } = require('@/screens/threads/folder/hooks');
-const { InboxButton } = require('./inbox');
+const { useHomeTab } =
+    jest.requireActual<typeof import('@/screens/home/hooks')>('@/screens/home/hooks');
+const { useThreadsFolderScreen } = jest.requireActual<
+    typeof import('@/screens/threads/folder/hooks')
+>('@/screens/threads/folder/hooks');
+const { InboxButton } = jest.requireActual<typeof import('./inbox')>('./inbox');
 
 // Exercises both header owners with the shared server count, including nested folders.
 describe('thread list inbox headers', () => {

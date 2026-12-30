@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import type { AudioBuffer } from 'react-native-audio-api';
+import { AudioContext, type AudioBuffer } from 'react-native-audio-api';
 import { interruptSpeech, speechPeaks, SpeechPlayback } from './speech-playback';
 
 const mockStart = jest.fn();
@@ -28,6 +28,7 @@ jest.mock('react-native-audio-api', () => ({
     },
 }));
 
+const createContext = () => new AudioContext();
 const clip = { duration: 10 } as AudioBuffer;
 
 afterEach(() => {
@@ -56,7 +57,7 @@ describe('inline speech playback', () => {
 
     it('finishes playback when the native source ends and clears its callback', async () => {
         const progress = jest.fn();
-        const playback = new SpeechPlayback(clip, progress, jest.fn());
+        const playback = new SpeechPlayback(clip, progress, jest.fn(), createContext);
         playback.toggle();
         await Promise.resolve();
         mockSource.onended?.();
@@ -68,8 +69,8 @@ describe('inline speech playback', () => {
         const one = jest.fn();
         const two = jest.fn();
         const failed = jest.fn();
-        const first = new SpeechPlayback(clip, one, failed);
-        const second = new SpeechPlayback(clip, two, failed);
+        const first = new SpeechPlayback(clip, one, failed, createContext);
+        const second = new SpeechPlayback(clip, two, failed, createContext);
         first.toggle();
         await Promise.resolve();
         mockTime = 2;
@@ -89,7 +90,7 @@ describe('inline speech playback', () => {
     });
 
     it('does not start a source if interrupted while resuming the device', async () => {
-        const player = new SpeechPlayback(clip, jest.fn(), jest.fn());
+        const player = new SpeechPlayback(clip, jest.fn(), jest.fn(), createContext);
         player.toggle();
         interruptSpeech();
         await Promise.resolve();

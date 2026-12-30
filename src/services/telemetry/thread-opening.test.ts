@@ -182,7 +182,10 @@ describe('observed screen and composer readiness', () => {
 it('keeps readiness and visible history independent and discards stale frames', () => {
     const reports: ThreadOpeningSample[] = [];
     let now = 0;
-    const timeline = new ThreadOpeningTimeline((s) => reports.push(s), () => now);
+    const timeline = new ThreadOpeningTimeline(
+        (s) => reports.push(s),
+        () => now,
+    );
     const first = timeline.claim('a', scope);
     timeline.retained('a', false);
     timeline.retained('a', true);
@@ -205,7 +208,10 @@ it('reports readiness without fabricating frames when viewability never arrives'
     jest.useFakeTimers();
     try {
         const reports: ThreadOpeningSample[] = [];
-        const timeline = new ThreadOpeningTimeline((sample) => reports.push(sample), () => 1);
+        const timeline = new ThreadOpeningTimeline(
+            (sample) => reports.push(sample),
+            () => 1,
+        );
         const token = timeline.claim('a', scope);
         const bridge = timeline.bridge('a');
         timeline.bridgeEnd(bridge.opening_key);
@@ -215,7 +221,10 @@ it('reports readiness without fabricating frames when viewability never arrives'
         expect(reports).toHaveLength(1);
         expect(reports[0]?.opening.key).toBe(bridge.opening_key);
         expect(reports[0]?.opening.timings).toEqual({
-            route: 0, bridge_begin: 0, bridge_end: 0, composer_ready: 0,
+            route: 0,
+            bridge_begin: 0,
+            bridge_end: 0,
+            composer_ready: 0,
         });
     } finally {
         jest.useRealTimers();
@@ -225,7 +234,10 @@ it('reports readiness without fabricating frames when viewability never arrives'
 it('records Send separately from the diagnostic outcome and never infers it from ready', () => {
     const reports: ThreadOpeningSample[] = [];
     let now = 0;
-    const timeline = new ThreadOpeningTimeline((sample) => reports.push(sample), () => now);
+    const timeline = new ThreadOpeningTimeline(
+        (sample) => reports.push(sample),
+        () => now,
+    );
     const first = timeline.claim('a', scope);
     now = 12;
     timeline.observe(first, scope, null, true);
@@ -244,7 +256,10 @@ it('records Send separately from the diagnostic outcome and never infers it from
 
 it('keeps a confirmed empty frame for a read-only screen and never marks send ready', () => {
     const reports: ThreadOpeningSample[] = [];
-    const timeline = new ThreadOpeningTimeline((sample) => reports.push(sample), () => 0);
+    const timeline = new ThreadOpeningTimeline(
+        (sample) => reports.push(sample),
+        () => 0,
+    );
     const token = timeline.begin('child', scope);
     const key = timeline.navigationKey('child');
     expect(timeline.navigationKey('other')).toBeUndefined();

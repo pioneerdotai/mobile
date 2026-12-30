@@ -213,7 +213,11 @@ export const useWorkspace = () => {
     );
 
     const renameExistingWorkspace = useCallback(
-        async (workspaceId: string, name: string, recentWindow?: WorkspaceRecentWindowUpdate): Promise<void> => {
+        async (
+            workspaceId: string,
+            name: string,
+            recentWindow?: WorkspaceRecentWindowUpdate,
+        ): Promise<void> => {
             ensureWorkspaceIdle();
             requireWorkspaceConnection();
 

@@ -89,62 +89,64 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
                     {t('timelineWorkflowTriggerWake', { time: wake })}
                 </Text>
             )}
-            {Array.isArray(schedules) && schedules.map((entry) => {
-                const item = asRecord(entry);
-                const trigger = item.kind === 'external'
-                    ? t('timelineWorkflowTriggerWebhook')
-                    : item.kind === 'dependency'
-                      ? t('timelineWorkflowTriggerTaskEvent')
-                      : item.kind === 'workflow_events'
-                        ? t('timelineWorkflowTriggerWorkflowEvent')
-                        : t('timelineWorkflowTriggerSchedule');
-                const parts = [
-                    trigger,
-                    'v' + String(item.revision),
-                    t('timelineWorkflowTriggerRuns', { n: Number(item.runCount) }),
-                ];
-                if (item.state === 'paused') parts.push(t('timelineWorkflowTriggerPaused'));
-                if (item.state === 'finished') parts.push(t('timelineWorkflowTriggerFinished'));
-                const outcome = asRecord(item.lastOccurrence).outcome;
-                if (outcome === 'skipped') parts.push(t('timelineWorkflowTriggerSkipped'));
-                else if (outcome === 'published') {
-                    switch (item.lastStatus) {
-                        case 'succeeded':
-                            parts.push(t('timelineWorkflowTriggerSucceeded'));
-                            break;
-                        case 'queued':
-                        case 'running':
-                            parts.push(t('timelineWorkflowTriggerRunning'));
-                            break;
-                        case 'cancelled':
-                        case 'declined':
-                            parts.push(t('timelineWorkflowTriggerCancelled'));
-                            break;
-                        case 'suspended':
-                            parts.push(t('timelineWorkflowTriggerWaiting'));
-                            break;
-                        case 'paused':
-                        case 'pausing':
-                            parts.push(t('timelineWorkflowTriggerPaused'));
-                            break;
-                        case 'blocked':
-                        case 'failed':
-                        case 'timed_out':
-                            parts.push(t('timelineWorkflowTriggerFailed'));
-                            break;
-                    }
-                } else if (outcome) parts.push(t('timelineWorkflowTriggerRejected'));
-                const next = workflowTime(item.nextFireAt, 1000);
-                const resume = workflowTime(item.wakeAtMs);
-                const lines = [parts.join(' · ')];
-                if (resume) lines.push(t('timelineWorkflowTriggerWake', { time: resume }));
-                if (next) lines.push(t('timelineWorkflowTriggerNext', { time: next }));
-                return (
-                    <Text key={String(item.scheduleId)} style={styles.codeLabel}>
-                        {lines.join('\n')}
-                    </Text>
-                );
-            })}
+            {Array.isArray(schedules) &&
+                schedules.map((entry) => {
+                    const item = asRecord(entry);
+                    const trigger =
+                        item.kind === 'external'
+                            ? t('timelineWorkflowTriggerWebhook')
+                            : item.kind === 'dependency'
+                              ? t('timelineWorkflowTriggerTaskEvent')
+                              : item.kind === 'workflow_events'
+                                ? t('timelineWorkflowTriggerWorkflowEvent')
+                                : t('timelineWorkflowTriggerSchedule');
+                    const parts = [
+                        trigger,
+                        'v' + String(item.revision),
+                        t('timelineWorkflowTriggerRuns', { n: Number(item.runCount) }),
+                    ];
+                    if (item.state === 'paused') parts.push(t('timelineWorkflowTriggerPaused'));
+                    if (item.state === 'finished') parts.push(t('timelineWorkflowTriggerFinished'));
+                    const outcome = asRecord(item.lastOccurrence).outcome;
+                    if (outcome === 'skipped') parts.push(t('timelineWorkflowTriggerSkipped'));
+                    else if (outcome === 'published') {
+                        switch (item.lastStatus) {
+                            case 'succeeded':
+                                parts.push(t('timelineWorkflowTriggerSucceeded'));
+                                break;
+                            case 'queued':
+                            case 'running':
+                                parts.push(t('timelineWorkflowTriggerRunning'));
+                                break;
+                            case 'cancelled':
+                            case 'declined':
+                                parts.push(t('timelineWorkflowTriggerCancelled'));
+                                break;
+                            case 'suspended':
+                                parts.push(t('timelineWorkflowTriggerWaiting'));
+                                break;
+                            case 'paused':
+                            case 'pausing':
+                                parts.push(t('timelineWorkflowTriggerPaused'));
+                                break;
+                            case 'blocked':
+                            case 'failed':
+                            case 'timed_out':
+                                parts.push(t('timelineWorkflowTriggerFailed'));
+                                break;
+                        }
+                    } else if (outcome) parts.push(t('timelineWorkflowTriggerRejected'));
+                    const next = workflowTime(item.nextFireAt, 1000);
+                    const resume = workflowTime(item.wakeAtMs);
+                    const lines = [parts.join(' · ')];
+                    if (resume) lines.push(t('timelineWorkflowTriggerWake', { time: resume }));
+                    if (next) lines.push(t('timelineWorkflowTriggerNext', { time: next }));
+                    return (
+                        <Text key={String(item.scheduleId)} style={styles.codeLabel}>
+                            {lines.join('\n')}
+                        </Text>
+                    );
+                })}
             {calls.map((call) => {
                 const stepId = detailString(call, 'stepId');
                 if (!stepId) return null;
@@ -156,7 +158,9 @@ export const SystemEventRow = ({ row, expanded, onToggle, onOpenSource }: System
                     parts.push(t('timelineWorkflowItems', { done, total }));
                     parts.push(t('timelineWorkflowConcurrency', { n }));
                     if (Array.isArray(call.failedIndices) && call.failedIndices.length) {
-                        const items = call.failedIndices.map((i) => '#' + (Number(i) + 1)).join(', ');
+                        const items = call.failedIndices
+                            .map((i) => '#' + (Number(i) + 1))
+                            .join(', ');
                         parts.push(t('timelineWorkflowFailedItems', { items }));
                     }
                 }
@@ -536,8 +540,13 @@ const workflowTime = (value: unknown, scale = 1): string | undefined => {
     const date = new Date(value * scale);
     if (!Number.isFinite(date.getTime())) return undefined;
     return date.toLocaleString(undefined, {
-        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit',
-        minute: '2-digit', second: '2-digit', timeZoneName: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZoneName: 'short',
     });
 };
 

@@ -12,12 +12,22 @@ const clock = (seconds: number) =>
     Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0');
 
 export const SpeechPlayer = ({ uri }: { uri: string }) => {
+    const [attempt, retry] = useState(0);
+    return (
+        <SpeechClip
+            key={JSON.stringify([uri, attempt])}
+            uri={uri}
+            onRetry={() => retry((n) => n + 1)}
+        />
+    );
+};
+
+const SpeechClip = ({ uri, onRetry }: { uri: string; onRetry: () => void }) => {
     const { t } = useTranslation('threads');
     const player = useRef<SpeechPlayback | null>(null);
     const [audio, setAudio] = useState<{ duration: number; peaks: number[] }>();
     const [progress, setProgress] = useState({ seconds: 0, playing: false });
     const [failed, setFailed] = useState(false);
-    const [attempt, retry] = useState(0);
     const [width, setWidth] = useState(0);
     const barCount = Math.floor((width + BAR_GAP) / (BAR_WIDTH + BAR_GAP));
     const bars = useMemo(
@@ -27,16 +37,14 @@ export const SpeechPlayer = ({ uri }: { uri: string }) => {
 
     useEffect(() => {
         let disposed = false;
-        setFailed(false);
-        setAudio(undefined);
-        setProgress({ seconds: 0, playing: false });
         void decodeSpeech(uri)
-            .then(({ buffer, peaks }) => {
+            .then(({ buffer, peaks, createContext }) => {
                 if (disposed) return;
                 player.current = new SpeechPlayback(
                     buffer,
                     (seconds, playing) => setProgress({ seconds, playing }),
                     () => setFailed(true),
+                    createContext,
                 );
                 setAudio({ duration: buffer.duration, peaks });
             })
@@ -52,15 +60,11 @@ export const SpeechPlayer = ({ uri }: { uri: string }) => {
             player.current?.dispose();
             player.current = null;
         };
-    }, [uri, attempt]);
+    }, [uri]);
 
     if (failed)
         return (
-            <Pressable
-                accessibilityRole="button"
-                style={styles.container}
-                onPress={() => retry((n) => n + 1)}
-            >
+            <Pressable accessibilityRole="button" style={styles.container} onPress={onRetry}>
                 <Text style={styles.label}>
                     {t('speechFailed')} · {t('common:retry')}
                 </Text>

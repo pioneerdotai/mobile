@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type * as CallIcons from 'lucide-react-native';
+import { Phone } from 'lucide-react-native';
 import {
     latestCall,
     openCall,
@@ -12,9 +12,6 @@ import {
 import type { CallTarget } from '@/services/calls/gateway';
 
 export const CALL_BANNER_HEIGHT = 28;
-
-// These controls are optional on the normal thread navigation path.
-const callIcons = (): typeof CallIcons => require('lucide-react-native');
 
 export function ThreadCallButton({ target }: { target: CallTarget }) {
     const { t } = useTranslation('threads');
@@ -28,7 +25,6 @@ export function ThreadCallButton({ target }: { target: CallTarget }) {
     }, [connected, target]);
     const label = t(missed ? 'callAgain' : call?.phase === 'active' ? 'callJoin' : 'callStart');
     if (!connected) return null;
-    const { Phone } = callIcons();
     return (
         <View style={styles.threadButtonGroup}>
             {missed && <Text style={styles.missed}>{t('callMissed')}</Text>}
@@ -60,7 +56,6 @@ export function useCallBanner() {
 export function CallBanner() {
     const { t } = useTranslation('threads');
     const title = useCalls((state) => state.active?.call.title ?? state.held?.call.title);
-    const { Phone } = callIcons();
     return (
         <Pressable
             accessibilityRole="button"

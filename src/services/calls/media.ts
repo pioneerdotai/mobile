@@ -1,13 +1,32 @@
 import type * as LiveKitNative from '@livekit/react-native';
 import type * as LiveKit from 'livekit-client';
 import { Platform } from 'react-native';
-import type * as NativePermissions from 'react-native-permissions';
 
 import { interruptSpeech } from '@/services/voice/speech-playback';
 
-let registered = false;
-export const getCallSdk = (): typeof LiveKit => require('livekit-client');
-const nativeMedia = (): typeof LiveKitNative => require('@livekit/react-native');
+// Load WebRTC only when joining a call. Its globals must exist before the SDK starts.
+let native: typeof LiveKitNative | undefined;
+let sdk: typeof LiveKit | undefined;
+
+export const prepareCallMedia = async () => {
+    if (!native) {
+        const module = await import('@livekit/react-native');
+        if (!native) {
+            module.registerGlobals();
+            native = module;
+        }
+    }
+    sdk ??= await import('livekit-client');
+};
+
+export const getCallSdk = () => {
+    if (!sdk) throw new Error('Call SDK is not ready');
+    return sdk;
+};
+const nativeMedia = () => {
+    if (!native) throw new Error('Call media is not ready');
+    return native;
+};
 export const getCallVideoRenderer = () => nativeMedia().VideoTrack;
 
 export const startCallAudio = () => {
@@ -15,20 +34,10 @@ export const startCallAudio = () => {
     return nativeMedia().AudioSession.startAudioSession();
 };
 
-export const newCallRoom = () => {
-    if (!registered) {
-        nativeMedia().registerGlobals();
-        registered = true;
-    }
-    return new (getCallSdk().Room)();
-};
+export const newCallRoom = () => new (getCallSdk().Room)();
 
 export const requestCallPermission = async (device: 'microphone' | 'camera') => {
-    const {
-        PERMISSIONS,
-        request,
-        RESULTS,
-    }: typeof NativePermissions = require('react-native-permissions');
+    const { PERMISSIONS, request, RESULTS } = await import('react-native-permissions');
     const permissions =
         Platform.OS === 'ios'
             ? { microphone: PERMISSIONS.IOS.MICROPHONE, camera: PERMISSIONS.IOS.CAMERA }
@@ -47,7 +56,7 @@ export async function closeCallRoom(room: LiveKit.Room, audioStarting: Promise<v
             await room.disconnect(true);
         } finally {
             await audioStarting?.catch(() => undefined);
-            await nativeMedia().AudioSession.stopAudioSession();
+            await native?.AudioSession.stopAudioSession();
         }
     }
 }

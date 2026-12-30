@@ -58,13 +58,19 @@ export function linkForEndpoint(links: readonly Link[], endpoint: SavedEndpoint)
 
 // A saved endpoint may be edited or reused. Reject a known server mismatch
 // before selecting it, then check the full authenticated identity on connection.
-export function linkedEndpoint(link: Link, selected: string | null | undefined,
-    endpoints: readonly SavedEndpoint[]) {
+export function linkedEndpoint(
+    link: Link,
+    selected: string | null | undefined,
+    endpoints: readonly SavedEndpoint[],
+) {
     const [origin, gateway] = JSON.parse(link.owner);
     if (origin !== PUSH_ORIGIN || !gateway || link.retiring || link.revision === undefined)
         return undefined;
-    const aliases = endpoints.filter((e) => link.endpoints.includes(e.id) &&
-        (!e.server_gateway_id || e.server_gateway_id === gateway));
+    const aliases = endpoints.filter(
+        (e) =>
+            link.endpoints.includes(e.id) &&
+            (!e.server_gateway_id || e.server_gateway_id === gateway),
+    );
     return (aliases.find((e) => e.id === selected) ?? aliases[0])?.id;
 }
 
@@ -81,9 +87,11 @@ export class PushBindings {
         const links = this.ports.load();
         for (const link of links) {
             if (link.retiring) continue;
-            link.endpoints = link.endpoints.filter((id) =>
-                id !== removed && (!endpoints || endpoints.includes(id)) &&
-                (!route || id !== route.endpoint || link.owner === owner(route)),
+            link.endpoints = link.endpoints.filter(
+                (id) =>
+                    id !== removed &&
+                    (!endpoints || endpoints.includes(id)) &&
+                    (!route || id !== route.endpoint || link.owner === owner(route)),
             );
             if (route && owner(route) === link.owner && !link.endpoints.includes(route.endpoint))
                 link.endpoints.push(route.endpoint);
@@ -107,10 +115,16 @@ export class PushBindings {
     }
 
     matches(id: string, route: Route) {
-        return this.ports.load().some((link) =>
-            !link.retiring && link.id === id && link.owner === owner(route) &&
-            link.endpoints.includes(route.endpoint) && link.revision !== undefined,
-        );
+        return this.ports
+            .load()
+            .some(
+                (link) =>
+                    !link.retiring &&
+                    link.id === id &&
+                    link.owner === owner(route) &&
+                    link.endpoints.includes(route.endpoint) &&
+                    link.revision !== undefined,
+            );
     }
 
     // Serialize uncertain HTTP/RPC outcomes. Always reread the journal after
@@ -145,10 +159,12 @@ export class PushBindings {
                 }
             }
             if (route && link.owner === owner(route) && link.revision !== undefined) {
-                const reply = await this.ports.rpc(route, {
-                    kind: 'unbind',
-                    params: { subscriptionId: link.id, expectedRevision: link.revision },
-                }).catch(() => null);
+                const reply = await this.ports
+                    .rpc(route, {
+                        kind: 'unbind',
+                        params: { subscriptionId: link.id, expectedRevision: link.revision },
+                    })
+                    .catch(() => null);
                 if (!reply || reply.kind === 'unavailable') {
                     retry = true;
                     continue;
@@ -161,9 +177,11 @@ export class PushBindings {
     }
 
     private retire(id: string) {
-        this.ports.save(this.ports.load().map((l) =>
-            l.id === id ? { ...l, retiring: true, endpoints: [] } : l,
-        ));
+        this.ports.save(
+            this.ports
+                .load()
+                .map((l) => (l.id === id ? { ...l, retiring: true, endpoints: [] } : l)),
+        );
     }
 
     private async bind(key: string, owned: readonly string[], route: Route): Promise<void> {
@@ -176,9 +194,13 @@ export class PushBindings {
         if (status.kind !== 'status') throw new Error('Gateway push status unavailable');
         const remote = status.value;
         this.ports.notice?.(
-            remote.mode === 'disabled' ? 'gatewayDisabled'
-                : remote.version !== 1 ? 'gatewayUnavailable'
-                : remote.origin !== PUSH_ORIGIN ? 'gatewayMismatch' : null,
+            remote.mode === 'disabled'
+                ? 'gatewayDisabled'
+                : remote.version !== 1
+                  ? 'gatewayUnavailable'
+                  : remote.origin !== PUSH_ORIGIN
+                    ? 'gatewayMismatch'
+                    : null,
         );
         let link = this.ports.load().find((l) => l.owner === owner(route) && !l.retiring);
         if (remote.mode === 'disabled' || remote.origin !== PUSH_ORIGIN || remote.version !== 1) {
@@ -209,7 +231,9 @@ export class PushBindings {
         if (!link) {
             if (this.route !== route) return;
             link = {
-                id: uuid(), owner: owner(route), endpoints: [route.endpoint],
+                id: uuid(),
+                owner: owner(route),
+                endpoints: [route.endpoint],
                 expectedRevision: remote.revision,
             };
             this.ports.save([...this.ports.load(), link]);
@@ -221,20 +245,29 @@ export class PushBindings {
         if (this.route !== route || !this.allows(id)) return;
         let created = false;
         try {
-            const sub = await this.ports.call<{ subscriptionId: string; revision: number; enabled: boolean }>(
-                key, 'subscriptions', sender,
-            );
+            const sub = await this.ports.call<{
+                subscriptionId: string;
+                revision: number;
+                enabled: boolean;
+            }>(key, 'subscriptions', sender);
             created = true;
             // A recreated subscription starts enabled. Restore a prior mute before
             // the gateway receives its sender capability, including on a replay.
             if (this.ports.muted?.(link.owner) && sub.enabled) {
                 if (sub.subscriptionId !== id) throw new Error('Unexpected subscription');
-                await this.ports.call(key, 'subscriptions/' + id, {
-                    expectedRevision: sub.revision, enabled: false,
-                }, 'PUT');
+                await this.ports.call(
+                    key,
+                    'subscriptions/' + id,
+                    {
+                        expectedRevision: sub.revision,
+                        enabled: false,
+                    },
+                    'PUT',
+                );
             }
         } catch (error) {
-            if (!created && error instanceof PushError && [409, 410].includes(error.status)) this.retire(id);
+            if (!created && error instanceof PushError && [409, 410].includes(error.status))
+                this.retire(id);
             throw error;
         }
         if (this.route !== route || !this.allows(id)) return;
@@ -257,6 +290,6 @@ export class PushBindings {
 
     private async accept(id: string, revision: number) {
         await this.ports.erase(id);
-        this.ports.save(this.ports.load().map((l) => l.id === id ? { ...l, revision } : l));
+        this.ports.save(this.ports.load().map((l) => (l.id === id ? { ...l, revision } : l)));
     }
 }

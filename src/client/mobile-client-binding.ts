@@ -938,7 +938,9 @@ export class MobileClientBinding {
                         acquired = true;
                         this.#setScopeDemand(
                             state,
-                            scope.kind === 'timeline' && !state.focusedRoutes ? 'prefetch' : 'visible',
+                            scope.kind === 'timeline' && !state.focusedRoutes
+                                ? 'prefetch'
+                                : 'visible',
                         );
                     } catch (error) {
                         state.listeners.delete(registration);

@@ -22,17 +22,34 @@ export function PushController() {
             !state.sessionTerminalReason,
     );
     const {
-        registry, bootstrapped, busy, sessionPrincipalId, sessionDeviceId, sessionId,
-        sessionConnectionGeneration, sessionTerminalReason,
+        registry,
+        bootstrapped,
+        busy,
+        sessionPrincipalId,
+        sessionDeviceId,
+        sessionId,
+        sessionConnectionGeneration,
+        sessionTerminalReason,
     } = useGatewayStore((state) => state);
     const selected = registry.active_gateway_id;
     const route = useMemo<Route | null>(() => {
-        if (!authenticated || !selected || !sessionPrincipalId || !sessionId ||
-            !sessionDeviceId || sessionConnectionGeneration == null) return null;
+        if (
+            !authenticated ||
+            !selected ||
+            !sessionPrincipalId ||
+            !sessionId ||
+            !sessionDeviceId ||
+            sessionConnectionGeneration == null
+        )
+            return null;
         const connection = gatewaySessionPublication()?.connections[selected]?.connected;
-        if (!connection || connection.connection_id !== sessionConnectionGeneration ||
+        if (
+            !connection ||
+            connection.connection_id !== sessionConnectionGeneration ||
             connection.metadata.device_id !== sessionDeviceId ||
-            connection.metadata.session_id !== sessionId) return null;
+            connection.metadata.session_id !== sessionId
+        )
+            return null;
         return {
             endpoint: selected,
             gateway_id: connection.metadata.gateway_id,
@@ -41,15 +58,28 @@ export function PushController() {
             session_id: sessionId,
             connection_id: sessionConnectionGeneration,
         };
-    }, [authenticated, selected, sessionPrincipalId, sessionDeviceId, sessionId, sessionConnectionGeneration]);
+    }, [
+        authenticated,
+        selected,
+        sessionPrincipalId,
+        sessionDeviceId,
+        sessionId,
+        sessionConnectionGeneration,
+    ]);
     useEffect(() => {
-        const endpoints = bootstrapped && !busy
-            ? [...(registry.remotes ?? []), ...(registry.local ? [registry.local] : [])]
-                .map((e) => e.id)
-                // Expiry can be recovered through the saved endpoint. Logout and
-                // revocation still retire the old binding immediately.
-                .filter((id) => id !== selected || !sessionTerminalReason || sessionTerminalReason === 'session_expired')
-            : undefined;
+        const endpoints =
+            bootstrapped && !busy
+                ? [...(registry.remotes ?? []), ...(registry.local ? [registry.local] : [])]
+                      .map((e) => e.id)
+                      // Expiry can be recovered through the saved endpoint. Logout and
+                      // revocation still retire the old binding immediately.
+                      .filter(
+                          (id) =>
+                              id !== selected ||
+                              !sessionTerminalReason ||
+                              sessionTerminalReason === 'session_expired',
+                      )
+                : undefined;
         setPushRoutes(route, endpoints);
     }, [route, registry, bootstrapped, busy, selected, sessionTerminalReason]);
     const refresh = usePushStore((state) => state.refresh);

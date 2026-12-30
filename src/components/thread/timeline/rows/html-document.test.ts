@@ -63,28 +63,44 @@ describe('HTML renderer boundary', () => {
     it('writes theme tokens for same-mode palette updates and mode changes', () => {
         const palette = {
             appearance: 'light' as const,
-            background: '#fff', foreground: '#111', muted: '#777', border: '#ddd',
-            accent: '#222', 'accent-foreground': '#fafafa',
+            background: '#fff',
+            foreground: '#111',
+            muted: '#777',
+            border: '#ddd',
+            accent: '#222',
+            'accent-foreground': '#fafafa',
         };
         const document = prepare('<input value="retained">', 'generation', palette);
-        const script = document.slice(document.indexOf('<script>') + 8, document.indexOf('</script>'));
+        const script = document.slice(
+            document.indexOf('<script>') + 8,
+            document.indexOf('</script>'),
+        );
         const tokens = new Map<string, string>();
-        const style = { colorScheme: '', setProperty: (key: string, value: string) => tokens.set(key, value) };
+        const style = {
+            colorScheme: '',
+            setProperty: (key: string, value: string) => tokens.set(key, value),
+        };
         const listeners = new Map<string, (event: { detail: unknown }) => void>();
         const host = {
             documentElement: { style },
             addEventListener: () => {},
         };
         const window: Record<string, unknown> = {
-            addEventListener: (name: string, listener: (event: { detail: unknown }) => void) => listeners.set(name, listener),
+            addEventListener: (name: string, listener: (event: { detail: unknown }) => void) =>
+                listeners.set(name, listener),
         };
         window.top = window;
         runInNewContext(script, { window, document: host, requestAnimationFrame: () => 1 });
         expect(tokens.get('--pioneer-accent')).toBe('#222');
         for (const appearance of ['light', 'dark'] as const) {
-            listeners.get('pioneer-theme')!({ detail: {
-                ...palette, appearance, accent: '#456', 'accent-foreground': '#fed',
-            } });
+            listeners.get('pioneer-theme')!({
+                detail: {
+                    ...palette,
+                    appearance,
+                    accent: '#456',
+                    'accent-foreground': '#fed',
+                },
+            });
             expect(style.colorScheme).toBe(appearance);
             expect(tokens.get('--pioneer-accent')).toBe('#456');
             expect(tokens.get('--pioneer-accent-foreground')).toBe('#fed');

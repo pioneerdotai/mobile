@@ -1,2 +1,4 @@
 import { ComposerPackageCapabilitiesScreen } from '../packages';
-export const ComposerPluginCapabilitiesScreen = () => <ComposerPackageCapabilitiesScreen kind="plugins" />;
+export const ComposerPluginCapabilitiesScreen = () => (
+    <ComposerPackageCapabilitiesScreen kind="plugins" />
+);

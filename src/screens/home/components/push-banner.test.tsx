@@ -84,9 +84,13 @@ jest.mock('@/components/typography/title', () => ({ Title: 'Title' }));
 
 describe('Home push prompt and notification settings', () => {
     let tree: ReactTestRenderer;
-    const master = () => tree.root.findByType(NotificationSettings).find(
-        (node) => node.type === Switch && node.props.accessibilityLabel === 'notifications.title',
-    );
+    const master = () =>
+        tree.root
+            .findByType(NotificationSettings)
+            .find(
+                (node) =>
+                    node.type === Switch && node.props.accessibilityLabel === 'notifications.title',
+            );
     const buttons = () =>
         tree.root
             .findByType(PushBanner)
@@ -155,7 +159,8 @@ describe('Home push prompt and notification settings', () => {
             usePushStore.setState({ permission: 'granted', enabled: true, status: 'ready' });
         });
         expect(master().props.value).toBe(true);
-        mockReadInstallation.mockResolvedValueOnce(JSON.stringify({ generation: 1 }))
+        mockReadInstallation
+            .mockResolvedValueOnce(JSON.stringify({ generation: 1 }))
             .mockResolvedValueOnce(JSON.stringify({ generation: 1 }));
         mockSync.mockRejectedValueOnce(new PushError(503, 60));
         await act(async () => master().props.onValueChange(false));
@@ -164,7 +169,9 @@ describe('Home push prompt and notification settings', () => {
         expect(usePushStore.getState().status).toBe('retry');
         const screen = tree.root.findByType(NotificationSettings);
         expect(screen.findByProps({ children: 'notifications.retry' })).toBeTruthy();
-        await act(async () => { await refreshPush(); });
+        await act(async () => {
+            await refreshPush();
+        });
         expect(mockSync).toHaveBeenLastCalledWith(false, 'en', undefined);
         expect(usePushStore.getState().status).toBe('off');
         expect(screen.findAllByProps({ children: 'notifications.retry' })).toHaveLength(0);
@@ -181,10 +188,20 @@ describe('Home push prompt and notification settings', () => {
             const sections = scroll().children;
             const controls = sections[0];
             const device = sections[sections.length - 1];
-            expect(screen().findAllByType(Switch).map((node) => node.props.accessibilityLabel)).toEqual([
-                'notifications.title', 'notifications.approvals', 'notifications.questions',
-                'notifications.completions', 'notifications.errors', 'notifications.tasks',
-                'notifications.reviews', 'notifications.workflows', 'notifications.mentions',
+            expect(
+                screen()
+                    .findAllByType(Switch)
+                    .map((node) => node.props.accessibilityLabel),
+            ).toEqual([
+                'notifications.title',
+                'notifications.approvals',
+                'notifications.questions',
+                'notifications.completions',
+                'notifications.errors',
+                'notifications.tasks',
+                'notifications.reviews',
+                'notifications.workflows',
+                'notifications.mentions',
             ]);
             if (typeof controls === 'string' || typeof device === 'string')
                 throw Error('Expected sections');

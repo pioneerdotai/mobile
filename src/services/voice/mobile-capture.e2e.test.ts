@@ -69,7 +69,8 @@ describe('mobile voice capture with fake native and Client ports', () => {
     };
 
     const audio = (samples: Float32Array, rate = 16000) => ({
-        buffer: { getChannelData: () => samples, sampleRate: rate }, numFrames: samples.length,
+        buffer: { getChannelData: () => samples, sampleRate: rate },
+        numFrames: samples.length,
     });
     // Establish first audio before native start returns; cases below then inspect
     // only post-ready traffic. Dedicated readiness cases retain the first packet.
@@ -142,7 +143,10 @@ describe('mobile voice capture with fake native and Client ports', () => {
             },
         });
         const staleAudio = emitAudioReady;
-        emitAudioReady?.({ buffer: { getChannelData: () => new Float32Array([0.5, 0.25, 0]), sampleRate: 48000 }, numFrames: 3 });
+        emitAudioReady?.({
+            buffer: { getChannelData: () => new Float32Array([0.5, 0.25, 0]), sampleRate: 48000 },
+            numFrames: 3,
+        });
         jest.useFakeTimers();
         jest.mocked(AudioManager.getDevicesInfo).mockResolvedValue({
             availableInputs: [],
@@ -162,9 +166,16 @@ describe('mobile voice capture with fake native and Client ports', () => {
         await restarting;
         expect(AudioManager.setAudioSessionActivity).toHaveBeenNthCalledWith(2, false);
         expect(AudioManager.setAudioSessionActivity).toHaveBeenNthCalledWith(3, true);
-        expect(jest.mocked(pioneerClient.voiceAudioChunk).mock.calls.map(([metadata]) => metadata.action)).toEqual(['process', 'segment']);
+        expect(
+            jest
+                .mocked(pioneerClient.voiceAudioChunk)
+                .mock.calls.map(([metadata]) => metadata.action),
+        ).toEqual(['process', 'segment']);
         const countBeforeStale = jest.mocked(pioneerClient.voiceAudioChunk).mock.calls.length;
-        staleAudio?.({ buffer: { getChannelData: () => new Float32Array([1]), sampleRate: 48000 }, numFrames: 1 });
+        staleAudio?.({
+            buffer: { getChannelData: () => new Float32Array([1]), sampleRate: 48000 },
+            numFrames: 1,
+        });
         expect(pioneerClient.voiceAudioChunk).toHaveBeenCalledTimes(countBeforeStale);
         emitAudioReady?.({
             buffer: { getChannelData: () => new Float32Array([0.5]), sampleRate: 16000 },
@@ -285,11 +296,14 @@ describe('mobile voice capture with fake native and Client ports', () => {
         await session.commit(async () => turnContext);
 
         expect(pioneerClient.voiceAudioChunk).toHaveBeenLastCalledWith(
-            { operation, session_id: session.sessionId, action: 'finish' }, expect.any(ArrayBuffer),
+            { operation, session_id: session.sessionId, action: 'finish' },
+            expect.any(ArrayBuffer),
         );
         const flushOrder = jest.mocked(pioneerClient.voiceAudioChunk).mock.invocationCallOrder[1];
         expect(jest.mocked(recorder.stop).mock.invocationCallOrder[0]).toBeLessThan(flushOrder);
-        expect(flushOrder).toBeLessThan(jest.mocked(pioneerClient.voiceSessionFinalize).mock.invocationCallOrder[0]);
+        expect(flushOrder).toBeLessThan(
+            jest.mocked(pioneerClient.voiceSessionFinalize).mock.invocationCallOrder[0],
+        );
         expect(pioneerClient.voiceSessionFinalize).toHaveBeenCalledTimes(1);
         expect(pioneerClient.voiceSessionFinalize).toHaveBeenCalledWith({
             operation,
@@ -333,8 +347,12 @@ describe('mobile voice capture with fake native and Client ports', () => {
         const lateAudio = emitAudioReady;
         let stopEntered!: () => void;
         let releaseStop!: () => void;
-        const stopping = new Promise<void>((resolve) => { stopEntered = resolve; });
-        const stopped = new Promise<void>((resolve) => { releaseStop = resolve; });
+        const stopping = new Promise<void>((resolve) => {
+            stopEntered = resolve;
+        });
+        const stopped = new Promise<void>((resolve) => {
+            releaseStop = resolve;
+        });
         recorder.stop.mockImplementationOnce(async () => {
             stopEntered();
             await stopped;
@@ -349,7 +367,10 @@ describe('mobile voice capture with fake native and Client ports', () => {
         const rejection = expect(ending).rejects.toThrow('synthetic tail failure');
         expect(session.commit(prepare)).toBe(ending);
         await stopping;
-        lateAudio?.({ buffer: { getChannelData: () => new Float32Array([1]), sampleRate: 16000 }, numFrames: 1 });
+        lateAudio?.({
+            buffer: { getChannelData: () => new Float32Array([1]), sampleRate: 16000 },
+            numFrames: 1,
+        });
         expect(pioneerClient.voiceAudioChunk).not.toHaveBeenCalled();
         releaseStop();
         await rejection;
@@ -363,22 +384,37 @@ describe('mobile voice capture with fake native and Client ports', () => {
         expect(recorder.stop).toHaveBeenCalledTimes(1);
     });
 
-    it.each([0, 7999, 384001, Number.NaN, Number.POSITIVE_INFINITY, 16000.5])('rejects invalid actual rate %s without forwarding samples', async (sampleRate) => {
-        const session = await readyCapture({ operation });
-        emitAudioReady?.({ buffer: { getChannelData: () => new Float32Array([0.5]), sampleRate }, numFrames: 1 });
-        await session.cancel();
-        expect(pioneerClient.voiceAudioChunk).not.toHaveBeenCalled();
-        expect(pioneerClient.voiceSessionFinalize).not.toHaveBeenCalled();
-        expect(pioneerClient.voiceSessionCancel).toHaveBeenCalledTimes(1);
-        expect(pioneerClient.gatewayTransportRelease).toHaveBeenCalledTimes(1);
-    });
+    it.each([0, 7999, 384001, Number.NaN, Number.POSITIVE_INFINITY, 16000.5])(
+        'rejects invalid actual rate %s without forwarding samples',
+        async (sampleRate) => {
+            const session = await readyCapture({ operation });
+            emitAudioReady?.({
+                buffer: { getChannelData: () => new Float32Array([0.5]), sampleRate },
+                numFrames: 1,
+            });
+            await session.cancel();
+            expect(pioneerClient.voiceAudioChunk).not.toHaveBeenCalled();
+            expect(pioneerClient.voiceSessionFinalize).not.toHaveBeenCalled();
+            expect(pioneerClient.voiceSessionCancel).toHaveBeenCalledTimes(1);
+            expect(pioneerClient.gatewayTransportRelease).toHaveBeenCalledTimes(1);
+        },
+    );
 
     it('discards the tail and cancels once when native stop rejects', async () => {
         const session = await readyCapture({ operation });
-        emitAudioReady?.({ buffer: { getChannelData: () => new Float32Array([0.5]), sampleRate: 48000 }, numFrames: 1 });
-        recorder.stop.mockImplementationOnce(async () => { throw new Error('stop failed'); });
+        emitAudioReady?.({
+            buffer: { getChannelData: () => new Float32Array([0.5]), sampleRate: 48000 },
+            numFrames: 1,
+        });
+        recorder.stop.mockImplementationOnce(async () => {
+            throw new Error('stop failed');
+        });
         await expect(session.commit(async () => turnContext)).rejects.toThrow('stop failed');
-        expect(jest.mocked(pioneerClient.voiceAudioChunk).mock.calls.map(([metadata]) => metadata.action)).toEqual(['process']);
+        expect(
+            jest
+                .mocked(pioneerClient.voiceAudioChunk)
+                .mock.calls.map(([metadata]) => metadata.action),
+        ).toEqual(['process']);
         expect(pioneerClient.voiceSessionFinalize).not.toHaveBeenCalled();
         expect(pioneerClient.voiceSessionCancel).toHaveBeenCalledTimes(1);
         expect(pioneerClient.gatewayTransportRelease).toHaveBeenCalledTimes(1);
@@ -400,7 +436,9 @@ describe('mobile voice capture with fake native and Client ports', () => {
             let stopEntered!: () => void;
             let completeStop!: (result: { status: 'error'; message: string }) => void;
             let rejectStop!: (error: Error) => void;
-            const stopping = new Promise<void>((resolve) => { stopEntered = resolve; });
+            const stopping = new Promise<void>((resolve) => {
+                stopEntered = resolve;
+            });
             const stopped = new Promise<{ status: 'error'; message: string }>((resolve, reject) => {
                 completeStop = resolve;
                 rejectStop = reject;
@@ -428,20 +466,28 @@ describe('mobile voice capture with fake native and Client ports', () => {
 
             expect(session.commit(prepare)).toBe(ending);
             expect(session.cancel('join_failed_commit')).toBe(ending);
-            expect(jest.mocked(pioneerClient.voiceAudioChunk).mock.calls.map(([metadata]) => metadata.action))
-                .toEqual(['process']);
+            expect(
+                jest
+                    .mocked(pioneerClient.voiceAudioChunk)
+                    .mock.calls.map(([metadata]) => metadata.action),
+            ).toEqual(['process']);
             expect(prepare).not.toHaveBeenCalled();
             expect(pioneerClient.voiceSessionFinalize).not.toHaveBeenCalled();
             expect(pioneerClient.voiceSessionCancel).toHaveBeenCalledTimes(1);
             expect(pioneerClient.voiceSessionCancel).toHaveBeenCalledWith({
-                operation, session_id: session.sessionId, reason: 'mobile_commit_failed',
+                operation,
+                session_id: session.sessionId,
+                reason: 'mobile_commit_failed',
             });
             expect(pioneerClient.gatewayTransportRelease).toHaveBeenCalledTimes(1);
             expect(recorder.stop).toHaveBeenCalledTimes(1);
             expect(recorder.clearOnAudioReady).toHaveBeenCalledTimes(1);
             expect(recorder.clearOnError).toHaveBeenCalledTimes(1);
             expect(routeSubscription.remove).toHaveBeenCalledTimes(1);
-            expect(jest.mocked(AudioManager.setAudioSessionActivity).mock.calls).toEqual([[true], [false]]);
+            expect(jest.mocked(AudioManager.setAudioSessionActivity).mock.calls).toEqual([
+                [true],
+                [false],
+            ]);
         },
     );
 
@@ -597,10 +643,18 @@ describe('mobile voice capture with fake native and Client ports', () => {
     });
     it('waits for real first audio after start and forwards silence once with owned bytes', async () => {
         let entered!: () => void;
-        const started = new Promise<void>((resolve) => { entered = resolve; });
-        recorder.start.mockImplementationOnce(async () => { entered(); return { status: 'success' }; });
+        const started = new Promise<void>((resolve) => {
+            entered = resolve;
+        });
+        recorder.start.mockImplementationOnce(async () => {
+            entered();
+            return { status: 'success' };
+        });
         let ready = false;
-        const pending = startMobileVoiceCapture({ operation }).then((session) => { ready = true; return session; });
+        const pending = startMobileVoiceCapture({ operation }).then((session) => {
+            ready = true;
+            return session;
+        });
         await started;
         await Promise.resolve();
         expect(ready).toBe(false);
@@ -612,18 +666,32 @@ describe('mobile voice capture with fake native and Client ports', () => {
         reused.fill(1);
         const session = await pending;
         expect(pioneerClient.voiceAudioChunk).toHaveBeenCalledTimes(1);
-        expect(Array.from(new Float32Array(jest.mocked(pioneerClient.voiceAudioChunk).mock.calls[0][1]))).toEqual([0, 0]);
+        expect(
+            Array.from(
+                new Float32Array(jest.mocked(pioneerClient.voiceAudioChunk).mock.calls[0][1]),
+            ),
+        ).toEqual([0, 0]);
         await session.cancel();
     });
 
     it('keeps early first audio once but waits for native start success', async () => {
         let entered!: () => void;
         let release!: (value: { status: 'success' }) => void;
-        const starting = new Promise<void>((resolve) => { entered = resolve; });
-        const nativeStart = new Promise<{ status: 'success' }>((resolve) => { release = resolve; });
-        recorder.start.mockImplementationOnce(() => { entered(); return nativeStart; });
+        const starting = new Promise<void>((resolve) => {
+            entered = resolve;
+        });
+        const nativeStart = new Promise<{ status: 'success' }>((resolve) => {
+            release = resolve;
+        });
+        recorder.start.mockImplementationOnce(() => {
+            entered();
+            return nativeStart;
+        });
         let ready = false;
-        const pending = startMobileVoiceCapture({ operation }).then((session) => { ready = true; return session; });
+        const pending = startMobileVoiceCapture({ operation }).then((session) => {
+            ready = true;
+            return session;
+        });
         await starting;
         emitAudioReady?.(audio(new Float32Array([0])));
         await Promise.resolve();
@@ -639,11 +707,23 @@ describe('mobile voice capture with fake native and Client ports', () => {
         let entered!: () => void;
         let release!: (value: { status: 'success' }) => void;
         let stopped!: () => void;
-        const starting = new Promise<void>((resolve) => { entered = resolve; });
-        const nativeStart = new Promise<{ status: 'success' }>((resolve) => { release = resolve; });
-        const stopping = new Promise<void>((resolve) => { stopped = resolve; });
-        recorder.start.mockImplementationOnce(() => { entered(); return nativeStart; });
-        recorder.stop.mockImplementationOnce(async () => { stopped(); return { status: 'success' }; });
+        const starting = new Promise<void>((resolve) => {
+            entered = resolve;
+        });
+        const nativeStart = new Promise<{ status: 'success' }>((resolve) => {
+            release = resolve;
+        });
+        const stopping = new Promise<void>((resolve) => {
+            stopped = resolve;
+        });
+        recorder.start.mockImplementationOnce(() => {
+            entered();
+            return nativeStart;
+        });
+        recorder.stop.mockImplementationOnce(async () => {
+            stopped();
+            return { status: 'success' };
+        });
         const pending = startMobileVoiceCapture({ operation });
         const rejection = expect(pending).rejects.toThrow('did not deliver audio');
         await starting;
@@ -661,16 +741,25 @@ describe('mobile voice capture with fake native and Client ports', () => {
     });
 
     it.each(['no_callback', 'operation_cancelled'])(
-        'terminates startup without false ready for %s', async (failure) => {
+        'terminates startup without false ready for %s',
+        async (failure) => {
             jest.useFakeTimers();
             let entered!: () => void;
-            const started = new Promise<void>((resolve) => { entered = resolve; });
-            recorder.start.mockImplementationOnce(async () => { entered(); return { status: 'success' }; });
+            const started = new Promise<void>((resolve) => {
+                entered = resolve;
+            });
+            recorder.start.mockImplementationOnce(async () => {
+                entered();
+                return { status: 'success' };
+            });
             const pending = startMobileVoiceCapture({ operation });
-            const rejection = expect(pending).rejects.toThrow(failure === 'no_callback' ? 'did not deliver audio' : 'cancelled');
+            const rejection = expect(pending).rejects.toThrow(
+                failure === 'no_callback' ? 'did not deliver audio' : 'cancelled',
+            );
             await started;
             const stale = emitAudioReady;
-            if (failure === 'operation_cancelled') jest.mocked(composerOperationPlan).mockReturnValue(null);
+            if (failure === 'operation_cancelled')
+                jest.mocked(composerOperationPlan).mockReturnValue(null);
             await jest.advanceTimersByTimeAsync(failure === 'no_callback' ? 10_000 : 20);
             await rejection;
             stale?.(audio(new Float32Array([0])));
@@ -686,7 +775,9 @@ describe('mobile voice capture with fake native and Client ports', () => {
         jest.useFakeTimers();
         let drained = false;
         let finishEntered!: () => void;
-        const finishing = new Promise<void>((resolve) => { finishEntered = resolve; });
+        const finishing = new Promise<void>((resolve) => {
+            finishEntered = resolve;
+        });
         jest.mocked(pioneerClient.voiceAudioChunk).mockImplementation((metadata) => {
             if (metadata.action === 'finish') finishEntered();
             return { sent: true, drained };
@@ -706,7 +797,8 @@ describe('mobile voice capture with fake native and Client ports', () => {
     });
 
     it.each(['worker_failure', 'legacy_native'])(
-        'does not publish an accepted prefix after %s', async (failure) => {
+        'does not publish an accepted prefix after %s',
+        async (failure) => {
             const session = await readyCapture({ operation });
             jest.mocked(pioneerClient.voiceAudioChunk).mockImplementationOnce(() => {
                 if (failure === 'worker_failure') throw new Error('worker rejected tail');
@@ -718,5 +810,4 @@ describe('mobile voice capture with fake native and Client ports', () => {
             expect(pioneerClient.gatewayTransportRelease).toHaveBeenCalledTimes(1);
         },
     );
-
 });

@@ -23,9 +23,14 @@ export class InboxInteraction {
     private failed = false;
     private lastRange: { end: number; count: number } | null = null;
 
-    isOpening() {
-        return this.pending !== null;
-    }
+    private readonly listeners = new Set<() => void>();
+    subscribe = (notify: () => void) => {
+        this.listeners.add(notify);
+        return () => {
+            this.listeners.delete(notify);
+        };
+    };
+    isOpening = () => this.pending !== null;
     begin(
         run: string,
         revision: number,
@@ -34,6 +39,7 @@ export class InboxInteraction {
     ) {
         if (this.pending) return false;
         this.pending = { run, revision, baseline: opened?.operation_id ?? null, completed };
+        this.listeners.forEach((notify) => notify());
         return true;
     }
     confirm(opened?: TaskNotificationPublication | null): string | null {
@@ -46,7 +52,7 @@ export class InboxInteraction {
             opened.task_revision !== p.revision
         )
             return null;
-        this.pending = null;
+        this.cancel();
         return opened.thread_id;
     }
     settled(inbox: Readonly<TaskInboxPublication>) {
@@ -64,7 +70,9 @@ export class InboxInteraction {
         return true;
     }
     cancel() {
+        if (!this.pending) return;
         this.pending = null;
+        this.listeners.forEach((notify) => notify());
     }
 
     scroll() {

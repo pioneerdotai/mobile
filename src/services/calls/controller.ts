@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { AppState } from 'react-native';
 import type { Room } from 'livekit-client';
 import {
+    prepareCallMedia,
     startCallAudio,
     closeCallRoom,
     newCallRoom,
@@ -248,6 +249,9 @@ const connect = async (
         ).credentials;
         assertIdentity(identity);
         if (!credentials || store.getState().active?.call.call_id !== call.call_id) return;
+        await prepareCallMedia();
+        assertIdentity(identity);
+        if (store.getState().active?.call.call_id !== call.call_id) return;
         const room = newCallRoom();
         store.setState({ room });
         const ownsRoom = () => ownsMedia(identity, room, call.call_id);

@@ -52,60 +52,65 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
         });
         return () => subscription.remove();
     }, [release]);
-    const publish = useCallback((before?: { row: string; scroll: number }) => {
-        if (
-            !active ||
-            !foreground.current ||
-            !snapshot ||
-            lease.current?.threadId !== snapshot.thread_id
-        )
-            return;
-        const input = visible.current;
-        if (input.threadId !== snapshot.thread_id) return;
-        // Completion can move a late answer behind newer Turns. Old geometry
-        // cannot acknowledge it until the list reports viewability again.
-        let viewabilityIsCurrent = input.generation === snapshot.generation;
-        if (viewabilityIsCurrent && input.rowOrder !== rowOrder) {
-            const lastViewedIndex = input.viewedRowIds.reduce(
-                (last, id) => Math.max(last, input.rowOrder.indexOf(id)),
-                -1,
-            );
-            for (let i = 0; i <= lastViewedIndex; i++) {
-                if (input.rowOrder[i] !== rowOrder[i]) {
-                    viewabilityIsCurrent = false;
-                    break;
+    const publish = useCallback(
+        (before?: { row: string; scroll: number }) => {
+            if (
+                !active ||
+                !foreground.current ||
+                !snapshot ||
+                lease.current?.threadId !== snapshot.thread_id
+            )
+                return;
+            const input = visible.current;
+            if (input.threadId !== snapshot.thread_id) return;
+            // Completion can move a late answer behind newer Turns. Old geometry
+            // cannot acknowledge it until the list reports viewability again.
+            let viewabilityIsCurrent = input.generation === snapshot.generation;
+            if (viewabilityIsCurrent && input.rowOrder !== rowOrder) {
+                const lastViewedIndex = input.viewedRowIds.reduce(
+                    (last, id) => Math.max(last, input.rowOrder.indexOf(id)),
+                    -1,
+                );
+                for (let i = 0; i <= lastViewedIndex; i++) {
+                    if (input.rowOrder[i] !== rowOrder[i]) {
+                        viewabilityIsCurrent = false;
+                        break;
+                    }
                 }
             }
-        }
-        mobileClientBinding.dispatch({
-            schema_version: 1,
-            intent: {
-                kind: 'timeline',
+            mobileClientBinding.dispatch({
+                schema_version: 1,
                 intent: {
-                    kind: 'update',
-                    demand: {
-                        thread_id: snapshot.thread_id,
-                        consumer_id: consumer,
-                        generation: generation.current,
-                        source_revision: snapshot.source_revision,
-                        row_ids: before ? [before.row] : input.rowIds,
-                        viewed_row_ids: !before && viewabilityIsCurrent ? input.viewedRowIds : [],
-                        threshold: 6,
-                        before: true,
-                        after: !before,
-                        work: true,
-                        presented_rows: true,
-                        scroll_generation: before?.scroll ?? input.scrollGeneration,
-                        latest_user_turn_id: before ? null : input.latest,
-                        viewed_through_turn_id: !before && viewabilityIsCurrent ? input.viewed : null,
-                        read_requires_unread: false,
-                        prefetch_on_visibility: !!before,
-                        boundary_request_limit: 4294967295,
+                    kind: 'timeline',
+                    intent: {
+                        kind: 'update',
+                        demand: {
+                            thread_id: snapshot.thread_id,
+                            consumer_id: consumer,
+                            generation: generation.current,
+                            source_revision: snapshot.source_revision,
+                            row_ids: before ? [before.row] : input.rowIds,
+                            viewed_row_ids:
+                                !before && viewabilityIsCurrent ? input.viewedRowIds : [],
+                            threshold: 6,
+                            before: true,
+                            after: !before,
+                            work: true,
+                            presented_rows: true,
+                            scroll_generation: before?.scroll ?? input.scrollGeneration,
+                            latest_user_turn_id: before ? null : input.latest,
+                            viewed_through_turn_id:
+                                !before && viewabilityIsCurrent ? input.viewed : null,
+                            read_requires_unread: false,
+                            prefetch_on_visibility: !!before,
+                            boundary_request_limit: 4294967295,
+                        },
                     },
                 },
-            },
-        });
-    }, [active, snapshot, consumer, rowOrder]);
+            });
+        },
+        [active, snapshot, consumer, rowOrder],
+    );
     const threadId = snapshot?.thread_id;
     useEffect(() => {
         if (!active || !threadId) return;
@@ -158,11 +163,14 @@ export function useTimelineDemand(snapshot: TimelineSnapshot | null | undefined,
         [active, threadId, consumer],
     );
     // A seek asks for the preceding page without claiming that any row was viewed.
-    const earlier = useCallback((nextScroll: () => number) => {
-        if (!snapshot?.page.has_more_before || !snapshot.rows.length) return false;
-        if (typeof snapshot.status === 'string')
-            publish({ row: snapshot.rows[0].id, scroll: nextScroll() });
-        return true;
-    }, [snapshot, publish]);
+    const earlier = useCallback(
+        (nextScroll: () => number) => {
+            if (!snapshot?.page.has_more_before || !snapshot.rows.length) return false;
+            if (typeof snapshot.status === 'string')
+                publish({ row: snapshot.rows[0].id, scroll: nextScroll() });
+            return true;
+        },
+        [snapshot, publish],
+    );
     return { update, consumeScroll, earlier };
 }

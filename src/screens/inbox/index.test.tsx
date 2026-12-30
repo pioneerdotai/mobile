@@ -1,7 +1,7 @@
 import React from 'react';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Pressable } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { Pressable } from 'react-native';
 import type { TaskInboxPublication } from '@/client/generated/task_inbox_publication';
 import type { TaskNotificationIntent } from '@/client/generated/task_notification_intent';
 
@@ -12,7 +12,9 @@ jest.mock('@/services/telemetry/thread-opening', () => ({
 
 const mockPush = jest.fn<(target: unknown) => void>();
 const mockBack = jest.fn();
-const mockDispatch = jest.fn<(intent: TaskNotificationIntent, openingKey?: number) => { outcome: string }>(() => ({
+const mockDispatch = jest.fn<
+    (intent: TaskNotificationIntent, openingKey?: number) => { outcome: string }
+>(() => ({
     outcome: 'changed',
 }));
 let mockFocused = true;
@@ -22,10 +24,8 @@ const mockList = (props: Record<string, unknown>) => React.createElement('InboxL
 const mockCollapse = (props: Record<string, unknown>) => React.createElement('Collapse', props);
 let mockHeader: Record<string, any>;
 jest.mock('react-native', () => {
-    const React = require('react');
-    const native = require('@jest/globals').jest.requireActual(
-        'react-native',
-    ) as typeof import('react-native');
+    const React = jest.requireActual<typeof import('react')>('react');
+    const native = jest.requireActual<typeof import('react-native')>('react-native');
     return Object.create(Object.getPrototypeOf(native), {
         ...Object.getOwnPropertyDescriptors(native),
         Pressable: {
@@ -38,10 +38,9 @@ jest.mock('react-native', () => {
 jest.mock('expo-router', () => ({
     router: { push: mockPush, back: mockBack },
     useFocusEffect: (callback: () => void) =>
-        require('react').useEffect(
-            () => (mockFocused ? callback() : undefined),
-            [callback, mockFocused],
-        ),
+        jest
+            .requireActual<typeof import('react')>('react')
+            .useEffect(() => (mockFocused ? callback() : undefined), [callback, mockFocused]),
     useIsFocused: () => mockFocused,
     Stack: {
         Screen: ({ options }: any) => {
@@ -65,11 +64,12 @@ jest.mock('@/screens/thread/hooks', () => ({ useThreadScreen: () => ({ options: 
 jest.mock('@/components/buttons/collapse', () => ({ CollapseButton: mockCollapse }));
 jest.mock('@/components/feedback/spinner', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/components/primitives/text', () => ({
-    Text: (props: any) => require('react').createElement('Label', props),
+    Text: (props: any) =>
+        jest.requireActual<typeof import('react')>('react').createElement('Label', props),
 }));
 jest.mock('lucide-react-native', () => ({ EyeOff: () => null, RefreshCw: () => null }));
 jest.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-const InboxScreen = require('./index').default;
+const InboxScreen = jest.requireActual<typeof import('./index')>('./index').default;
 const item = {
     revision: 7,
     dismissing: false,
@@ -133,12 +133,15 @@ describe('inbox presentation interactions', () => {
         const card = row();
         act(() => card.root.findAllByType(Pressable)[0].props.onPress());
         expect(mockPush).not.toHaveBeenCalled();
-        expect(mockDispatch).toHaveBeenCalledWith({
-            kind: 'open',
-            workspace_id: 'workspace',
-            notification_id: 'run',
-            revision: 7,
-        }, 42);
+        expect(mockDispatch).toHaveBeenCalledWith(
+            {
+                kind: 'open',
+                workspace_id: 'workspace',
+                notification_id: 'run',
+                revision: 7,
+            },
+            42,
+        );
         mockInbox = {
             ...mockInbox,
             opened,

@@ -118,18 +118,15 @@ const PinnedMedia = ({
 
     useEffect(() => {
         if (!shouldDownload || !version_id || uri || failed || busy) return;
-        if (audio && (!size_bytes || size_bytes > 32 * 1024 * 1024)) {
-            setFailed(true);
-            return;
-        }
-        const identity = beginArtifactAction(threadId, artifact_id, version_id, 'share');
-        if (!identity) {
-            setFailed(true);
-            return;
-        }
-        setOwnedGeneration(identity.generation);
         let cancelled = false;
+        let identity: ReturnType<typeof beginArtifactAction> = null;
         const load = async () => {
+            if (audio && (!size_bytes || size_bytes > 32 * 1024 * 1024)) {
+                throw new Error('Unsupported speech clip size');
+            }
+            identity = beginArtifactAction(threadId, artifact_id, version_id, 'share');
+            if (!identity) throw new Error('Media artifact action unavailable');
+            setOwnedGeneration(identity.generation);
             const file = await pioneerClient.artifactDownload({
                 identity,
                 operation_id: (video ? 'video-' : audio ? 'speech-' : 'image-') + nanoid(),
@@ -162,7 +159,7 @@ const PinnedMedia = ({
         });
         return () => {
             cancelled = true;
-            dispatchArtifact({ kind: 'cancel_action', identity });
+            if (identity) dispatchArtifact({ kind: 'cancel_action', identity });
         };
     }, [
         shouldDownload,

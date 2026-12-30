@@ -45,7 +45,11 @@ const useThreadScreen = ({
     const handleTaskBack = () => {
         const parent = navigationSnapshot()?.lineage.at(-1)?.parent_thread_id ?? parentThreadId;
         if (parent) beginThreadOpening(parent);
-        dispatchNavigation({ kind: 'pop_task_thread' }, null, parent ? threadOpening.navigationKey(parent) : undefined);
+        dispatchNavigation(
+            { kind: 'pop_task_thread' },
+            null,
+            parent ? threadOpening.navigationKey(parent) : undefined,
+        );
         if (parent) {
             if (router.canGoBack()) {
                 router.back();

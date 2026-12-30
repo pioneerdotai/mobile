@@ -10,7 +10,8 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('@/services/tasks/inbox-scope', () => ({ useInboxScope: () => mockScope }));
 jest.mock('@/routes/thread/_layout', () => ({ __esModule: true, default: mockNavigator }));
-const InboxLayout = require('@/routes/inbox/_layout').default;
+const InboxLayout =
+    jest.requireActual<typeof import('@/routes/inbox/_layout')>('@/routes/inbox/_layout').default;
 describe('inbox route scope lifetime', () => {
     it('removes the entire stale chat stack and returns to its originating folder', () => {
         mockDismissTo.mockClear();

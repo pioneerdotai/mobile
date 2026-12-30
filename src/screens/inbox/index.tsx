@@ -1,6 +1,6 @@
 import { watchVisible } from '@/services/push/targets';
 import { beginThreadOpening, threadOpening } from '@/services/telemetry/thread-opening';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Stack, router, useFocusEffect, useIsFocused } from 'expo-router';
 import { View, Pressable } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
@@ -21,21 +21,37 @@ export default function InboxScreen() {
     const scope = useInboxScope();
     const inbox = useTaskInbox(scope.enabled ? scope.workspaceId : null);
     const focused = useIsFocused();
+    return <InboxContent key={scope.key} scope={scope} inbox={inbox} focused={focused} />;
+}
+
+function InboxContent({
+    scope,
+    inbox,
+    focused,
+}: {
+    scope: ReturnType<typeof useInboxScope>;
+    inbox: ReturnType<typeof useTaskInbox>;
+    focused: boolean;
+}) {
     const visibleRuns = useRef(new Map<string, string>());
     useEffect(() => {
-        visibleRuns.current.clear();
-    }, [scope.key]);
-    useEffect(() => {
         if (!focused || !scope.enabled || !scope.workspaceId) return;
-        return watchVisible(({ payload, type }) =>
-            (type === 'task.completed' || type === 'task.failed') &&
-            !!payload && payload.workspaceId === scope.workspaceId && typeof payload.runId === 'string' &&
-            typeof payload.taskId === 'string' && visibleRuns.current.get(payload.runId) === payload.taskId);
-    }, [focused, scope.enabled, scope.workspaceId, scope.key]);
-    // This mutable interaction is used by effects and event handlers, not rendered directly.
-    // eslint-disable-next-line react-hooks/refs
-    const interaction = useRef(new InboxInteraction()).current;
-    const [opening, setOpening] = useState(false);
+        return watchVisible(
+            ({ payload, type }) =>
+                (type === 'task.completed' || type === 'task.failed') &&
+                !!payload &&
+                payload.workspaceId === scope.workspaceId &&
+                typeof payload.runId === 'string' &&
+                typeof payload.taskId === 'string' &&
+                visibleRuns.current.get(payload.runId) === payload.taskId,
+        );
+    }, [focused, scope.enabled, scope.workspaceId]);
+    const [interaction] = useState(() => new InboxInteraction());
+    const opening = useSyncExternalStore(
+        interaction.subscribe,
+        interaction.isOpening,
+        interaction.isOpening,
+    );
     const attempt = useRef<number | null>(null);
     const releaseAttempt = useCallback((target?: string) => {
         const token = attempt.current;
@@ -51,12 +67,11 @@ export default function InboxScreen() {
         useCallback(() => {
             // Re-entry never consumes an old confirmation.
             interaction.cancel();
-            setOpening(false);
             return () => {
                 interaction.cancel();
                 releaseAttempt();
             };
-        }, [interaction, scope.key, releaseAttempt]),
+        }, [interaction, releaseAttempt]),
     );
     useEffect(() => {
         if (!focused || !scope.enabled) {
@@ -67,17 +82,13 @@ export default function InboxScreen() {
         const threadId = interaction.confirm(inbox?.opened);
         if (threadId) {
             releaseAttempt(threadId);
-            // The external Client publication has confirmed the pending operation.
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setOpening(false);
             router.push({ pathname: '/inbox/thread/[threadId]', params: { threadId } });
         } else if (inbox && interaction.settled(inbox)) {
             releaseAttempt();
-            setOpening(false);
         }
-    }, [inbox, opening, focused, scope.key, scope.enabled, interaction, releaseAttempt]);
+    }, [inbox, opening, focused, scope.enabled, interaction, releaseAttempt]);
     const busy = Boolean(inbox && inboxBusy(inbox));
-    const dispatch = (kind: 'read_all' | 'retry' | 'load_more') => {
+    const dispatch = (kind: 'read_all' | 'retry') => {
         if (!focused || !scope.enabled || !scope.workspaceId || interaction.isOpening()) return;
         const current = taskInboxSnapshot(scope.workspaceId);
         if (!current || inboxBusy(current)) return;
@@ -85,7 +96,7 @@ export default function InboxScreen() {
         if (kind === 'retry') interaction.retry();
         dispatchTaskNotification({ kind, workspace_id: scope.workspaceId });
     };
-    const requestPage = () => {
+    const requestPage = useCallback(() => {
         if (opening || !focused || !scope.enabled || !scope.workspaceId || interaction.isOpening())
             return;
         const current = taskInboxSnapshot(scope.workspaceId);
@@ -98,12 +109,12 @@ export default function InboxScreen() {
                 current.items.length,
             )
         )
-            dispatch('load_more');
-    };
+            dispatchTaskNotification({ kind: 'load_more', workspace_id: scope.workspaceId });
+    }, [opening, focused, scope.enabled, scope.workspaceId, interaction]);
     // A retained viewport demand can continue after a short page, shrink or successful Retry.
     useEffect(() => {
         requestPage();
-    }, [inbox, opening, focused, scope.key]);
+    }, [inbox, requestPage]);
     const open = (item: TaskInboxItem) => {
         if (!focused || !scope.enabled || !scope.workspaceId || interaction.isOpening()) return;
         const current = taskInboxSnapshot(scope.workspaceId);
@@ -130,13 +141,15 @@ export default function InboxScreen() {
         )
             return;
         attempt.current = beginThreadOpening(target.notification.threadId);
-        setOpening(true);
-        const result = dispatchTaskNotification({
-            kind: 'open',
-            workspace_id: scope.workspaceId,
-            notification_id: target.notification.runId,
-            revision: target.revision,
-        }, threadOpening.navigationKey(target.notification.threadId));
+        const result = dispatchTaskNotification(
+            {
+                kind: 'open',
+                workspace_id: scope.workspaceId,
+                notification_id: target.notification.runId,
+                revision: target.revision,
+            },
+            threadOpening.navigationKey(target.notification.threadId),
+        );
         const after = taskInboxSnapshot(scope.workspaceId);
         // noop may mean Open was accepted behind a concurrently started shared request.
         // Keep that wait until confirmation or the authoritative drained completion.
@@ -151,7 +164,6 @@ export default function InboxScreen() {
         ) {
             interaction.cancel();
             releaseAttempt();
-            setOpening(false);
         }
     };
     const dismiss = (item: TaskInboxItem) => {

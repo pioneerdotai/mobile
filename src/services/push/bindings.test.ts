@@ -1,6 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
 import { randomFillSync } from 'node:crypto';
-import { linkForEndpoint, linkedEndpoint, PushBindings, type Reply, type Route, type Link, type Action, type GatewayNotice } from './bindings';
+import {
+    linkForEndpoint,
+    linkedEndpoint,
+    PushBindings,
+    type Reply,
+    type Route,
+    type Link,
+    type Action,
+    type GatewayNotice,
+} from './bindings';
 import { PUSH_ORIGIN, type request } from './protocol';
 
 if (!globalThis.crypto?.getRandomValues) {
@@ -31,10 +40,16 @@ function fixture() {
     const ports = {
         notice: (reason: GatewayNotice | null) => notices.push(reason),
         load: (): Link[] => JSON.parse(journal),
-        save: (links: Link[]) => { journal = JSON.stringify(links); },
+        save: (links: Link[]) => {
+            journal = JSON.stringify(links);
+        },
         secret: async (id: string) => keys.get(id) ?? null,
-        stage: async (id: string, value: string) => { keys.set(id, value); },
-        erase: async (id: string) => { keys.delete(id); },
+        stage: async (id: string, value: string) => {
+            keys.set(id, value);
+        },
+        erase: async (id: string) => {
+            keys.delete(id);
+        },
         rpc: async (route: Route, action: Action): Promise<Reply> => {
             calls.push(action.kind);
             if (route.endpoint === 'legacy') return { kind: 'unsupported' };
@@ -46,9 +61,16 @@ function fixture() {
             }
             if (action.kind === 'unbind') remote.delete(route.gateway_id);
             const id = remote.get(route.gateway_id);
-            return { kind: 'status', value: {
-                origin, version: 1, mode: 'pioneer', revision: id ? 1 : 0, subscriptionId: id,
-            } };
+            return {
+                kind: 'status',
+                value: {
+                    origin,
+                    version: 1,
+                    mode: 'pioneer',
+                    revision: id ? 1 : 0,
+                    subscriptionId: id,
+                },
+            };
         },
         call: (async (_key: string, path: string, body?: { subscriptionId: string }) => {
             if (offline) throw new Error('offline');
@@ -58,11 +80,22 @@ function fixture() {
     };
     const bindings = new PushBindings(ports);
     return {
-        ports, bindings, active, keys, calls, notices,
+        ports,
+        bindings,
+        active,
+        keys,
+        calls,
+        notices,
         sync: () => bindings.sync('device', [...active], true),
-        lose: () => { lost = true; },
-        offline: (value: boolean) => { offline = value; },
-        mismatch: () => { origin = 'https://foreign.example'; },
+        lose: () => {
+            lost = true;
+        },
+        offline: (value: boolean) => {
+            offline = value;
+        },
+        mismatch: () => {
+            origin = 'https://foreign.example';
+        },
     };
 }
 
@@ -144,8 +177,12 @@ describe('Gateway push bindings', () => {
 
 describe('routing a push to a saved gateway', () => {
     it('rejects a reused endpoint and ignores unrelated gateways with the same objects', () => {
-        const link = { id: 's', owner: JSON.stringify([PUSH_ORIGIN, 'g1', 'p', 'd']),
-            endpoints: ['home', 'office'], revision: 4 };
+        const link = {
+            id: 's',
+            owner: JSON.stringify([PUSH_ORIGIN, 'g1', 'p', 'd']),
+            endpoints: ['home', 'office'],
+            revision: 4,
+        };
         const endpoints = [
             { id: 'home', server_gateway_id: 'g2' },
             { id: 'other', server_gateway_id: 'g1' },
@@ -156,6 +193,8 @@ describe('routing a push to a saved gateway', () => {
         expect(linkForEndpoint([link], endpoints[2]!)).toBe(link);
         expect(linkedEndpoint(link, 'home', endpoints.slice(0, 2))).toBeUndefined();
         expect(linkedEndpoint({ ...link, retiring: true }, 'office', endpoints)).toBeUndefined();
-        expect(linkedEndpoint({ ...link, revision: undefined }, 'office', endpoints)).toBeUndefined();
+        expect(
+            linkedEndpoint({ ...link, revision: undefined }, 'office', endpoints),
+        ).toBeUndefined();
     });
 });

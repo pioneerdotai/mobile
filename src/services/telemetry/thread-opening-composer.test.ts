@@ -131,10 +131,12 @@ const outcome = (
     threadOpeningReadinessOutcome({
         ...screen,
         composerPolicyApplied: threadOpeningPolicyApplied(draft, authorization, 'workspace', false),
-        runtimeState: selectedComposerModelDisplay(draft, 'workspace')?.request.kind === 'failed'
-            ? 'degraded'
-            : threadOpeningRuntimeState(draft, publication, 'workspace', false),
-        modelSelectionLoading: threadOpeningSelectionPending(draft, true, true) ||
+        runtimeState:
+            selectedComposerModelDisplay(draft, 'workspace')?.request.kind === 'failed'
+                ? 'degraded'
+                : threadOpeningRuntimeState(draft, publication, 'workspace', false),
+        modelSelectionLoading:
+            threadOpeningSelectionPending(draft, true, true) ||
             selectedComposerModelDisplay(draft, 'workspace')?.request.kind !== 'ready',
         ...overrides,
     });
@@ -159,7 +161,10 @@ describe('applied composer prerequisites', () => {
     it('allows Ask without a permission preset only after authorization is current', () => {
         const ask: ComposerPublication = {
             ...composer,
-            draft: { ...composer.draft, domain: { ...composer.draft.domain, selected_mode: 'Chat' } },
+            draft: {
+                ...composer.draft,
+                domain: { ...composer.draft.domain, selected_mode: 'Chat' },
+            },
             permission_options: [],
             selected_permission_mode_allowed: false,
         };

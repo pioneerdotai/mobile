@@ -279,7 +279,7 @@ describe('shared timeline publication', () => {
         const snapshot = wire.initial.payload as unknown as TimelineSnapshot;
         for (const index of [3, 4, 5, 6, 7, 8, 9, 10]) {
             const row = snapshot.rows[index]!;
-            for (const workDetail of ['collapsed', 'loading', 'open']) {
+            for (const workDetail of ['collapsed', 'loading', 'open'] as const) {
                 const localized = localizeTimelineRow({
                     ...row,
                     item: { ...row.item!, opaque_meta: { workDetail } },

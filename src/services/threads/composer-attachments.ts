@@ -26,7 +26,9 @@ const attachmentsFromPickedAssets = (assets: PickedAttachmentAsset[]): ComposerA
     return assets.map(attachmentFromPickedAsset);
 };
 
-export const pickComposerFileAttachments = async (imagesOnly = false): Promise<ComposerAttachment[]> => {
+export const pickComposerFileAttachments = async (
+    imagesOnly = false,
+): Promise<ComposerAttachment[]> => {
     const result = await DocumentPicker.getDocumentAsync({
         type: imagesOnly ? ['image/png', 'image/jpeg', 'image/webp'] : '*/*',
         multiple: true,
@@ -46,7 +48,9 @@ export const pickComposerFileAttachments = async (imagesOnly = false): Promise<C
     );
 };
 
-export const pickComposerMediaAttachments = async (imagesOnly = false): Promise<ComposerAttachment[]> => {
+export const pickComposerMediaAttachments = async (
+    imagesOnly = false,
+): Promise<ComposerAttachment[]> => {
     const current = await ImagePicker.getMediaLibraryPermissionsAsync();
     if (!hasMediaLibraryAccess(current)) {
         const requested = await ImagePicker.requestMediaLibraryPermissionsAsync();

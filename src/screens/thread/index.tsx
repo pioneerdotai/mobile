@@ -6,9 +6,19 @@ import {
     threadOpeningPolicyApplied,
     threadOpeningSelectionPending,
 } from '@/services/telemetry/thread-opening-composer';
-import { beginThreadOpening, threadOpening, threadOpeningScope } from '@/services/telemetry/thread-opening';
-import { threadOpeningReadinessOutcome, type ThreadOpeningReadiness } from '@/services/telemetry/thread-opening-readiness';
-import { composerResourcesAvailable, selectedComposerModelDisplay } from '@/client/composer-resources';
+import {
+    beginThreadOpening,
+    threadOpening,
+    threadOpeningScope,
+} from '@/services/telemetry/thread-opening';
+import {
+    threadOpeningReadinessOutcome,
+    type ThreadOpeningReadiness,
+} from '@/services/telemetry/thread-opening-readiness';
+import {
+    composerResourcesAvailable,
+    selectedComposerModelDisplay,
+} from '@/client/composer-resources';
 import { dispatchComposerCatalog, useComposerCatalog } from '@/client/composer-catalog';
 import type { ComposerReplyTarget } from '@/client/generated/composer_reply_target';
 import { matchesWorkflowTarget } from '@/services/threads/conversation/workflow-message';
@@ -350,9 +360,9 @@ const ThreadScreen = ({
         rootThreadId && treeSnapshot?.threads_by_id[rootThreadId]?.origin_kind === 'pioneer';
     const [mentionThread, setMentionThread] = useState<string | null>(null);
     const canMention = focused && messageMode && !personal && !workflowReply;
-    useEffect(() => {
-        if (!canMention || mentionThread !== visibleThreadId) setMentionThread(null);
-    }, [canMention, mentionThread, visibleThreadId]);
+    if (mentionThread !== null && (!canMention || mentionThread !== visibleThreadId)) {
+        setMentionThread(null);
+    }
     const mentionPickerOpen = canMention && mentionThread === visibleThreadId;
     const threadMembers = useThreadMembers(
         visibleThreadId,
@@ -630,17 +640,25 @@ const ThreadScreen = ({
     const selectedModel = remote ? remoteModel?.model : composerSelectedModel;
     const selectedReasoningEffort = composerSelectedReasoningEffort;
     const matchingModelDisplay =
-        !remote && composerPublication?.thread_id === visibleThreadId &&
+        !remote &&
+        composerPublication?.thread_id === visibleThreadId &&
         composerPublication?.draft.domain.selected_provider === selectedProvider &&
         composerPublication?.draft.domain.selected_model === selectedModel &&
-        (composerPublication?.draft.domain.selected_reasoning_effort ?? null) === (selectedReasoningEffort ?? null)
+        (composerPublication?.draft.domain.selected_reasoning_effort ?? null) ===
+            (selectedReasoningEffort ?? null)
             ? selectedComposerModelDisplay(composerPublication, activeWorkspaceId)
             : null;
-    const modelSelectionComplete = messageMode || Boolean(
-        selectedProviderReady && selectedProvider && selectedModel &&
-        (remote || matchingModelDisplay?.request.kind === 'ready'),
-    );
-    const selectedModelDisplayName = remote ? remoteModel?.label : matchingModelDisplay?.label ?? selectedModel;
+    const modelSelectionComplete =
+        messageMode ||
+        Boolean(
+            selectedProviderReady &&
+            selectedProvider &&
+            selectedModel &&
+            (remote || matchingModelDisplay?.request.kind === 'ready'),
+        );
+    const selectedModelDisplayName = remote
+        ? remoteModel?.label
+        : (matchingModelDisplay?.label ?? selectedModel);
     const modelDisplayNameLoading = matchingModelDisplay?.request.kind === 'loading';
     const selectedReasoningEffortLabel = remote
         ? (remoteModel?.effort ?? null)
@@ -648,24 +666,37 @@ const ThreadScreen = ({
           ? matchingModelDisplay.reasoning_effort_label
           : null;
     const reasoningEffortLabelLoading = modelDisplayNameLoading;
-    const modelSelectionLoading = !remote && threadOpeningSelectionPending(
-        composerPublication,
-        shouldUseDraftComposerSelection,
-        defaultComposerSelectionLoading,
-    );
+    const modelSelectionLoading =
+        !remote &&
+        threadOpeningSelectionPending(
+            composerPublication,
+            shouldUseDraftComposerSelection,
+            defaultComposerSelectionLoading,
+        );
     const runtimeRequest = composerPublication?.runtime_selection?.request.state.kind;
     const waitingForRuntime =
-        !remote && !messageMode && !selectedProviderReady &&
+        !remote &&
+        !messageMode &&
+        !selectedProviderReady &&
         Boolean(selectedProvider?.startsWith('cli_runtime:'));
-    const modelCheckFailed = !messageMode && (remote
-        ? Boolean(targets?.failed)
-        : matchingModelDisplay?.request.kind === 'failed' ||
-          matchingModelDisplay?.request.kind === 'cancelled' ||
-          (waitingForRuntime && (runtimeRequest === 'failed' || runtimeRequest === 'cancelled')));
-    const openingSelectionLoading = !messageMode && !modelCheckFailed && (remote
-        ? Boolean(targets?.loading)
-        : Boolean(selectedProvider && selectedModel && (!matchingModelDisplay || modelDisplayNameLoading)) ||
-          modelSelectionLoading);
+    const modelCheckFailed =
+        !messageMode &&
+        (remote
+            ? Boolean(targets?.failed)
+            : matchingModelDisplay?.request.kind === 'failed' ||
+              matchingModelDisplay?.request.kind === 'cancelled' ||
+              (waitingForRuntime &&
+                  (runtimeRequest === 'failed' || runtimeRequest === 'cancelled')));
+    const openingSelectionLoading =
+        !messageMode &&
+        !modelCheckFailed &&
+        (remote
+            ? Boolean(targets?.loading)
+            : Boolean(
+                  selectedProvider &&
+                  selectedModel &&
+                  (!matchingModelDisplay || modelDisplayNameLoading),
+              ) || modelSelectionLoading);
     const openingRuntimes = useThreadOpeningRuntime(
         activeWorkspaceId,
         (openingAttempt !== null || askMode || waitingForRuntime) &&
@@ -674,8 +705,16 @@ const ThreadScreen = ({
             !messageMode &&
             Boolean(composerSelectedProvider?.startsWith('cli_runtime:')),
     );
-    const checkingModel = openingSelectionLoading || (waitingForRuntime && !modelCheckFailed &&
-        threadOpeningRuntimeState(composerPublication, openingRuntimes, activeWorkspaceId, messageMode) === 'pending');
+    const checkingModel =
+        openingSelectionLoading ||
+        (waitingForRuntime &&
+            !modelCheckFailed &&
+            threadOpeningRuntimeState(
+                composerPublication,
+                openingRuntimes,
+                activeWorkspaceId,
+                messageMode,
+            ) === 'pending');
     const modelSelectionLabel = selectedModelDisplayName ?? t('modelSelectorSelectModel');
     const modelSelectionEffortLabel =
         modelSelectionLoading || reasoningEffortLabelLoading ? null : selectedReasoningEffortLabel;
@@ -709,11 +748,17 @@ const ThreadScreen = ({
             : messageMode && !canWriteInActiveThread) ||
         (!messageMode && visibleSnapshot?.projection.composer_locked) ||
         (!messageMode && !agentActionCapabilities.canStart) ||
-        !composerPublication || composerPublication.thread_id !== visibleThreadId ||
+        !composerPublication ||
+        composerPublication.thread_id !== visibleThreadId ||
         sending,
     );
-    const sendReady = canSend && !composerDisabled && !messageEditPending && !workflowStale &&
-        !askRuntimeUnavailable && !invalidImageAttachment &&
+    const sendReady =
+        canSend &&
+        !composerDisabled &&
+        !messageEditPending &&
+        !workflowStale &&
+        !askRuntimeUnavailable &&
+        !invalidImageAttachment &&
         (messageMode || (canUseAgentModels && modelSelectionComplete));
     const sendEnabled = sendReady && (!(videoMode || speechMode) || !!composerText.trim());
     useEffect(() => {
@@ -723,7 +768,9 @@ const ThreadScreen = ({
             .scope({ kind: 'thread_capability', thread_id: threadId })
             .getSnapshot()?.payload;
         const needsRuntime =
-            !messageMode && !remote && Boolean(composerSelectedProvider?.startsWith('cli_runtime:'));
+            !messageMode &&
+            !remote &&
+            Boolean(composerSelectedProvider?.startsWith('cli_runtime:'));
         const runtimePublicationCurrent =
             !needsRuntime ||
             !activeWorkspaceId ||
@@ -732,33 +779,58 @@ const ThreadScreen = ({
                 .getSnapshot()?.payload === openingRuntimes;
         const runtimeState = modelCheckFailed
             ? 'degraded'
-            : remote ? 'ready' : runtimePublicationCurrent
-            ? threadOpeningRuntimeState(composerPublication, openingRuntimes, activeWorkspaceId, messageMode)
-            : 'pending';
-        if (visibleSnapshot?.thread_id === threadId && visibleSnapshot?.workspace_id === activeWorkspaceId) {
+            : remote
+              ? 'ready'
+              : runtimePublicationCurrent
+                ? threadOpeningRuntimeState(
+                      composerPublication,
+                      openingRuntimes,
+                      activeWorkspaceId,
+                      messageMode,
+                  )
+                : 'pending';
+        if (
+            visibleSnapshot?.thread_id === threadId &&
+            visibleSnapshot?.workspace_id === activeWorkspaceId
+        ) {
             threadOpening.mark(openingAttempt, 'snapshot');
             threadOpening.screen(
                 openingAttempt,
-                messageMode ? 'message' : needsRuntime ? 'cli' : composerSelectedProvider ? 'api' : undefined,
-                isLiveDraftThread ? 'draft' : personal ? 'pioneer' :
-                    taskChildThread || (rootThreadId && rootThreadId !== threadId) ? 'child' : 'root',
+                messageMode
+                    ? 'message'
+                    : needsRuntime
+                      ? 'cli'
+                      : composerSelectedProvider
+                        ? 'api'
+                        : undefined,
+                isLiveDraftThread
+                    ? 'draft'
+                    : personal
+                      ? 'pioneer'
+                      : taskChildThread || (rootThreadId && rootThreadId !== threadId)
+                        ? 'child'
+                        : 'root',
             );
             if (threadTimelineBlocksQuery.hasLoadedPage || isLiveDraftThread)
                 threadOpening.mark(openingAttempt, 'page_ready');
             if (!composerDisabled && composerMeasured && !messageEditPending)
                 threadOpening.mark(openingAttempt, 'input_ready');
-            if (currentAuthorization === threadAuthorization && threadAuthorization?.request.kind === 'ready'
-                && threadAuthorization.workspace_id === activeWorkspaceId)
+            if (
+                currentAuthorization === threadAuthorization &&
+                threadAuthorization?.request.kind === 'ready' &&
+                threadAuthorization.workspace_id === activeWorkspaceId
+            )
                 threadOpening.mark(openingAttempt, 'authorization');
-            if (modelSelectionComplete)
-                threadOpening.mark(openingAttempt, 'selection');
+            if (modelSelectionComplete) threadOpening.mark(openingAttempt, 'selection');
             if (runtimeState === 'ready') threadOpening.mark(openingAttempt, 'runtime');
         }
         const readiness: ThreadOpeningReadiness = {
             focused: focused && openingNavigation.isFocused(),
             connected: connected && useGatewayStore.getState().sessionConnectionGeneration !== null,
             composerBusy:
-                sending || messageEditPending || (!composerDisabled && !composerMeasured) ||
+                sending ||
+                messageEditPending ||
+                (!composerDisabled && !composerMeasured) ||
                 (!messageMode && Boolean(visibleSnapshot?.projection.composer_locked)),
             snapshotMatches:
                 visibleSnapshot?.thread_id === threadId &&
@@ -798,8 +870,12 @@ const ThreadScreen = ({
             openingAttempt,
             threadOpeningScope(),
             threadOpeningReadinessOutcome(readiness),
-            sendReady && composerMeasured && readiness.connected && readiness.snapshotMatches &&
-                readiness.composerMatches && readiness.authorizationReady &&
+            sendReady &&
+                composerMeasured &&
+                readiness.connected &&
+                readiness.snapshotMatches &&
+                readiness.composerMatches &&
+                readiness.authorizationReady &&
                 readiness.composerPolicyApplied,
         );
     }, [
@@ -850,9 +926,12 @@ const ThreadScreen = ({
         online: connected,
         voiceStatus: composerPublication?.voice_readiness?.response?.status,
     });
-    const reportOpeningFrame = useCallback((token: number, empty: boolean) => {
-        if (openingNavigation.isFocused()) threadOpening.frame(token, empty);
-    }, [openingNavigation]);
+    const reportOpeningFrame = useCallback(
+        (token: number, empty: boolean) => {
+            if (openingNavigation.isFocused()) threadOpening.frame(token, empty);
+        },
+        [openingNavigation],
+    );
 
     const voiceReady = voiceAvailability.kind === 'ready';
     const voiceVisible =
@@ -1015,15 +1094,19 @@ const ThreadScreen = ({
             const workspaceId = navigationSnapshot()?.workspace_id;
             if (!workspaceId) return;
             const attempt = beginThreadOpening(row.childThreadId);
-            const transition = dispatchNavigation({
-                kind: 'push_task_thread',
-                entry: {
-                    parent_thread_id: visibleThreadId,
-                    child_thread_id: row.childThreadId,
-                    workspace_id: workspaceId,
-                    title: row.title,
+            const transition = dispatchNavigation(
+                {
+                    kind: 'push_task_thread',
+                    entry: {
+                        parent_thread_id: visibleThreadId,
+                        child_thread_id: row.childThreadId,
+                        workspace_id: workspaceId,
+                        title: row.title,
+                    },
                 },
-            }, null, threadOpening.navigationKey(row.childThreadId));
+                null,
+                threadOpening.navigationKey(row.childThreadId),
+            );
             if (transition.outcome !== 'changed') {
                 threadOpening.finish(attempt, 'cancelled');
                 return;
@@ -1361,7 +1444,6 @@ const ThreadScreen = ({
         activeWorkspaceId,
         finishVoiceCapture,
         ownsVoiceOperation,
-        t,
         visibleThreadId,
         voiceCaptureBusy,
         voiceComposerErrorMessage,
@@ -1499,8 +1581,14 @@ const ThreadScreen = ({
                                 avatarRailTopInset={avatarRailTopInset}
                                 contentBottomInset={timelineContentBottomInset}
                                 emptyReady={composerMeasured}
-                                openingToken={visibleThreadId === threadId && !screenError ? openingAttempt : null}
-                                openingEmptyConfirmed={threadTimelineBlocksQuery.hasLoadedPage || isLiveDraftThread}
+                                openingToken={
+                                    visibleThreadId === threadId && !screenError
+                                        ? openingAttempt
+                                        : null
+                                }
+                                openingEmptyConfirmed={
+                                    threadTimelineBlocksQuery.hasLoadedPage || isLiveDraftThread
+                                }
                                 onOpeningFrame={reportOpeningFrame}
                                 ListHeaderComponent={
                                     screenError ? (
@@ -1625,14 +1713,24 @@ const ThreadScreen = ({
                                           ? t('askRuntimeUnavailable')
                                           : composerError)
                                 }
-                                modelRetry={modelCheckFailed && !composerDisabled ? {
-                                    label: t('retry'),
-                                    message: remote ? t('targetUnavailable') : t('modelSelectorModelsFailed'),
-                                    onPress: retryModel,
-                                } : undefined}
-                                modeNotice={workflowReply ? null : checkingModel
-                                    ? t('modelSelectorLoadingModels')
-                                    : composerModeNotice}
+                                modelRetry={
+                                    modelCheckFailed && !composerDisabled
+                                        ? {
+                                              label: t('retry'),
+                                              message: remote
+                                                  ? t('targetUnavailable')
+                                                  : t('modelSelectorModelsFailed'),
+                                              onPress: retryModel,
+                                          }
+                                        : undefined
+                                }
+                                modeNotice={
+                                    workflowReply
+                                        ? null
+                                        : checkingModel
+                                          ? t('modelSelectorLoadingModels')
+                                          : composerModeNotice
+                                }
                                 replyTarget={composerReplyTarget}
                                 editTarget={
                                     messageEditTarget
@@ -1645,10 +1743,15 @@ const ThreadScreen = ({
                                 selectedMentions={composerSelectedMentions}
                                 mentionCandidates={mentionCandidates}
                                 mentionPickerOpen={mentionPickerOpen}
-                                onMentionOpen={canMention
-                                    ? (open) => setMentionThread(open ? visibleThreadId : null)
-                                    : undefined}
-                                mentionLoading={canMention && (!threadMembers || threadMembers.request.kind === 'loading')}
+                                onMentionOpen={
+                                    canMention
+                                        ? (open) => setMentionThread(open ? visibleThreadId : null)
+                                        : undefined
+                                }
+                                mentionLoading={
+                                    canMention &&
+                                    (!threadMembers || threadMembers.request.kind === 'loading')
+                                }
                                 attachments={composerAttachments}
                                 onPreviewImage={
                                     artifactPresentationPolicy.can_open ? previewImage : undefined

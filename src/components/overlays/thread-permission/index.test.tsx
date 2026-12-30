@@ -55,11 +55,17 @@ afterEach(() => {
     jest.mocked(dispatchComposer).mockClear();
     mockClose.mockClear();
     mockState.activeComposerThreadId = 'a';
-    mockPublication = { ...mockPublication, draft_id: 1, draft: { domain: { selected_mode: 'Agent' } } };
+    mockPublication = {
+        ...mockPublication,
+        draft_id: 1,
+        draft: { domain: { selected_mode: 'Agent' } },
+    };
 });
 describe('controlled permission sheet', () => {
     it('hides all presets in Ask, including when an Agent sheet was open', () => {
-        act(() => { root = create(<ThreadPermissionModeSwitcherSheet />); });
+        act(() => {
+            root = create(<ThreadPermissionModeSwitcherSheet />);
+        });
         const select = root!.root.findByProps({ accessibilityLabel: 'Supervised' }).props.onPress;
         mockPublication = { ...mockPublication, draft: { domain: { selected_mode: 'Chat' } } };
         act(() => root?.update(<ThreadPermissionModeSwitcherSheet />));

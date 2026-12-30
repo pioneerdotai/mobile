@@ -3,6 +3,7 @@ jest.mock('intl-pluralrules', () => ({}));
 jest.mock('react-native-get-random-values', () => ({}));
 jest.mock('../services/dev-warnings', () => ({}));
 jest.mock('../services/telemetry/mobile-startup', () => ({}));
+jest.mock('../services/push/bootstrap', () => ({}));
 jest.mock('../../unistyles', () => ({}));
 jest.mock('./native', () => ({
     pioneerClient: {

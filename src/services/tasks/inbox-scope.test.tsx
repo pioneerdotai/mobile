@@ -13,14 +13,17 @@ jest.mock('@/client/mobile-client-binding', () => ({
     },
 }));
 jest.mock('@/client', () => ({
-    mobileClientBinding: require('@/client/mobile-client-binding').mobileClientBinding,
+    mobileClientBinding: jest.requireMock<typeof import('@/client/mobile-client-binding')>(
+        '@/client/mobile-client-binding',
+    ).mobileClientBinding,
 }));
 jest.mock('@/stores/workspace', () => ({
     useWorkspaceStore: (select: any) => select({ activeWorkspaceId: mockWorkspace }),
 }));
 // Exercise the real gateway store and mobileSessionProjection, not a synthetic connection selector.
-const { useInboxScope } = require('./inbox-scope') as typeof import('./inbox-scope');
-const { useGatewayStore } = require('@/stores/gateway') as typeof import('@/stores/gateway');
+const { useInboxScope } = jest.requireActual<typeof import('./inbox-scope')>('./inbox-scope');
+const { useGatewayStore } =
+    jest.requireActual<typeof import('@/stores/gateway')>('@/stores/gateway');
 const metadata = {
     gateway_id: 'server',
     device_id: 'device',

@@ -53,6 +53,7 @@ jest.mock('@gorhom/bottom-sheet', () => ({
     BottomSheetTextInput: 'SheetInput',
 }));
 jest.mock('@/components/buttons/base', () => ({ Button: 'Button' }));
+jest.mock('@/components/buttons/secondary', () => ({ SecondaryButton: 'SecondaryButton' }));
 jest.mock('@/components/buttons/back', () => ({ BackButton: 'BackButton' }));
 jest.mock('@/components/buttons/create', () => ({ CreateButton: 'CreateButton' }));
 jest.mock('@/components/forms/input', () => ({ Input: 'Input' }));

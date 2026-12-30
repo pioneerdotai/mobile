@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { CallSnapshot } from './gateway';
@@ -21,6 +22,7 @@ jest.mock('react-native', () => ({ AppState: { currentState: 'active' } }));
 jest.mock('./gateway', () => ({ requestCall: jest.fn() }));
 jest.mock('./media', () => ({
     closeCallRoom: jest.fn(async () => {}),
+    prepareCallMedia: jest.fn(async () => {}),
     newCallRoom: jest.fn(() => {
         const localParticipant = {
             isCameraEnabled: false,
@@ -64,7 +66,10 @@ const useSnapshot = () => useCalls((state) => state);
 let state: ReturnType<typeof useSnapshot>;
 let view: ReactTestRenderer;
 function Observer() {
-    state = useSnapshot();
+    const snapshot = useSnapshot();
+    useEffect(() => {
+        state = snapshot;
+    }, [snapshot]);
     return null;
 }
 const update = (...calls: CallSnapshot[]) =>

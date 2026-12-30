@@ -698,7 +698,11 @@ export const ThreadComposer = ({
                         {modelRetry ? (
                             <HStack style={styles.modeNotice}>
                                 <Text style={styles.modeNoticeText}>{modelRetry.message}</Text>
-                                <Pressable accessibilityRole="button" hitSlop={8} onPress={modelRetry.onPress}>
+                                <Pressable
+                                    accessibilityRole="button"
+                                    hitSlop={8}
+                                    onPress={modelRetry.onPress}
+                                >
                                     <Text style={styles.errorText}>{modelRetry.label}</Text>
                                 </Pressable>
                             </HStack>

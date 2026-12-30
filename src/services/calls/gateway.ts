@@ -1,8 +1,5 @@
-import type * as ClientNitro from '@pioneer/client-nitro';
+import { getPioneerClientNitro } from '@pioneer/client-nitro';
 import { parsePioneerClientResponse } from '@/client/response';
-
-const nativeClient = () =>
-    (require('@pioneer/client-nitro') as typeof ClientNitro).getPioneerClientNitro();
 
 export type CallTarget = { workspace_id: string; thread_id: string; title?: string };
 export type CallSnapshot = CallTarget & {
@@ -40,7 +37,7 @@ type CallResponse = {
 
 export const requestCall = async (connectionId: number, target: CallTarget, action: CallAction) =>
     parsePioneerClientResponse<CallResponse>(
-        await nativeClient().threadCallJson(
+        await getPioneerClientNitro().threadCallJson(
             JSON.stringify({
                 connection_id: connectionId,
                 params: { thread_id: target.thread_id, workspace_id: target.workspace_id, action },
@@ -50,12 +47,12 @@ export const requestCall = async (connectionId: number, target: CallTarget, acti
 
 export const waitCallUpdates = async (after: number) =>
     parsePioneerClientResponse<CallUpdates>(
-        await nativeClient().threadCallUpdatesJson(JSON.stringify(after)),
+        await getPioneerClientNitro().threadCallUpdatesJson(JSON.stringify(after)),
     );
 
 export const requestCallNames = async (connectionId: number, workspaceId: string) =>
     parsePioneerClientResponse<Record<string, string>>(
-        await nativeClient().threadCallJson(
+        await getPioneerClientNitro().threadCallJson(
             JSON.stringify({
                 connection_id: connectionId,
                 names_for_workspace: workspaceId,

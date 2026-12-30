@@ -61,14 +61,16 @@ jest.mock('@/client/composer', () => ({
         mockRealComposer ? mockRealComposer.composerSnapshot(...args) : mockPublication,
     completeComposerOperation: (
         ...args: Parameters<typeof import('@/client/composer').completeComposerOperation>
-    ) => mockRealComposer
-        ? mockRealComposer.completeComposerOperation(...args)
-        : mockComplete(...args),
+    ) =>
+        mockRealComposer
+            ? mockRealComposer.completeComposerOperation(...args)
+            : mockComplete(...args),
     beginComposerOperation: (
         ...args: Parameters<typeof import('@/client/composer').beginComposerOperation>
-    ) => mockRealComposer
-        ? mockRealComposer.beginComposerOperation(...args)
-        : { identity: mockPublication!.operation.identity },
+    ) =>
+        mockRealComposer
+            ? mockRealComposer.beginComposerOperation(...args)
+            : { identity: mockPublication!.operation.identity },
 }));
 jest.mock('@/client/turn-cancellation', () => ({ useTurnCancellationPublication: () => null }));
 jest.mock('@/client/navigation', () => ({
@@ -81,8 +83,9 @@ jest.mock('@/client/mobile-client-binding', () => ({
     mobileClientBinding: {
         scope: (scope: ClientScope) =>
             mockRealBinding?.scope(scope) ?? { subscribe: () => () => {}, getSnapshot: () => null },
-        dispatch: (request: import('@/client/generated/client_intent_dispatch_dto').ClientIntentDispatchDto) =>
-            mockRealBinding!.dispatch(request),
+        dispatch: (
+            request: import('@/client/generated/client_intent_dispatch_dto').ClientIntentDispatchDto,
+        ) => mockRealBinding!.dispatch(request),
         drain: (scope: ClientScope) => mockRealBinding!.drain(scope),
     },
 }));
@@ -229,11 +232,17 @@ it.each(['lease_failure', 'native_before_admission', 'admitted_stale_echo', 'rep
         let reject!: (error: Error) => void;
         if (outcome !== 'lease_failure') {
             mockSend.mockImplementationOnce(
-                () => new Promise((_resolve, fail) => { reject = fail; }),
+                () =>
+                    new Promise((_resolve, fail) => {
+                        reject = fail;
+                    }),
             );
         } else {
             mockLease.mockImplementationOnce(
-                () => new Promise((_resolve, fail) => { reject = fail; }),
+                () =>
+                    new Promise((_resolve, fail) => {
+                        reject = fail;
+                    }),
             );
         }
         let root!: renderer.ReactTestRenderer;
@@ -287,69 +296,103 @@ for (const fault of ['first-read', 'coherence-read'] as const) {
         async (outcome) => {
             type Snapshot = ClientScopedSnapshotDto;
             type Plan = ComposerOperationPlan;
-            const { MobileClientBinding } = jest.requireActual<typeof import('@/client/mobile-client-binding')>(
-                '@/client/mobile-client-binding',
-            );
-            const actualComposer = jest.requireActual<typeof import('@/client/composer')>(
-                '@/client/composer',
-            );
+            const { MobileClientBinding } = jest.requireActual<
+                typeof import('@/client/mobile-client-binding')
+            >('@/client/mobile-client-binding');
+            const actualComposer =
+                jest.requireActual<typeof import('@/client/composer')>('@/client/composer');
             const identity = { thread_id: 'parent', draft_id: 12, generation: 41 };
             const nextIdentity = {
-                ...identity, generation: 42, draft_id: outcome === 'replacement' ? 13 : 12,
+                ...identity,
+                generation: 42,
+                draft_id: outcome === 'replacement' ? 13 : 12,
             };
             const plan: Plan = {
-                identity, kind: 'send',
+                identity,
+                kind: 'send',
                 draft: {
                     text: 'Captured message',
                     domain: {
                         attachments: [],
                         capability_target: {
-                            kind: 'native', supports_skills: true, supports_mcp_tools: true,
+                            kind: 'native',
+                            supports_skills: true,
+                            supports_mcp_tools: true,
                         },
                     },
                 },
             };
             const nextPlan: Plan = {
-                ...plan, identity: nextIdentity,
-                draft: { ...plan.draft, text: outcome === 'replacement' ? 'New draft' : plan.draft.text },
+                ...plan,
+                identity: nextIdentity,
+                draft: {
+                    ...plan.draft,
+                    text: outcome === 'replacement' ? 'New draft' : plan.draft.text,
+                },
             };
             const publication = (
                 sequence: number,
                 captured: Plan | null,
                 phase: 'pending' | 'failed' | 'sending' | null,
             ): Snapshot => ({
-                schema_version: 1, sequence,
+                schema_version: 1,
+                sequence,
                 scope: { kind: 'composer', thread_id: 'parent' },
-                revisions: { domain: sequence, presentation: sequence, content: 0, scoped: sequence },
+                revisions: {
+                    domain: sequence,
+                    presentation: sequence,
+                    content: 0,
+                    scoped: sequence,
+                },
                 payload: {
-                    thread_id: 'parent', draft_id: captured?.identity.draft_id ?? identity.draft_id,
-                    revision: sequence, draft: captured?.draft ?? plan.draft,
-                    operation: phase ? {
-                        identity: captured?.identity ?? identity, kind: 'send',
-                        status: phase === 'failed' ? { kind: phase, message: 'sendFailed' } : { kind: phase },
-                        plan: phase === 'pending' ? captured : null,
-                    } : null,
-                    preparing_send: phase === 'pending' && captured ? {
-                        identity: captured.identity, text: captured.draft.text, attachments: [],
-                    } : null,
+                    thread_id: 'parent',
+                    draft_id: captured?.identity.draft_id ?? identity.draft_id,
+                    revision: sequence,
+                    draft: captured?.draft ?? plan.draft,
+                    operation: phase
+                        ? {
+                              identity: captured?.identity ?? identity,
+                              kind: 'send',
+                              status:
+                                  phase === 'failed'
+                                      ? { kind: phase, message: 'sendFailed' }
+                                      : { kind: phase },
+                              plan: phase === 'pending' ? captured : null,
+                          }
+                        : null,
+                    preparing_send:
+                        phase === 'pending' && captured
+                            ? {
+                                  identity: captured.identity,
+                                  text: captured.draft.text,
+                                  attachments: [],
+                              }
+                            : null,
                 },
             });
             const content = (sequence: number, optimistic: boolean): Snapshot => ({
-                schema_version: 1, sequence,
+                schema_version: 1,
+                sequence,
                 scope: { kind: 'timeline', thread_id: 'parent' },
                 revisions: {
-                    domain: sequence, presentation: sequence, content: sequence, scoped: sequence,
+                    domain: sequence,
+                    presentation: sequence,
+                    content: sequence,
+                    scoped: sequence,
                 },
                 payload: {
-                    revision: sequence, generation: 1,
+                    revision: sequence,
+                    generation: 1,
                     rows: optimistic ? [{ id: 'optimistic', revision: 1, identity }] : [],
                 },
             });
             const initial = publication(1, null, null);
             const pending = publication(2, plan, 'pending');
             const retired = publication(3, plan, 'failed');
-            const protectedValue = outcome === 'replacement'
-                ? publication(4, nextPlan, 'pending') : publication(3, plan, 'sending');
+            const protectedValue =
+                outcome === 'replacement'
+                    ? publication(4, nextPlan, 'pending')
+                    : publication(3, plan, 'sending');
             let nativeComposer = initial;
             let nativeContent = content(1, false);
             let failRead = false;
@@ -358,15 +401,27 @@ for (const fault of ['first-read', 'coherence-read'] as const) {
             const reads = new Set<string>();
             const commands: ComposerIntent[] = [];
             const replies: {
-                intent: ComposerIntent; result: ClientTransitionDto; publication: Snapshot;
-            }[] = [{
-                intent: { kind: 'begin_operation', thread_id: 'parent', draft_id: 12, operation: 'send' },
-                result: {
-                    schema_version: 1, sequence: 2, outcome: 'changed', effects: [],
-                    composer_begin_plan: plan,
+                intent: ComposerIntent;
+                result: ClientTransitionDto;
+                publication: Snapshot;
+            }[] = [
+                {
+                    intent: {
+                        kind: 'begin_operation',
+                        thread_id: 'parent',
+                        draft_id: 12,
+                        operation: 'send',
+                    },
+                    result: {
+                        schema_version: 1,
+                        sequence: 2,
+                        outcome: 'changed',
+                        effects: [],
+                        composer_begin_plan: plan,
+                    },
+                    publication: pending,
                 },
-                publication: pending,
-            }];
+            ];
             const read = (scope: ClientScope) =>
                 scope.kind === 'composer' ? nativeComposer : nativeContent;
             const fail = () => {
@@ -407,16 +462,28 @@ for (const fault of ['first-read', 'coherence-read'] as const) {
                     // read fails. Recovery cannot rely on replaying it.
                     return {
                         schema_version: 1,
-                        changes: [fault === 'first-read' && value === pending
-                            ? { kind: 'resnapshot_required', scope, latest_sequence: value.sequence }
-                            : {
-                                kind: 'publication', predecessor: 1,
-                                sequence: value.sequence, snapshot: value,
-                            }],
+                        changes: [
+                            fault === 'first-read' && value === pending
+                                ? {
+                                      kind: 'resnapshot_required',
+                                      scope,
+                                      latest_sequence: value.sequence,
+                                  }
+                                : {
+                                      kind: 'publication',
+                                      predecessor: 1,
+                                      sequence: value.sequence,
+                                      snapshot: value,
+                                  },
+                        ],
                     };
                 },
-                completeEffect: () => { throw new Error('unused'); },
-                cancelEffect: () => { throw new Error('unused'); },
+                completeEffect: () => {
+                    throw new Error('unused');
+                },
+                cancelEffect: () => {
+                    throw new Error('unused');
+                },
             });
             mockRealBinding = binding;
             mockRealComposer = actualComposer;
@@ -430,7 +497,7 @@ for (const fault of ['first-read', 'coherence-read'] as const) {
                 const rows = (timelineStore.getSnapshot()?.payload as { rows: unknown[] }).rows;
                 expect(
                     rows.length > 0 &&
-                    value.preparing_send?.identity.generation === identity.generation,
+                        value.preparing_send?.identity.generation === identity.generation,
                 ).toBe(false);
                 observed.push(value);
             };
@@ -443,16 +510,23 @@ for (const fault of ['first-read', 'coherence-read'] as const) {
             };
             let reject!: (error: Error) => void;
             mockSend.mockImplementationOnce(
-                () => new Promise((_resolve, fail) => { reject = fail; }),
+                () =>
+                    new Promise((_resolve, fail) => {
+                        reject = fail;
+                    }),
             );
             let root!: renderer.ReactTestRenderer;
             try {
-                await act(async () => { root = renderer.create(<Probe />); });
+                await act(async () => {
+                    root = renderer.create(<Probe />);
+                });
                 const retained = composerStore.getSnapshot();
                 const retainedContent = timelineStore.getSnapshot();
                 const callbacks = observed.length;
                 let sending!: Promise<boolean>;
-                act(() => { sending = hook.sendText(); });
+                act(() => {
+                    sending = hook.sendText();
+                });
                 expect(failures).toBe(1);
                 expect(consumed).toBe(1);
                 expect(composerStore.getSnapshot()).toBe(retained);
@@ -463,22 +537,28 @@ for (const fault of ['first-read', 'coherence-read'] as const) {
                 // the retained shell publication still predates Begin.
                 expect(mockLease).toHaveBeenCalledTimes(1);
                 expect(mockSend).toHaveBeenCalledWith({
-                    operation: identity, workspace_id: 'workspace', expanded_keys: undefined,
+                    operation: identity,
+                    workspace_id: 'workspace',
+                    expanded_keys: undefined,
                 });
                 nativeComposer = outcome === 'unadmitted' ? pending : protectedValue;
                 if (outcome === 'admitted') nativeContent = content(4, true);
                 act(() => binding.drain({ kind: 'composer', thread_id: 'parent' }));
                 if (outcome === 'unadmitted')
-                    expect(actualComposer.composerSnapshot('parent')?.preparing_send?.identity)
-                        .toEqual(identity);
+                    expect(
+                        actualComposer.composerSnapshot('parent')?.preparing_send?.identity,
+                    ).toEqual(identity);
                 replies.push({
                     intent: {
-                        kind: 'complete_operation', identity,
+                        kind: 'complete_operation',
+                        identity,
                         completion: { kind: 'send_admission_failed', message: 'sendFailed' },
                     },
                     result: {
-                        schema_version: 1, sequence: 5,
-                        outcome: outcome === 'unadmitted' ? 'changed' : 'noop', effects: [],
+                        schema_version: 1,
+                        sequence: 5,
+                        outcome: outcome === 'unadmitted' ? 'changed' : 'noop',
+                        effects: [],
                     },
                     publication: outcome === 'unadmitted' ? retired : protectedValue,
                 });
@@ -489,29 +569,43 @@ for (const fault of ['first-read', 'coherence-read'] as const) {
                 expect(commands).toHaveLength(2);
                 if (outcome === 'unadmitted') {
                     expect(actualComposer.composerSnapshot('parent')?.preparing_send).toBeNull();
-                    expect(actualComposer.composerSnapshot('parent')?.draft.text).toBe('Captured message');
+                    expect(actualComposer.composerSnapshot('parent')?.draft.text).toBe(
+                        'Captured message',
+                    );
                     replies.push({
                         intent: {
-                            kind: 'begin_operation', thread_id: 'parent',
-                            draft_id: 12, operation: 'send',
+                            kind: 'begin_operation',
+                            thread_id: 'parent',
+                            draft_id: 12,
+                            operation: 'send',
                         },
                         result: {
-                            schema_version: 1, sequence: 6, outcome: 'changed', effects: [],
+                            schema_version: 1,
+                            sequence: 6,
+                            outcome: 'changed',
+                            effects: [],
                             composer_begin_plan: nextPlan,
                         },
                         publication: publication(6, nextPlan, 'pending'),
                     });
                     mockSend.mockResolvedValueOnce({ thread_id: 'parent' });
-                    await act(async () => { expect(await hook.sendText()).toBe(true); });
-                    expect(mockSend).toHaveBeenLastCalledWith({
-                        operation: nextIdentity, workspace_id: 'workspace', expanded_keys: undefined,
+                    await act(async () => {
+                        expect(await hook.sendText()).toBe(true);
                     });
-                    expect(actualComposer.composerSnapshot('parent')?.preparing_send?.identity)
-                        .toEqual(nextIdentity);
+                    expect(mockSend).toHaveBeenLastCalledWith({
+                        operation: nextIdentity,
+                        workspace_id: 'workspace',
+                        expanded_keys: undefined,
+                    });
+                    expect(
+                        actualComposer.composerSnapshot('parent')?.preparing_send?.identity,
+                    ).toEqual(nextIdentity);
                 } else {
                     expect(composerStore.getSnapshot()?.payload).toEqual(protectedValue.payload);
                     if (outcome === 'replacement')
-                        expect(actualComposer.composerSnapshot('parent')?.draft.text).toBe('New draft');
+                        expect(actualComposer.composerSnapshot('parent')?.draft.text).toBe(
+                            'New draft',
+                        );
                 }
                 expect(replies).toHaveLength(0);
             } finally {

@@ -75,7 +75,10 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
             return;
         }
 
-        reset({ name: editingWorkspace.name, recentWindowHours: editingWorkspace.recent_window_hours?.toString() ?? '' });
+        reset({
+            name: editingWorkspace.name,
+            recentWindowHours: editingWorkspace.recent_window_hours?.toString() ?? '',
+        });
     }, [editingWorkspace, isEdit, reset]);
 
     const requiredName = useCallback(
@@ -116,11 +119,12 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
 
                 const recent = values.recentWindowHours.trim();
                 const original = editingWorkspace.recent_window_hours?.toString() ?? '';
-                const recentWindow = recent === original
-                    ? undefined
-                    : recent === ''
-                      ? { kind: 'inherit' as const }
-                      : { kind: 'hours' as const, hours: Number(recent) };
+                const recentWindow =
+                    recent === original
+                        ? undefined
+                        : recent === ''
+                          ? { kind: 'inherit' as const }
+                          : { kind: 'hours' as const, hours: Number(recent) };
                 if (recentWindow) {
                     await renameWorkspace(workspaceId, name, recentWindow);
                 } else {
@@ -175,9 +179,13 @@ const WorkspaceEditorScreen = ({ workspaceId }: WorkspaceEditorScreenProps) => {
                         rules={{
                             validate: (value) => {
                                 const hours = value.trim();
-                                return hours === '' ||
-                                    (/^\d+$/.test(hours) && Number(hours) >= 1 && Number(hours) <= 8760) ||
-                                    t('recentWindowInvalid');
+                                return (
+                                    hours === '' ||
+                                    (/^\d+$/.test(hours) &&
+                                        Number(hours) >= 1 &&
+                                        Number(hours) <= 8760) ||
+                                    t('recentWindowInvalid')
+                                );
                             },
                         }}
                     />

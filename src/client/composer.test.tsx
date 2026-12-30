@@ -8,10 +8,7 @@ import {
     useComposerPublication,
 } from './composer';
 import { mobileClientBinding } from './mobile-client-binding';
-import type {
-    ComposerOperationPlan,
-    ComposerPublication,
-} from './generated/composer_publication';
+import type { ComposerOperationPlan, ComposerPublication } from './generated/composer_publication';
 
 jest.mock('./mobile-client-binding', () => {
     const stores = new Map<
@@ -90,7 +87,9 @@ describe('controlled composer scoped publication', () => {
             domain: {
                 attachments: [],
                 capability_target: {
-                    kind: 'native' as const, supports_skills: true, supports_mcp_tools: true,
+                    kind: 'native' as const,
+                    supports_skills: true,
+                    supports_mcp_tools: true,
                 },
             },
         };

@@ -14,7 +14,7 @@ const green = (opacity: number) => `rgba(48, 209, 88, ${opacity})`;
 
 export function SpeakerGlow({ level, radius }: { level: number; radius: number }) {
     const reduced = useReducedMotion();
-    const easing = useMemo(speechEasing, []);
+    const easing = useMemo(() => speechEasing(), []);
     const active = level > 0;
     const glowColor = green(active ? 0.25 + 0.4 * level : 0);
     const duration = reduced ? 0 : active ? attack : release;
@@ -78,15 +78,13 @@ export function SpeakerMicrophone({
     level: number;
 }) {
     const reduced = useReducedMotion();
-    const easing = useMemo(speechEasing, []);
+    const easing = useMemo(() => speechEasing(), []);
     const speaking = enabled && level > 0;
-    const [held, setHeld] = useState(false);
+    const [held, setHeld] = useState(speaking);
+    if (speaking && !held) setHeld(true);
+    if (!enabled && held) setHeld(false);
     useEffect(() => {
-        if (!enabled || speaking) {
-            setHeld(speaking);
-            return;
-        }
-        if (!held) return;
+        if (!enabled || speaking || !held) return;
         const timer = setTimeout(() => setHeld(false), micHold);
         return () => clearTimeout(timer);
     }, [enabled, speaking, held]);

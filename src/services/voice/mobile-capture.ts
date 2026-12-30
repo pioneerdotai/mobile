@@ -169,7 +169,11 @@ export class MobileVoiceCaptureSession {
     private endingTask: Promise<void> | null = null;
     private chunkError: MobileVoiceCaptureError | null = null;
     private lastLevelUpdateUnixMs = 0;
-    private firstAudio: { generation: number; resolve: () => void; reject: (error: Error) => void } | null = null;
+    private firstAudio: {
+        generation: number;
+        resolve: () => void;
+        reject: (error: Error) => void;
+    } | null = null;
     private recorderStartTask: Promise<unknown> | null = null;
     private readonly stoppedRecorders = new WeakMap<AudioRecorder, Promise<void>>();
 
@@ -216,9 +220,16 @@ export class MobileVoiceCaptureSession {
             this.firstAudio = { generation, resolve, reject };
         });
         const startupFailure = new Promise<never>((_resolve, reject) => {
-            startupTimer = setTimeout(() => reject(new MobileVoiceCaptureError(
-                'recorder_start_failed', 'Microphone did not deliver audio in time.',
-            )), CAPTURE_START_TIMEOUT_MS);
+            startupTimer = setTimeout(
+                () =>
+                    reject(
+                        new MobileVoiceCaptureError(
+                            'recorder_start_failed',
+                            'Microphone did not deliver audio in time.',
+                        ),
+                    ),
+                CAPTURE_START_TIMEOUT_MS,
+            );
             authorityTimer = setInterval(() => {
                 if (!composerOperationPlan(this.operation) || this.ending) {
                     reject(new CaptureStartupCancelled());
@@ -231,7 +242,11 @@ export class MobileVoiceCaptureSession {
 
         try {
             recorder.onError((event) => {
-                if (this.recorder !== recorder || this.recorderGeneration !== generation || this.ending) {
+                if (
+                    this.recorder !== recorder ||
+                    this.recorderGeneration !== generation ||
+                    this.ending
+                ) {
                     return;
                 }
                 const error = new MobileVoiceCaptureError(
@@ -257,13 +272,17 @@ export class MobileVoiceCaptureSession {
                         this.recorder !== recorder ||
                         this.recorderGeneration !== generation ||
                         !composerOperationPlan(this.operation)
-                    ) return;
+                    )
+                        return;
                     try {
-                        if (this.sendAudioReadyEvent(
-                            event.buffer.getChannelData(0),
-                            event.numFrames,
-                            event.buffer.sampleRate,
-                        ) && this.firstAudio?.generation === generation) {
+                        if (
+                            this.sendAudioReadyEvent(
+                                event.buffer.getChannelData(0),
+                                event.numFrames,
+                                event.buffer.sampleRate,
+                            ) &&
+                            this.firstAudio?.generation === generation
+                        ) {
                             this.firstAudio.resolve();
                             this.firstAudio = null;
                         }
@@ -278,7 +297,12 @@ export class MobileVoiceCaptureSession {
                 throw new MobileVoiceCaptureError('recorder_start_failed', callbackResult.message);
             }
 
-            if (this.ending || this.recorder !== recorder || this.recorderGeneration !== generation || !composerOperationPlan(this.operation)) {
+            if (
+                this.ending ||
+                this.recorder !== recorder ||
+                this.recorderGeneration !== generation ||
+                !composerOperationPlan(this.operation)
+            ) {
                 throw new CaptureStartupCancelled();
             }
             const startTask = Promise.resolve(recorder.start());
@@ -289,7 +313,12 @@ export class MobileVoiceCaptureSession {
                 }
             });
             await Promise.race([Promise.all([started, firstAudio]), startupFailure]);
-            if (this.ending || this.recorder !== recorder || this.recorderGeneration !== generation || !composerOperationPlan(this.operation)) {
+            if (
+                this.ending ||
+                this.recorder !== recorder ||
+                this.recorderGeneration !== generation ||
+                !composerOperationPlan(this.operation)
+            ) {
                 throw new CaptureStartupCancelled();
             }
             this.captureReady = true;
@@ -317,8 +346,9 @@ export class MobileVoiceCaptureSession {
         // A Bluetooth switch emits several route notifications; restart once after the route settles.
         this.routeChangeRestartTimer = setTimeout(() => {
             this.routeChangeRestartTimer = null;
-            this.recorderTransition = this.recorderTransition
-                .then(() => this.restartRecorderIfInputRouteChanged());
+            this.recorderTransition = this.recorderTransition.then(() =>
+                this.restartRecorderIfInputRouteChanged(),
+            );
             // Observe failure without replacing the transition awaited by stopRecorder:
             // an ending Commit must still reject if this route's native stop fails.
             void this.recorderTransition.catch((error) => {
@@ -389,7 +419,11 @@ export class MobileVoiceCaptureSession {
     private async commitEnding(prepareContext: () => Promise<VoiceTurnContext>): Promise<void> {
         try {
             await this.stopRecorder();
-            if (!this.captureReady) throw new MobileVoiceCaptureError('recorder_start_failed', 'Voice capture stopped before audio');
+            if (!this.captureReady)
+                throw new MobileVoiceCaptureError(
+                    'recorder_start_failed',
+                    'Voice capture stopped before audio',
+                );
             this.callbacks?.onLevel?.(0);
             if (!this.chunkError) await this.flushCapture('finish');
             // Flush itself can fail. Read the current latch after it, retaining ending=true.
@@ -399,7 +433,9 @@ export class MobileVoiceCaptureSession {
                 await pioneerClient.voiceSessionFinalize({ operation: this.operation });
             } catch (error) {
                 throw new MobileVoiceCaptureError(
-                    'finalize_failed', errorMessage(error), errorOptions(error),
+                    'finalize_failed',
+                    errorMessage(error),
+                    errorOptions(error),
                 );
             }
         } catch (error) {
@@ -425,9 +461,17 @@ export class MobileVoiceCaptureSession {
     private async cancelEnding(reason: string): Promise<void> {
         let failure: unknown;
         try {
-            try { await this.stopRecorder(); } catch (error) { failure = error; }
+            try {
+                await this.stopRecorder();
+            } catch (error) {
+                failure = error;
+            }
             this.callbacks?.onLevel?.(0);
-            try { await this.cancelGatewaySession(reason); } catch (error) { failure ??= error; }
+            try {
+                await this.cancelGatewaySession(reason);
+            } catch (error) {
+                failure ??= error;
+            }
             if (failure) throw failure;
         } finally {
             try {
@@ -451,25 +495,31 @@ export class MobileVoiceCaptureSession {
             if (!Number.isInteger(numFrames) || numFrames < 0) {
                 throw new Error('Microphone reported an invalid frame count.');
             }
-            if (numFrames > samples.length) throw new Error('Microphone buffer is shorter than its frame count.');
+            if (numFrames > samples.length)
+                throw new Error('Microphone buffer is shorter than its frame count.');
             // A malformed source must fail before confirming first audio.
             const sampleCount = numFrames;
-            if (sampleCount > VOICE_MAX_SOURCE_SAMPLES) throw new Error('Microphone source buffer exceeds capacity.');
+            if (sampleCount > VOICE_MAX_SOURCE_SAMPLES)
+                throw new Error('Microphone source buffer exceeds capacity.');
             for (let index = 0; index < sampleCount; index += 1) {
-                if (!Number.isFinite(samples[index])) throw new Error('Microphone reported an invalid sample.');
+                if (!Number.isFinite(samples[index]))
+                    throw new Error('Microphone reported an invalid sample.');
             }
             for (let offset = 0; offset < sampleCount; offset += VOICE_MAX_SOURCE_SAMPLES) {
                 const count = Math.min(VOICE_MAX_SOURCE_SAMPLES, sampleCount - offset);
                 // Own the exact view while crossing the synchronous binary bridge. No callback
                 // buffer or PCM payload returns through JS; Rust sends converted chunks directly.
                 const source = samples.slice(offset, offset + count);
-                pioneerClient.voiceAudioChunk({
-                    operation: this.operation,
-                    session_id: this.sessionId,
-                    action: 'process',
-                    input_sample_rate_hz: sampleRate,
-                    captured_at_unix_ms: Date.now(),
-                }, source.buffer as ArrayBuffer);
+                pioneerClient.voiceAudioChunk(
+                    {
+                        operation: this.operation,
+                        session_id: this.sessionId,
+                        action: 'process',
+                        input_sample_rate_hz: sampleRate,
+                        captured_at_unix_ms: Date.now(),
+                    },
+                    source.buffer as ArrayBuffer,
+                );
             }
             if (sampleCount > 0) this.updateLevel(samples, 0, sampleCount);
             return sampleCount > 0;
@@ -483,23 +533,36 @@ export class MobileVoiceCaptureSession {
         if (this.chunkError) throw this.chunkError;
         try {
             // Explicit control path is allowed behind the ending fence; ordinary callbacks stay fenced.
-            const result = pioneerClient.voiceAudioChunk({
-                operation: this.operation,
-                session_id: this.sessionId,
-                action,
-            }, new ArrayBuffer(0));
+            const result = pioneerClient.voiceAudioChunk(
+                {
+                    operation: this.operation,
+                    session_id: this.sessionId,
+                    action,
+                },
+                new ArrayBuffer(0),
+            );
             // Old native peers cannot establish this contract. Fail before finalize.
-            if (typeof result.drained !== 'boolean') throw new Error('Native voice worker drain is unsupported.');
+            if (typeof result.drained !== 'boolean')
+                throw new Error('Native voice worker drain is unsupported.');
             if (action === 'finish') {
                 const deadline = Date.now() + CAPTURE_DRAIN_TIMEOUT_MS;
                 let drained = result.drained;
                 while (!drained) {
-                    if (Date.now() >= deadline) throw new Error('Voice capture worker did not drain in time.');
-                    await new Promise<void>((resolve) => setTimeout(resolve, CAPTURE_STATUS_INTERVAL_MS));
-                    const status = pioneerClient.voiceAudioChunk({
-                        operation: this.operation, session_id: this.sessionId, action: 'status',
-                    }, new ArrayBuffer(0));
-                    if (typeof status.drained !== 'boolean') throw new Error('Native voice worker drain is unsupported.');
+                    if (Date.now() >= deadline)
+                        throw new Error('Voice capture worker did not drain in time.');
+                    await new Promise<void>((resolve) =>
+                        setTimeout(resolve, CAPTURE_STATUS_INTERVAL_MS),
+                    );
+                    const status = pioneerClient.voiceAudioChunk(
+                        {
+                            operation: this.operation,
+                            session_id: this.sessionId,
+                            action: 'status',
+                        },
+                        new ArrayBuffer(0),
+                    );
+                    if (typeof status.drained !== 'boolean')
+                        throw new Error('Native voice worker drain is unsupported.');
                     drained = status.drained;
                 }
             }
@@ -519,7 +582,9 @@ export class MobileVoiceCaptureSession {
     private recordChunkError(error: unknown): void {
         if (this.chunkError) return;
         this.chunkError = new MobileVoiceCaptureError(
-            'chunk_send_failed', errorMessage(error), errorOptions(error),
+            'chunk_send_failed',
+            errorMessage(error),
+            errorOptions(error),
         );
         this.reportError(this.chunkError);
     }
@@ -548,8 +613,16 @@ export class MobileVoiceCaptureSession {
             this.routeChangeRestartTimer = null;
         }
         let failure: unknown;
-        try { await this.recorderTransition; } catch (error) { failure = error; }
-        try { await this.stopCurrentRecorder(); } catch (error) { failure ??= error; }
+        try {
+            await this.recorderTransition;
+        } catch (error) {
+            failure = error;
+        }
+        try {
+            await this.stopCurrentRecorder();
+        } catch (error) {
+            failure ??= error;
+        }
         if (failure) throw failure;
     }
 
@@ -570,19 +643,31 @@ export class MobileVoiceCaptureSession {
         const stop = async () => {
             if (!recorder.isRecording()) return;
             const result = await recorder.stop();
-            if (result.status === 'error') throw new MobileVoiceCaptureError('recorder_start_failed', result.message);
+            if (result.status === 'error')
+                throw new MobileVoiceCaptureError('recorder_start_failed', result.message);
         };
         // Native start can resolve after startup timeout/cancel. Fence immediately
         // and retain exact-recorder cleanup without blocking JS on native start.
         if (startTask) {
             let settled = false;
-            void startTask.then(() => { settled = true; }, () => { settled = true; });
+            void startTask.then(
+                () => {
+                    settled = true;
+                },
+                () => {
+                    settled = true;
+                },
+            );
             await Promise.resolve();
             if (!settled) {
                 const cleanup = startTask.then(stop, stop);
                 this.stoppedRecorders.set(recorder, cleanup);
                 void cleanup.catch((error) => this.recordChunkError(error));
-                if (this.captureReady) throw new MobileVoiceCaptureError('recorder_start_failed', 'Native voice start is still pending');
+                if (this.captureReady)
+                    throw new MobileVoiceCaptureError(
+                        'recorder_start_failed',
+                        'Native voice start is still pending',
+                    );
                 return;
             }
         }

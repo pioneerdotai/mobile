@@ -1,8 +1,19 @@
 import type { MobileStartupOutcome } from './mobile-startup';
 import { sameStartupScope, type StartupTreeScope } from './mobile-startup-readiness';
 
-type Milestone = 'route' | 'bridge_begin' | 'bridge_end' | 'snapshot' | 'page_ready' | 'first_rows'
-    | 'first_empty' | 'input_ready' | 'authorization' | 'runtime' | 'selection' | 'composer_ready';
+type Milestone =
+    | 'route'
+    | 'bridge_begin'
+    | 'bridge_end'
+    | 'snapshot'
+    | 'page_ready'
+    | 'first_rows'
+    | 'first_empty'
+    | 'input_ready'
+    | 'authorization'
+    | 'runtime'
+    | 'selection'
+    | 'composer_ready';
 type OpeningDetail = {
     key: number;
     origin: 'tap' | 'focus';
@@ -105,7 +116,10 @@ export class ThreadOpeningTimeline {
     mark(token: number, name: Milestone): void {
         const attempt = this.current;
         if (!attempt || attempt.token !== token) return;
-        attempt.detail.timings[name] ??= Math.max(0, Math.min(590_000, this.now() - attempt.started));
+        attempt.detail.timings[name] ??= Math.max(
+            0,
+            Math.min(590_000, this.now() - attempt.started),
+        );
     }
     retained(target: string, cached: boolean): void {
         if (this.current?.target === target) this.current.detail.cached ??= cached;
@@ -119,8 +133,13 @@ export class ThreadOpeningTimeline {
     }
     frame(token: number, empty: boolean): void {
         const attempt = this.current;
-        if (!attempt || attempt.token !== token || attempt.detail.timings.first_rows !== undefined ||
-            attempt.detail.timings.first_empty !== undefined) return;
+        if (
+            !attempt ||
+            attempt.token !== token ||
+            attempt.detail.timings.first_rows !== undefined ||
+            attempt.detail.timings.first_empty !== undefined
+        )
+            return;
         this.mark(token, empty ? 'first_empty' : 'first_rows');
         if (attempt.completed) this.finish(token, attempt.completed.outcome);
     }

@@ -1,18 +1,18 @@
 import type { AudioBuffer, AudioBufferSourceNode, AudioContext } from 'react-native-audio-api';
 
-// Loading a thread or drawing a waveform must not activate the device's audio session.
-const audio = (): typeof import('react-native-audio-api') => require('react-native-audio-api');
 let active: SpeechPlayback | undefined;
 export const interruptSpeech = () => active?.pause();
 
 export const decodeSpeech = async (uri: string) => {
-    const buffer = await audio().decodeAudioData(uri, 24000);
+    const { decodeAudioData, AudioContext } = await import('react-native-audio-api');
+    const buffer = await decodeAudioData(uri, 24000);
     if (!buffer.length || buffer.length > 16_000_000 || buffer.numberOfChannels > 2) {
         throw new Error('Unsupported speech clip');
     }
     // Reduce once at decode time. Layout changes only need this small envelope.
     const peaks = speechPeaks(buffer.getChannelData(0), Math.min(buffer.length, 1024));
-    return { buffer, peaks };
+    // Waveform decoding must not activate the device audio session.
+    return { buffer, peaks, createContext: () => new AudioContext() };
 };
 
 export function speechPeaks(samples: ArrayLike<number>, count: number) {
@@ -38,6 +38,7 @@ export class SpeechPlayback {
         private readonly buffer: AudioBuffer,
         private readonly progress: (seconds: number, playing: boolean) => void,
         private readonly failed: () => void,
+        private readonly createContext: () => AudioContext,
     ) {}
 
     private position() {
@@ -97,8 +98,7 @@ export class SpeechPlayback {
         if (this.offset >= this.buffer.duration) this.offset = 0;
         let context: AudioContext | undefined;
         try {
-            const { AudioContext } = audio();
-            context = new AudioContext();
+            context = this.createContext();
             this.context = context;
             await context.resume();
             if (this.context !== context || active !== this) return;

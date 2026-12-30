@@ -25,7 +25,9 @@ const retry = Symbol('retry');
 const removed = Symbol('removed');
 const cancelled = Symbol('cancelled');
 class ExpiredSession extends Error {
-    constructor(readonly endpoint: string) { super('Session expired'); }
+    constructor(readonly endpoint: string) {
+        super('Session expired');
+    }
 }
 const endpoints = () => {
     const { registry } = gateway();
@@ -36,7 +38,11 @@ const switchTo = (endpoint: string) =>
 const delay = () => new Promise<void>((done) => setTimeout(done, 100));
 type Guard = () => void;
 
-async function waitFor<T>(guard: Guard, read: () => T | null | undefined, timeout = 20000): Promise<T> {
+async function waitFor<T>(
+    guard: Guard,
+    read: () => T | null | undefined,
+    timeout = 20000,
+): Promise<T> {
     const start = Date.now();
     for (;;) {
         guard();
@@ -50,7 +56,14 @@ async function waitFor<T>(guard: Guard, read: () => T | null | undefined, timeou
 async function refreshView(refresh: () => Promise<void>, guard: Guard) {
     let done = false;
     let failed = false;
-    void refresh().then(() => { done = true; }, () => { failed = true; });
+    void refresh().then(
+        () => {
+            done = true;
+        },
+        () => {
+            failed = true;
+        },
+    );
     await waitFor(guard, () => {
         if (failed) throw retry;
         return done ? true : null;
@@ -64,12 +77,23 @@ function connection(endpoint: string, id: string): Route | null {
     if (state.sessionTerminalReason === 'session_expired') throw new ExpiredSession(endpoint);
     if (state.sessionTerminalReason) throw unavailable;
     const live = gatewaySessionPublication()?.connections[endpoint]?.connected;
-    if (!live || state.connectionState !== 'Connected' || !state.sessionPrincipalId ||
-        state.connectionGatewayId !== endpoint || state.sessionConnectionGeneration !== live.connection_id ||
-        state.sessionId !== live.metadata.session_id || state.sessionDeviceId !== live.metadata.device_id) return null;
+    if (
+        !live ||
+        state.connectionState !== 'Connected' ||
+        !state.sessionPrincipalId ||
+        state.connectionGatewayId !== endpoint ||
+        state.sessionConnectionGeneration !== live.connection_id ||
+        state.sessionId !== live.metadata.session_id ||
+        state.sessionDeviceId !== live.metadata.device_id
+    )
+        return null;
     const route = {
-        endpoint, gateway_id: live.metadata.gateway_id, connection_id: live.connection_id,
-        principal_id: state.sessionPrincipalId, device_id: state.sessionDeviceId, session_id: state.sessionId,
+        endpoint,
+        gateway_id: live.metadata.gateway_id,
+        connection_id: live.connection_id,
+        principal_id: state.sessionPrincipalId,
+        device_id: state.sessionDeviceId,
+        session_id: state.sessionId,
     };
     if (!matchesPushRoute(id, route)) throw unavailable;
     return route;
@@ -85,22 +109,37 @@ async function resolve(route: Route, params: Query, guard: Guard): Promise<Desti
     return reply.value;
 }
 
-async function taskThread(route: Route, params: Query,
-    target: Extract<Destination, { kind: 'task' }>, guard: Guard) {
+async function taskThread(
+    route: Route,
+    params: Query,
+    target: Extract<Destination, { kind: 'task' }>,
+    guard: Guard,
+) {
     const { workspaceId, runId, taskId } = target;
     const snapshot = taskInboxSnapshot(workspaceId);
-    const row = snapshot?.items.find(({ notification: n }) =>
-        n.workspaceId === workspaceId && n.runId === runId && n.taskId === taskId);
+    const row = snapshot?.items.find(
+        ({ notification: n }) =>
+            n.workspaceId === workspaceId && n.runId === runId && n.taskId === taskId,
+    );
     if (snapshot && row && !snapshot.request_busy && !row.dismissing) {
-        const transition = dispatchTaskNotification({ kind: 'open', workspace_id: workspaceId,
-            notification_id: runId, revision: row.revision });
+        const transition = dispatchTaskNotification({
+            kind: 'open',
+            workspace_id: workspaceId,
+            notification_id: runId,
+            revision: row.revision,
+        });
         if (transition.outcome === 'changed') {
             const result = await waitFor(guard, () => {
                 const next = taskInboxSnapshot(workspaceId);
                 const open = next?.opened;
-                if (open && open.operation_id !== snapshot.opened?.operation_id &&
-                    open.notification_id === runId && open.task_id === taskId &&
-                    open.task_revision === row.revision) return open.thread_id;
+                if (
+                    open &&
+                    open.operation_id !== snapshot.opened?.operation_id &&
+                    open.notification_id === runId &&
+                    open.task_id === taskId &&
+                    open.task_revision === row.revision
+                )
+                    return open.thread_id;
                 return next?.request_busy ? null : '';
             });
             guard();
@@ -115,11 +154,18 @@ async function taskThread(route: Route, params: Query,
     throw unavailable;
 }
 
-async function openEvent(intent: OpenIntent, check: Guard, previous: { from?: string; to?: string }) {
+async function openEvent(
+    intent: OpenIntent,
+    check: Guard,
+    previous: { from?: string; to?: string },
+) {
     const { subscriptionId, eventId } = intent;
     const params = { subscriptionId, eventId };
-    await waitFor(check, () => gateway().bootstrapped && !gateway().busy &&
-        AppState.currentState === 'active' ? true : null);
+    await waitFor(check, () =>
+        gateway().bootstrapped && !gateway().busy && AppState.currentState === 'active'
+            ? true
+            : null,
+    );
     check();
     const link = confirmedLinks().find((l) => l.id === subscriptionId);
     if (!link) throw removed;
@@ -130,9 +176,12 @@ async function openEvent(intent: OpenIntent, check: Guard, previous: { from?: st
         previous.from ??= selected ?? undefined;
         previous.to = endpoint;
         switchTo(endpoint);
-    } else if (!gateway().sessionTerminalReason && gateway().sessionLifecyclePhase !== 'refreshing' &&
+    } else if (
+        !gateway().sessionTerminalReason &&
+        gateway().sessionLifecyclePhase !== 'refreshing' &&
         gateway().sessionLifecyclePhase !== 'connecting' &&
-        (gateway().connectionState === 'Disconnected' || gateway().connectionState === 'Idle')) {
+        (gateway().connectionState === 'Disconnected' || gateway().connectionState === 'Idle')
+    ) {
         // A retry on an already selected endpoint must also start a connection.
         switchTo(endpoint);
     }
@@ -143,7 +192,11 @@ async function openEvent(intent: OpenIntent, check: Guard, previous: { from?: st
     const pinned = () => {
         check();
         const next = connection(endpoint, subscriptionId);
-        if (!next || next.connection_id !== route.connection_id || next.session_id !== route.session_id)
+        if (
+            !next ||
+            next.connection_id !== route.connection_id ||
+            next.session_id !== route.session_id
+        )
             throw retry;
     };
     // Bootstrap can select the initial workspace. After that a manual selection
@@ -151,7 +204,8 @@ async function openEvent(intent: OpenIntent, check: Guard, previous: { from?: st
     const initial = await waitFor(pinned, () => {
         const catalog = workspace();
         return catalog.loading || catalog.bootstrappedConnectionId !== gateway().connectionId
-            ? null : catalog;
+            ? null
+            : catalog;
     });
     const beforeSelection = () => {
         pinned();
@@ -170,14 +224,20 @@ async function openEvent(intent: OpenIntent, check: Guard, previous: { from?: st
             if (selectedWorkspace !== initial.activeWorkspaceId) throw removed;
             return null;
         }
-        const auth = mobileClientBinding.scope({ kind: 'administration', workspace_id: null })
+        const auth = mobileClientBinding
+            .scope({ kind: 'administration', workspace_id: null })
             .getSnapshot()?.payload as IdentityAuthorizationPublication | null;
-        if (auth?.endpoint_id !== endpoint || auth.current_auth?.principal.id !== route.principal_id ||
-            auth.current_auth.device.id !== route.device_id || auth.current_auth.session.id !== route.session_id)
+        if (
+            auth?.endpoint_id !== endpoint ||
+            auth.current_auth?.principal.id !== route.principal_id ||
+            auth.current_auth.device.id !== route.device_id ||
+            auth.current_auth.session.id !== route.session_id
+        )
             return null;
         const granted = auth.workspace_snapshots[id]?.workspace;
         if (!granted) return null;
-        if (target.kind === 'task' && !granted.capabilities.can_read_own_notifications) throw unavailable;
+        if (target.kind === 'task' && !granted.capabilities.can_read_own_notifications)
+            throw unavailable;
         return true;
     });
     const guard = () => {
@@ -191,17 +251,17 @@ async function openEvent(intent: OpenIntent, check: Guard, previous: { from?: st
     target = await resolve(route, params, guard);
     guard();
     if (target.workspaceId !== id) throw unavailable;
-    const thread = target.kind === 'task'
-        ? await taskThread(route, params, target, guard)
-        : target.threadId;
+    const thread =
+        target.kind === 'task' ? await taskThread(route, params, target, guard) : target.threadId;
     guard();
     if (!thread) throw unavailable;
     const current = () => activeView(endpoint, id, thread, route.connection_id);
     const existing = current();
-    if (!existing) router.navigate({
-        pathname: target.kind === 'task' ? '/inbox/thread/[threadId]' : '/thread/[threadId]',
-        params: { threadId: thread },
-    });
+    if (!existing)
+        router.navigate({
+            pathname: target.kind === 'task' ? '/inbox/thread/[threadId]' : '/thread/[threadId]',
+            params: { threadId: thread },
+        });
     else await refreshView(existing.refresh, guard);
     guard();
     await waitFor(guard, () => {
@@ -212,8 +272,12 @@ async function openEvent(intent: OpenIntent, check: Guard, previous: { from?: st
     // A request can be answered or the source removed during the route transition.
     const latest = await resolve(route, params, guard);
     guard();
-    if (latest.workspaceId !== id || latest.kind !== target.kind ||
-        ('threadId' in latest && latest.threadId !== thread)) throw unavailable;
+    if (
+        latest.workspaceId !== id ||
+        latest.kind !== target.kind ||
+        ('threadId' in latest && latest.threadId !== thread)
+    )
+        throw unavailable;
     if (latest.kind === 'request' && latest.state === 'resolved') {
         current()?.focus(latest);
         return true;
@@ -243,13 +307,20 @@ async function openEvent(intent: OpenIntent, check: Guard, previous: { from?: st
     return latest.kind === 'workflow' && latest.nested ? latest : false;
 }
 
-async function reauthenticate(endpoint: string, subscriptionId: string, check: Guard,
-    screen: () => { path: string; navigate: ReturnType<typeof useEditor>['navigate'] }) {
+async function reauthenticate(
+    endpoint: string,
+    subscriptionId: string,
+    check: Guard,
+    screen: () => { path: string; navigate: ReturnType<typeof useEditor>['navigate'] },
+) {
     const present = () => {
         check();
         const state = gateway();
-        if (state.registry.active_gateway_id !== endpoint ||
-            !endpoints().some((e) => e.id === endpoint)) throw removed;
+        if (
+            state.registry.active_gateway_id !== endpoint ||
+            !endpoints().some((e) => e.id === endpoint)
+        )
+            throw removed;
         if (state.sessionTerminalReason && state.sessionTerminalReason !== 'session_expired')
             throw unavailable;
     };
@@ -260,11 +331,11 @@ async function reauthenticate(endpoint: string, subscriptionId: string, check: G
             throw cancelled;
     } else {
         screen().navigate({ type: 'gateway__authenticate', payload: { gatewayId: endpoint } });
-        await waitFor(present, () => screen().path === '/editor' ? true : null);
+        await waitFor(present, () => (screen().path === '/editor' ? true : null));
     }
     // A human may need time to obtain an activation code. The network timeout
     // applies again once the normal editor has closed.
-    await waitFor(present, () => screen().path !== '/editor' ? true : null, Infinity);
+    await waitFor(present, () => (screen().path !== '/editor' ? true : null), Infinity);
     present();
     if (gateway().sessionTerminalReason === 'session_expired') throw cancelled;
     // Validate the original subscription before restarting resolution. A new
@@ -278,7 +349,9 @@ export function usePushNavigation() {
     const path = usePathname();
     const { navigate } = useEditor();
     const screen = useRef({ path, navigate });
-    useEffect(() => { screen.current = { path, navigate }; }, [path, navigate]);
+    useEffect(() => {
+        screen.current = { path, navigate };
+    }, [path, navigate]);
     const { t: threadText } = useTranslation('threads');
     const { t } = useTranslation('settings');
     useEffect(() => {
@@ -291,20 +364,26 @@ export function usePushNavigation() {
         };
         const cancel = () => {
             if (!live || usePushStore.getState().opened !== intent) return;
-            if (previous.from && gateway().registry.active_gateway_id === previous.to &&
-                endpoints().some((item) => item.id === previous.from)) switchTo(previous.from);
+            if (
+                previous.from &&
+                gateway().registry.active_gateway_id === previous.to &&
+                endpoints().some((item) => item.id === previous.from)
+            )
+                switchTo(previous.from);
             finishTap(intent);
         };
         const run = async () => {
             try {
                 check();
                 if (intent.kind === 'test') {
-                    await waitFor(check, () => AppState.currentState === 'active' ? true : null);
+                    await waitFor(check, () => (AppState.currentState === 'active' ? true : null));
                     check();
                     if (gateway().sessionTerminalReason) throw unavailable;
                     if (screen.current.path !== '/settings/notifications')
                         router.navigate({ pathname: '/settings/notifications' });
-                    await waitFor(check, () => screen.current.path === '/settings/notifications' ? true : null);
+                    await waitFor(check, () =>
+                        screen.current.path === '/settings/notifications' ? true : null,
+                    );
                     check();
                 } else {
                     let answered;
@@ -312,14 +391,26 @@ export function usePushNavigation() {
                         answered = await openEvent(intent, check, previous);
                     } catch (error) {
                         if (!(error instanceof ExpiredSession)) throw error;
-                        await reauthenticate(error.endpoint, intent.subscriptionId, check, () => screen.current);
+                        await reauthenticate(
+                            error.endpoint,
+                            intent.subscriptionId,
+                            check,
+                            () => screen.current,
+                        );
                         check();
                         answered = await openEvent(intent, check, previous);
                     }
                     check();
                     if (answered === true) Alert.alert(t('notifications.answered'));
-                    else if (answered) Alert.alert(threadText(answered.outcome === 'succeeded'
-                        ? 'timelineWorkflowTriggerSucceeded' : 'timelineWorkflowTriggerFailed'), answered.runId);
+                    else if (answered)
+                        Alert.alert(
+                            threadText(
+                                answered.outcome === 'succeeded'
+                                    ? 'timelineWorkflowTriggerSucceeded'
+                                    : 'timelineWorkflowTriggerFailed',
+                            ),
+                            answered.runId,
+                        );
                 }
                 finishTap(intent);
             } catch (e) {
@@ -342,6 +433,8 @@ export function usePushNavigation() {
             }
         };
         void run();
-        return () => { live = false; };
+        return () => {
+            live = false;
+        };
     }, [intent, t, threadText]);
 }

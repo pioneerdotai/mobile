@@ -1,4 +1,11 @@
-import { type ComponentType, useEffect, useLayoutEffect, useState } from 'react';
+import {
+    type ComponentType,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 import {
     AppState,
     Modal,
@@ -12,7 +19,20 @@ import {
 import { SafeAreaListener, type Metrics } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { TrackReference } from '@livekit/react-native';
-import type * as CallIcons from 'lucide-react-native';
+import {
+    ChevronDown,
+    Ellipsis,
+    Mic,
+    MicOff,
+    Phone,
+    PhoneOff,
+    UserRound,
+    Users,
+    Video,
+    VideoOff,
+    X,
+} from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
 import type { Room } from 'livekit-client';
 import { getCallSdk, getCallVideoRenderer } from '@/services/calls/media';
 import { useGatewayStore } from '@/stores/gateway';
@@ -47,9 +67,6 @@ const buttonShadow = [
     { offsetX: 0, offsetY: 2, blurRadius: 8, color: '#00000066' },
 ];
 
-// These controls are optional on the normal thread navigation path.
-const callIcons = (): typeof CallIcons => require('lucide-react-native');
-
 function readRoomMedia(room: Room) {
     const { Track } = getCallSdk();
     const speakers = new Map(
@@ -75,16 +92,14 @@ function readRoomMedia(room: Room) {
             };
         },
     );
-    return { room, peers, connected: room.state === 'connected' };
+    return { VideoTrack: getCallVideoRenderer(), peers, connected: room.state === 'connected' };
 }
 
-function useRoomMedia(room: Room | null) {
-    const [snapshot, setSnapshot] = useState<ReturnType<typeof readRoomMedia> | null>(null);
-    useEffect(() => {
-        if (!room) {
-            setSnapshot(null);
-            return;
-        }
+function roomMediaStore(room: Room | null) {
+    let snapshot = room ? readRoomMedia(room) : null;
+    const getSnapshot = () => snapshot;
+    const subscribe = (notify: () => void) => {
+        if (!room) return () => {};
         const { RoomEvent } = getCallSdk();
         const events = [
             RoomEvent.ParticipantConnected,
@@ -102,14 +117,22 @@ function useRoomMedia(room: Room | null) {
             RoomEvent.ParticipantNameChanged,
         ];
         // LiveKit mutates participant objects in place. Capture state on each event.
-        const changed = () => setSnapshot(readRoomMedia(room));
+        const changed = () => {
+            snapshot = readRoomMedia(room);
+            notify();
+        };
         for (const event of events) room.on(event, changed);
         changed();
         return () => {
             for (const event of events) room.off(event, changed);
         };
-    }, [room]);
-    return snapshot?.room === room ? snapshot : null;
+    };
+    return { getSnapshot, subscribe };
+}
+
+function useRoomMedia(room: Room | null) {
+    const store = useMemo(() => roomMediaStore(room), [room]);
+    return useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
 }
 
 export function ThreadCalls() {
@@ -130,7 +153,7 @@ export function ThreadCalls() {
     const busy = useCalls((state) => state.busy);
     const media = useRoomMedia(room);
     const peers = media?.peers ?? [];
-    const VideoTrack = room ? getCallVideoRenderer() : null;
+    const VideoTrack = media?.VideoTrack;
 
     useLayoutEffect(() => {
         const selected = endpoint && session && !terminal ? { endpoint, session } : null;
@@ -168,11 +191,12 @@ export function ThreadCalls() {
         };
     }, [connectionId, principal, endpoint, session]);
 
+    const heldId = held?.call.call_id;
     useEffect(() => {
-        if (!held) return;
+        if (!heldId) return;
         const timer = setInterval(renewHeldCall, 12_000);
         return () => clearInterval(timer);
-    }, [held?.call.call_id]);
+    }, [heldId]);
 
     useEffect(() => {
         const timer = setInterval(() => void recoverCallMedia(), 2_000);
@@ -196,10 +220,21 @@ export function ThreadCalls() {
         principal: string;
         names: Record<string, string>;
     } | null>(null);
-    const [panel, setPanel] = useState<'more' | 'participants' | null>(null);
-    useEffect(() => {
-        setPanel(null);
-    }, [callId, expanded, incoming?.call_id]);
+    type Panel = 'more' | 'participants';
+    const [selection, setSelection] = useState<{
+        panel: Panel;
+        callId?: string;
+        incomingId?: string;
+    } | null>(null);
+    if (
+        selection &&
+        (!expanded || selection.callId !== callId || selection.incomingId !== incoming?.call_id)
+    ) {
+        setSelection(null);
+    }
+    const panel = selection?.panel ?? null;
+    const setPanel = (panel: Panel | null) =>
+        setSelection(panel ? { panel, callId, incomingId: incoming?.call_id } : null);
     useEffect(() => {
         if (!workspace || connectionId == null || !principal) return;
         let current = true;
@@ -246,19 +281,6 @@ export function ThreadCalls() {
           };
     const visible = expanded && Boolean(active || incoming || held) && foreground;
     if (!visible) return null;
-    const {
-        ChevronDown,
-        Ellipsis,
-        Mic,
-        MicOff,
-        Phone,
-        PhoneOff,
-        UserRound,
-        Users,
-        Video,
-        VideoOff,
-        X,
-    } = callIcons();
     const waiting = active?.call.phase === 'ringing';
     const connected = media?.connected ?? false;
     const local = peers.find(({ participant }) => participant.isLocal);
@@ -345,7 +367,11 @@ export function ThreadCalls() {
                                                 />
                                             ) : (
                                                 <View style={styles.placeholder}>
-                                                    <UserRound color={secondaryLabel} fill={secondaryLabel} size={60} />
+                                                    <UserRound
+                                                        color={secondaryLabel}
+                                                        fill={secondaryLabel}
+                                                        size={60}
+                                                    />
                                                     <Text style={styles.placeholderText}>
                                                         {t('callCameraDisabled')}
                                                     </Text>
@@ -669,7 +695,6 @@ export function ThreadCalls() {
 }
 
 function HangUpIcon({ size, color }: { size: number; color: string }) {
-    const { default: Svg, Path } = require('react-native-svg') as typeof import('react-native-svg');
     return (
         <Svg width={size} height={size} viewBox="0 0 24 24">
             <Path

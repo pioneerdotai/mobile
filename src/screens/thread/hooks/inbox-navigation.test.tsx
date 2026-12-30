@@ -13,6 +13,7 @@ jest.mock('@/client/navigation', () => ({
     dispatchNavigation: mockDispatch,
     navigationSnapshot: () => null,
 }));
+jest.mock('@/components/calls', () => ({ useCallBanner: () => false }));
 jest.mock('@/components/buttons/back', () => ({ BackButton: mockButton }));
 jest.mock('@/components/buttons/collapse', () => ({ CollapseButton: () => null }));
 jest.mock('@/components/buttons/actions', () => ({ ActionsButton: () => null }));
@@ -24,7 +25,7 @@ jest.mock('@/services/telemetry/thread-opening', () => ({
     beginThreadOpening: jest.fn(),
     threadOpening: { navigationKey: () => 42 },
 }));
-const { useThreadScreen } = require('./index');
+const { useThreadScreen } = jest.requireActual<typeof import('./index')>('./index');
 describe('inbox thread visual back versus real task lineage', () => {
     it.each([false, true])('uses task pop only for a real child: %s', (child) => {
         mockBack.mockClear();

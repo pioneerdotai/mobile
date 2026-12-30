@@ -106,7 +106,10 @@ afterEach(() => {
 describe('composer catalog publication adapter', () => {
     it('keeps picker results visible while draft restoration waits for history', () => {
         const Draft = ({ ready }: { ready: boolean }) => {
-            rendered = useComposerCatalog('draft', 1, { kind: 'skills' }, ready);
+            const catalog = useComposerCatalog('draft', 1, { kind: 'skills' }, ready);
+            useEffect(() => {
+                rendered = catalog;
+            }, [catalog]);
             return null;
         };
         act(() => {

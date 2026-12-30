@@ -609,7 +609,9 @@ describe('MobileClientBinding', () => {
         });
         binding.drain(settingsScope);
         expect(store.getSnapshot()?.sequence).toBe(5);
-        expect((store.getSnapshot()?.payload as { rows: MobileClientRow[] }).rows[0].id).toBe('newer');
+        expect((store.getSnapshot()?.payload as { rows: MobileClientRow[] }).rows[0].id).toBe(
+            'newer',
+        );
         release();
     });
 
@@ -1427,7 +1429,11 @@ for (const [path, contentKind] of handoffPaths) {
                     draft_id: captured?.draft_id ?? identity.draft_id,
                     revision: sequence,
                     draft: { text: captured === replacement ? 'Next draft' : 'Captured message' },
-                    operation: { identity: captured ?? identity, kind: 'send', status: { kind: phase } },
+                    operation: {
+                        identity: captured ?? identity,
+                        kind: 'send',
+                        status: { kind: phase },
+                    },
                     preparing_send: captured
                         ? {
                               identity: captured,
@@ -1437,7 +1443,10 @@ for (const [path, contentKind] of handoffPaths) {
                         : null,
                 },
             });
-            const contentValue = (sequence: number, optimistic: boolean): ClientScopedSnapshotDto => ({
+            const contentValue = (
+                sequence: number,
+                optimistic: boolean,
+            ): ClientScopedSnapshotDto => ({
                 ...snapshot(sequence, [], contentScope),
                 payload: {
                     revision: sequence,
@@ -1493,12 +1502,14 @@ for (const [path, contentKind] of handoffPaths) {
                     drainedPublications.add(key);
                     return {
                         schema_version: 1,
-                        changes: [{
-                            kind: 'publication',
-                            predecessor: 1,
-                            sequence: value.sequence,
-                            snapshot: value,
-                        }],
+                        changes: [
+                            {
+                                kind: 'publication',
+                                predecessor: 1,
+                                sequence: value.sequence,
+                                snapshot: value,
+                            },
+                        ],
                     };
                 },
             });
@@ -1513,11 +1524,14 @@ for (const [path, contentKind] of handoffPaths) {
             const observed: { captured: typeof identity | null; optimistic: boolean }[] = [];
             const observe = () => {
                 const captured =
-                    (composerStore.getSnapshot()?.payload as ComposerValue | null)
-                        ?.preparing_send?.identity ?? null;
-                const rows = (binding.scope(contentScope).getSnapshot()?.payload as ContentValue | null)
-                    ?.rows ?? [];
-                const optimistic = rows.some((row) => row.identity?.generation === identity.generation);
+                    (composerStore.getSnapshot()?.payload as ComposerValue | null)?.preparing_send
+                        ?.identity ?? null;
+                const rows =
+                    (binding.scope(contentScope).getSnapshot()?.payload as ContentValue | null)
+                        ?.rows ?? [];
+                const optimistic = rows.some(
+                    (row) => row.identity?.generation === identity.generation,
+                );
                 observed.push({ captured, optimistic });
                 expect(optimistic && captured?.generation === identity.generation).toBe(false);
             };
@@ -1528,8 +1542,9 @@ for (const [path, contentKind] of handoffPaths) {
             let releaseContent = contentStore?.subscribe(observe);
             // A synchronous drain before submit must keep Pending visible.
             binding.drain(composerScope);
-            expect((composerStore.getSnapshot()?.payload as ComposerValue).preparing_send?.identity)
-                .toEqual(identity);
+            expect(
+                (composerStore.getSnapshot()?.payload as ComposerValue).preparing_send?.identity,
+            ).toEqual(identity);
             expect(committed).toBe(false);
             const prepared = composerValue(2, identity, 'prepared');
             composer = prepared;
@@ -1561,20 +1576,24 @@ for (const [path, contentKind] of handoffPaths) {
                             {
                                 sequence: 3,
                                 predecessor: 2,
-                                snapshots: [{
-                                    ...contentValue(3, false),
-                                    payload: { revision: 3, generation: 2 },
-                                }],
-                                timeline_changes: [{
-                                    thread_id: 'handoff',
-                                    generation: 2,
-                                    from_revision: 1,
-                                    to_revision: 3,
-                                    inserted: [],
-                                    replaced: [],
-                                    removed: [],
-                                    order: [],
-                                }],
+                                snapshots: [
+                                    {
+                                        ...contentValue(3, false),
+                                        payload: { revision: 3, generation: 2 },
+                                    },
+                                ],
+                                timeline_changes: [
+                                    {
+                                        thread_id: 'handoff',
+                                        generation: 2,
+                                        from_revision: 1,
+                                        to_revision: 3,
+                                        inserted: [],
+                                        replaced: [],
+                                        removed: [],
+                                        order: [],
+                                    },
+                                ],
                             },
                         ],
                     });
@@ -1587,11 +1606,13 @@ for (const [path, contentKind] of handoffPaths) {
                         resnapshot: path === 'process-resnapshot',
                         // Recovery reads Composer first, then content. Omitted-scope
                         // recovery and process-gap recovery both use sequential reads.
-                        changes: [{
-                            sequence: 3,
-                            predecessor: 2,
-                            snapshots: [snapshot(3, [], settingsScope)],
-                        }],
+                        changes: [
+                            {
+                                sequence: 3,
+                                predecessor: 2,
+                                snapshots: [snapshot(3, [], settingsScope)],
+                            },
+                        ],
                     });
                 }
             };
@@ -1609,13 +1630,18 @@ for (const [path, contentKind] of handoffPaths) {
             }
             deliver();
             expect(effectDeliveries).toBe(
-                path === 'process-gap' || path === 'process-resnapshot' ||
-                path === 'timeline-delta-recovery' ? 1 : 0,
+                path === 'process-gap' ||
+                    path === 'process-resnapshot' ||
+                    path === 'timeline-delta-recovery'
+                    ? 1
+                    : 0,
             );
             expect(committed).toBe(true);
             expect(composerStore.getSnapshot()?.sequence).toBe(4);
             expect(contentStore!.getSnapshot()?.sequence).toBe(5);
-            expect((composerStore.getSnapshot()?.payload as ComposerValue).preparing_send).toBeNull();
+            expect(
+                (composerStore.getSnapshot()?.payload as ComposerValue).preparing_send,
+            ).toBeNull();
             expect(observed.some((value) => value.optimistic)).toBe(true);
 
             // The same optimistic row must not suppress the next Send's Pending
@@ -1624,10 +1650,13 @@ for (const [path, contentKind] of handoffPaths) {
             drainDelivery = true;
             binding.drain(composerScope);
             drainDelivery = false;
-            expect((composerStore.getSnapshot()?.payload as ComposerValue).preparing_send?.identity)
-                .toEqual(replacement);
+            expect(
+                (composerStore.getSnapshot()?.payload as ComposerValue).preparing_send?.identity,
+            ).toEqual(replacement);
             expect(contentStore!.getSnapshot()?.sequence).toBe(5);
-            expect((composerStore.getSnapshot()?.payload as ComposerValue).draft.text).toBe('Next draft');
+            expect((composerStore.getSnapshot()?.payload as ComposerValue).draft.text).toBe(
+                'Next draft',
+            );
             observe();
             releaseContent?.();
             releaseComposer();
