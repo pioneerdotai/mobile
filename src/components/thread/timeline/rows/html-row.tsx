@@ -3,6 +3,7 @@ import {
     AppState,
     NativeModules,
     Platform,
+    Pressable,
     View,
     findNodeHandle,
     type ViewInstance,
@@ -12,7 +13,11 @@ import { nanoid } from 'nanoid';
 import WebView, { type WebViewMessageEvent } from 'react-native-webview';
 import { useTranslation } from 'react-i18next';
 import { useUnistyles } from 'react-native-unistyles';
-import { pioneerClient } from '@/client';
+import { PioneerClientNativeError, pioneerClient } from '@/client';
+import {
+    artifactPresentationError,
+    type MobileArtifactActionErrorCode,
+} from '@/services/artifacts/mobile-action-state';
 import { beginArtifactAction, dispatchArtifact } from '@/client/artifact-actions';
 import { useThreadArtifacts } from '@/client/thread-artifacts';
 import { useThreadCapabilities } from '@/client/thread-capabilities';
@@ -79,7 +84,7 @@ function HtmlInstance({
             (current.artifact.status === 'ready' &&
                 current.artifact.version_id === publication.artifact.version_id));
     const [document, setDocument] = useState<string | null>(null);
-    const [failed, setFailed] = useState(false);
+    const [failure, setFailure] = useState<MobileArtifactActionErrorCode | null>(null);
     const [height, setHeight] = useState(1);
     const active = permitted && available && viewable && intersects && foreground;
     useEffect(() => {
@@ -117,16 +122,7 @@ function HtmlInstance({
     );
 
     useEffect(() => {
-        if (
-            !permitted ||
-            !available ||
-            !viewable ||
-            !intersects ||
-            !foreground ||
-            document !== null ||
-            failed
-        )
-            return;
+        if (!active || document !== null || failure) return;
         let cancelled = false;
         let identity: ReturnType<typeof beginArtifactAction> = null;
         const load = async () => {
@@ -152,33 +148,43 @@ function HtmlInstance({
             // checks the exact version, length and SHA, and returns a verified file.
             if (cancelled) return;
             if (
+                result.operation_id !== operation ||
                 result.artifact_id !== publication.artifact.artifact_id ||
                 result.version_id !== publication.artifact.version_id ||
                 result.sha256 !== publication.artifact.sha256 ||
                 result.size_bytes !== publication.artifact.size_bytes
-            )
-                throw new Error('HTML exact source mismatch');
-            const html = await new File(result.local_file_path).text();
+            ) {
+                setFailure('integrity_failed');
+                return;
+            }
+            let html: string;
+            try {
+                html = await new File(result.local_file_path).text();
+            } catch {
+                if (!cancelled) setFailure('viewer_failed');
+                return;
+            }
             if (cancelled) return;
-            dispatchArtifact({ kind: 'claim_presentation', identity });
+            if (!dispatchArtifact({ kind: 'claim_presentation', identity })) {
+                setFailure('cancelled');
+                return;
+            }
             dispatchArtifact({ kind: 'complete_presentation', identity, error: null });
             setDocument(html);
         };
-        void load().catch(() => {
-            if (!cancelled) setFailed(true);
+        void load().catch((error: unknown) => {
+            if (cancelled) return;
+            const code = error instanceof PioneerClientNativeError ? error.code : null;
+            setFailure(artifactPresentationError(code ?? 'download_failed'));
         });
         return () => {
             cancelled = true;
             if (identity) dispatchArtifact({ kind: 'cancel_action', identity });
         };
     }, [
-        permitted,
-        available,
-        viewable,
-        intersects,
-        foreground,
+        active,
         document,
-        failed,
+        failure,
         responseThreadId,
         publication.workspaceId,
         publication.artifact.artifact_id,
@@ -193,14 +199,19 @@ function HtmlInstance({
         (document !== null && !permitted)
     )
         return <BodyText>{t('actionErrors.revoked_or_unavailable')}</BodyText>;
-    if (failed) return <BodyText>{t('loadFailed')}</BodyText>;
     return (
         <View
             ref={surface}
             collapsable={false}
-            style={{ height: document === null ? undefined : height, width: '100%' }}
+            style={{ height: failure || document === null ? undefined : height, width: '100%' }}
         >
-            {document === null ? (
+            {failure ? (
+                <Pressable accessibilityRole="button" onPress={() => setFailure(null)}>
+                    <BodyText>
+                        {t(`actionErrors.${failure}`)} · {t('common:retry')}
+                    </BodyText>
+                </Pressable>
+            ) : document === null ? (
                 <BodyText>{t('loading')}</BodyText>
             ) : active ? (
                 <HtmlWebView
@@ -208,7 +219,7 @@ function HtmlInstance({
                     palette={palette}
                     height={height}
                     onHeight={setHeight}
-                    onFailure={() => setFailed(true)}
+                    onFailure={() => setFailure('viewer_failed')}
                 />
             ) : null}
         </View>

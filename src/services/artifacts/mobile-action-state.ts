@@ -35,7 +35,7 @@ export type MobileArtifactActionState =
     | { kind: 'sharing' }
     | { kind: 'failed'; code: MobileArtifactActionErrorCode };
 
-const presentationError = (code: string): MobileArtifactActionErrorCode => {
+export const artifactPresentationError = (code: string): MobileArtifactActionErrorCode => {
     switch (code) {
         case 'artifact_authentication_required':
             return 'authentication_required';
@@ -71,7 +71,10 @@ export const artifactActionPresentation = (
                 case 'cancelled':
                     return [key, { kind: 'failed', code: 'cancelled' }];
                 case 'failed':
-                    return [key, { kind: 'failed', code: presentationError(action.state.code) }];
+                    return [
+                        key,
+                        { kind: 'failed', code: artifactPresentationError(action.state.code) },
+                    ];
             }
             if (action.action === 'open') return [key, { kind: 'opening' }];
             if (action.state.kind === 'presenting') return [key, { kind: 'sharing' }];

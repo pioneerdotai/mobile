@@ -32,7 +32,10 @@ jest.mock('react-native', () => {
 jest.mock('@pioneer/client-nitro', () => ({ getPioneerClientNitro: jest.fn() }));
 // Keep the real typed artifactDownload/response parser, without starting the
 // index module's transport binding. Native IO is replaced only at Nitro.
-jest.mock('@/client', () => jest.requireActual('@/client/native'));
+jest.mock('@/client', () => ({
+    ...jest.requireActual<typeof import('@/client/native')>('@/client/native'),
+    ...jest.requireActual<typeof import('@/client/response')>('@/client/response'),
+}));
 jest.mock('@/client/thread-artifacts', () => ({ useThreadArtifacts: () => ({ items: [] }) }));
 jest.mock('@/client/thread-capabilities', () => ({
     useThreadCapabilities: () => ({
@@ -223,7 +226,7 @@ it('prepares verified inline source through artifactDownload, preserves exact me
         local_file_path: '/isolated-fixture/document.html',
         operation_id: '',
     };
-    async function mount(viewport: HtmlViewport | null = null) {
+    async function mount(viewport: HtmlViewport | null = null, firstError?: string) {
         binding.payload.actions.length = 0;
         binding.mobileClientBinding.dispatch.mockClear();
         read.mockReset().mockResolvedValue(source);
@@ -233,6 +236,11 @@ it('prepares verified inline source through artifactDownload, preserves exact me
         });
         const transport = jest.fn(async (request: ClientArtifactDownloadRequest) => {
             const value = await result;
+            if (firstError) {
+                const code = firstError;
+                firstError = undefined;
+                return JSON.stringify({ status: 'error', code, message: 'private detail' });
+            }
             const action = binding.payload.actions.find(
                 (a) => a.identity.generation === request.identity.generation,
             )!;
@@ -342,7 +350,7 @@ it('prepares verified inline source through artifactDownload, preserves exact me
             });
             expect(read).not.toHaveBeenCalled();
             expect(root!.root.findAllByProps({ testID: 'html-renderer' })).toHaveLength(0);
-            expect(JSON.stringify(root!.toJSON())).toContain('loadFailed');
+            expect(JSON.stringify(root!.toJSON())).toContain('actionErrors.integrity_failed');
             expect(kinds()).not.toContain('claim_presentation');
             expect(kinds()).not.toContain('complete_presentation');
             await act(async () => {
@@ -350,6 +358,49 @@ it('prepares verified inline source through artifactDownload, preserves exact me
             });
             root = undefined;
         }
+        const retry = async () => {
+            expect(JSON.stringify(root!.toJSON())).toContain('common:retry');
+            await act(async () => {
+                const buttons = root!.root.findAllByProps({ accessibilityRole: 'button' });
+                const button = buttons.find(
+                    (node) =>
+                        typeof node.props.onPress === 'function' &&
+                        node.findAll((child) => child.children.includes('common:retry')).length > 0,
+                );
+                button!.props.onPress();
+            });
+        };
+        const failedVerification = await mount(null, 'integrity_failed');
+        await act(async () => failedVerification(valid));
+        expect(read).not.toHaveBeenCalled();
+        expect(JSON.stringify(root!.toJSON())).toContain('actionErrors.integrity_failed');
+        await act(async () => root!.unmount());
+        root = undefined;
+
+        const finishDownload = await mount(null, 'transport_failed');
+        const firstIdentity = binding.payload.actions[0].identity;
+        await act(async () => finishDownload(valid));
+        expect(read).not.toHaveBeenCalled();
+        expect(JSON.stringify(root!.toJSON())).toContain('actionErrors.download_failed');
+        expect(JSON.stringify(root!.toJSON())).not.toContain('private detail');
+        await retry();
+        expect(binding.payload.actions[0].identity.generation).toBeGreaterThan(
+            firstIdentity.generation,
+        );
+        expect(binding.payload.actions[0].state).toBe('completed');
+        const firstRenderer = root!.root.findAllByProps({ testID: 'html-renderer' })[0].props;
+        await act(async () => firstRenderer.onContentProcessDidTerminate());
+        expect(JSON.stringify(root!.toJSON())).toContain('actionErrors.viewer_failed');
+        await retry();
+        await act(async () => firstRenderer.onError());
+        expect(
+            root!.root
+                .findAllByProps({ testID: 'html-renderer' })[0]
+                .props.source.html.endsWith(source),
+        ).toBe(true);
+        expect(read).toHaveBeenCalledTimes(1);
+        await act(async () => root!.unmount());
+        root = undefined;
         // Cleanup while native IO is pending, then while reading verified bytes.
         for (const duringRead of [false, true]) {
             const finish = await mount();

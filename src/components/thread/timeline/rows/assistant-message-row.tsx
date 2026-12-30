@@ -171,6 +171,7 @@ const styles = StyleSheet.create((theme) => ({
         maxWidth: '100%',
         paddingVertical: theme.space(TIMELINE_AGENT_MESSAGE_VERTICAL_PADDING_UNITS),
         marginBottom: timelineTextBottomMargin(theme.fontSize.default),
+        gap: theme.space(3),
     },
     streamingContainer: {
         opacity: 0.92,
