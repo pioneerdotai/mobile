@@ -22,7 +22,6 @@ export const InboxButton = () => {
         <View>
             <BaseIconButton
                 Icon={Bell}
-                variant="secondary"
                 iconSize={theme.space(5)}
                 accessibilityLabel={t('inboxOpen', { count })}
                 onPressHandler={() =>
