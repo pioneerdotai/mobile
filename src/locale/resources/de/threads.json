@@ -459,6 +459,11 @@
         "working": "In Arbeit",
         "recent": "Kürzlich aktiv"
     },
+    "appAction": {
+        "open": "App öffnen",
+        "close": "Schließen",
+        "unavailable": "Die App ist nicht verfügbar. Prüfe deine Zugriffsrechte."
+    },
     "workflowMessage": {
         "from": "Workflow · {{title}}",
         "updated": "Aktualisiert um {{time}}",

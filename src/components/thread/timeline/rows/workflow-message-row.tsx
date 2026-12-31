@@ -1,3 +1,4 @@
+import { MessageAction, MessageActions } from './message-actions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native-unistyles';
@@ -143,40 +144,21 @@ function MessageBody({
                 )}
             </Pressable>
             {!!editable && (
-                <Box style={styles.actions}>
+                <MessageActions>
                     {(question.actions ?? []).map(({ id, label }) => (
-                        <Pressable
-                            key={id}
-                            accessibilityRole="button"
-                            disabled={busy}
-                            style={({ pressed }) => [
-                                styles.button,
-                                pressed && styles.pressed,
-                                busy && styles.disabled,
-                            ]}
-                            onPress={() => respond(id)}
-                        >
-                            <Text style={styles.buttonText}>{label}</Text>
-                        </Pressable>
+                        <MessageAction key={id} disabled={busy} onPress={() => respond(id)}>
+                            {label}
+                        </MessageAction>
                     ))}
                     {onCompose && (
-                        <Pressable
-                            accessibilityRole="button"
-                            disabled={busy}
-                            style={({ pressed }) => [
-                                styles.button,
-                                pressed && styles.pressed,
-                                busy && styles.disabled,
-                            ]}
-                            onPress={() => compose('answer')}
-                        >
-                            <Text style={styles.buttonText}>{t('workflowMessage.answer')}…</Text>
-                        </Pressable>
+                        <MessageAction disabled={busy} onPress={() => compose('answer')}>
+                            {t('workflowMessage.answer')}…
+                        </MessageAction>
                     )}
                     {(failed || action?.state.kind === 'failed') && (
                         <Text style={styles.error}>{t('questionnaire.send_error')}</Text>
                     )}
-                </Box>
+                </MessageActions>
             )}
             {menu && (
                 <ActionsSheet open onClose={() => setMenu(false)}>
@@ -226,25 +208,7 @@ const styles = StyleSheet.create((theme) => ({
         paddingHorizontal: theme.space(3.5),
         paddingVertical: theme.space(3),
     },
-    actions: {
-        borderTopWidth: 1,
-        borderTopColor: theme.colors.border,
-        paddingTop: theme.space(2),
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: theme.space(2),
-    },
-    button: {
-        minHeight: theme.space(10),
-        justifyContent: 'center',
-        maxWidth: '100%',
-        paddingHorizontal: theme.space(3),
-        paddingVertical: theme.space(1),
-        borderRadius: theme.radius.full,
-    },
     buttonText: { color: theme.colors.typography, ...theme.fontSize.sm, fontWeight: '500' },
-    pressed: { backgroundColor: theme.colors.muted },
-    disabled: { opacity: 0.5 },
     error: { color: theme.colors.dangerText, ...theme.fontSize.sm },
     file: {
         borderWidth: 1,

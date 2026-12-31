@@ -850,6 +850,14 @@ export const pioneerClient = {
         );
     },
 
+    appView(request: Extract<PluginShellRequest, {
+        kind: 'app_view_open' | 'app_view_poll' | 'app_view_close';
+    }>): PluginShellResponse {
+        return parsePioneerClientResponse<PluginShellResponse>(
+            getPioneerClientNitro().pluginShellJson(JSON.stringify(request)),
+        );
+    },
+
     composerPackagePicker(input: {
         kind: 'apps' | 'plugins';
         thread_id: string;

@@ -465,6 +465,11 @@
         "working": "В работе",
         "recent": "Недавние"
     },
+    "appAction": {
+        "open": "Открыть приложение",
+        "close": "Закрыть",
+        "unavailable": "Приложение недоступно. Проверьте права доступа и попробуйте снова."
+    },
     "workflowMessage": {
         "from": "Workflow · {{title}}",
         "updated": "Обновлено в {{time}}",
