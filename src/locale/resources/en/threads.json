@@ -465,6 +465,11 @@
         "working": "Working",
         "recent": "Recent"
     },
+    "appAction": {
+        "open": "Open app",
+        "close": "Close",
+        "unavailable": "This app is unavailable. Check your access and try again."
+    },
     "workflowMessage": {
         "from": "Workflow · {{title}}",
         "updated": "Updated at {{time}}",

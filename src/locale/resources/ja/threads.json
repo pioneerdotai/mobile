@@ -459,6 +459,11 @@
         "working": "処理中",
         "recent": "最近"
     },
+    "appAction": {
+        "open": "アプリを開く",
+        "close": "閉じる",
+        "unavailable": "アプリを開けません。アクセス権を確認してください。"
+    },
     "workflowMessage": {
         "from": "ワークフロー · {{title}}",
         "updated": "{{time}} に更新",

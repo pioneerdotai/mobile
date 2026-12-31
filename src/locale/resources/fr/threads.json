@@ -459,6 +459,11 @@
         "working": "En cours",
         "recent": "Récents"
     },
+    "appAction": {
+        "open": "Ouvrir l’application",
+        "close": "Fermer",
+        "unavailable": "Application indisponible. Vérifiez vos droits d’accès."
+    },
     "workflowMessage": {
         "from": "Workflow · {{title}}",
         "updated": "Mis à jour à {{time}}",

@@ -1067,6 +1067,7 @@ const TimelineRowRenderer = ({
         case 'assistant-message':
             return (
                 <AssistantMessageRow
+                    workspaceId={artifactWorkspaceId}
                     row={row}
                     threadId={threadId}
                     expanded={expanded}

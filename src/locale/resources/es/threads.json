@@ -459,6 +459,11 @@
         "working": "En curso",
         "recent": "Recientes"
     },
+    "appAction": {
+        "open": "Abrir aplicación",
+        "close": "Cerrar",
+        "unavailable": "La aplicación no está disponible. Comprueba tus permisos."
+    },
     "workflowMessage": {
         "from": "Workflow · {{title}}",
         "updated": "Actualizado a las {{time}}",

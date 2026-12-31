@@ -459,6 +459,11 @@
         "working": "कार्य जारी",
         "recent": "हाल के"
     },
+    "appAction": {
+        "open": "ऐप खोलें",
+        "close": "बंद करें",
+        "unavailable": "ऐप उपलब्ध नहीं है। अपनी अनुमतियाँ जाँचें।"
+    },
     "workflowMessage": {
         "from": "वर्कफ़्लो · {{title}}",
         "updated": "{{time}} पर अपडेट हुआ",

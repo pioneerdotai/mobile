@@ -1,3 +1,5 @@
+import { OpenAppAction } from './open-app-action';
+import { parseAppAction } from './app-action';
 import { HtmlRow } from './html-row';
 import { useEffect, useState } from 'react';
 import { useViewabilityAmount } from '@legendapp/list/react-native';
@@ -27,6 +29,7 @@ import { timelineTextBottomMargin } from '../timeline-text-layout';
 
 type AssistantMessageRowProps = {
     threadId: string;
+    workspaceId?: string | null;
     row: Extract<TimelineRow, { type: 'assistant-message' }>;
     expanded: boolean;
     onToggle: () => void;
@@ -36,6 +39,7 @@ type AssistantMessageRowProps = {
 
 export const AssistantMessageRow = ({
     row,
+    workspaceId,
     threadId,
     expanded,
     onToggle,
@@ -55,8 +59,11 @@ export const AssistantMessageRow = ({
     ];
     const hasMedia = media.length > 0;
     const isMediaLabel = media.length === 1 && row.text === media[0]?.display_name;
+    const action = !row.streaming && !row.taskTimeline ? parseAppAction(row.text) : null;
+    const text = action?.body ?? row.text;
+    const document = action ? null : row.markdown;
     const hasText =
-        !isMediaLabel && (row.text.trim().length > 0 || (row.markdown?.nodes?.length ?? 0) > 0);
+        !isMediaLabel && (text.trim().length > 0 || (document?.nodes?.length ?? 0) > 0);
     useEffect(() => {
         if (hasText || hasMedia) observeTurnStartupPresentation(row.turnId, true);
     }, [hasText, hasMedia, row.turnId]);
@@ -149,14 +156,21 @@ export const AssistantMessageRow = ({
             {mediaRows}
             {hasText ? (
                 <MarkdownContent
-                    text={row.text}
-                    document={row.markdown}
+                    text={text}
+                    document={document}
                     streaming={row.streaming}
                     onOpenLocalFile={onOpenLocalFile}
                 />
             ) : row.streaming && !hasMedia ? (
                 <Spinner color={activityColor} />
             ) : null}
+            {action && action.workspace === workspaceId && (
+                <OpenAppAction
+                    key={JSON.stringify([threadId, row.itemId, workspaceId, action.app])}
+                    workspace={action.workspace}
+                    app={action.app}
+                />
+            )}
         </Pressable>
     );
 };

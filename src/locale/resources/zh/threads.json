@@ -459,6 +459,11 @@
         "working": "进行中",
         "recent": "最近"
     },
+    "appAction": {
+        "open": "打开应用",
+        "close": "关闭",
+        "unavailable": "应用不可用，请检查访问权限。"
+    },
     "workflowMessage": {
         "from": "工作流 · {{title}}",
         "updated": "更新于 {{time}}",
