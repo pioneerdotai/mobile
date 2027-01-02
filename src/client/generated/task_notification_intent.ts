@@ -7,6 +7,12 @@ export type TaskNotificationIntent =
       [k: string]: unknown;
     }
   | {
+      kind: 'watch';
+      list_visible?: boolean | null;
+      workspace_id: string;
+      [k: string]: unknown;
+    }
+  | {
       kind: 'refresh';
       workspace_id: string;
       [k: string]: unknown;

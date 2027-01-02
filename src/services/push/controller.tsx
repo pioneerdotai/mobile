@@ -110,7 +110,7 @@ export function PushController() {
     }, []);
     useEffect(() => {
         if (refresh && scope.enabled && scope.workspaceId) {
-            dispatchTaskNotification({ kind: 'refresh', workspace_id: scope.workspaceId });
+            dispatchTaskNotification({ kind: 'watch', workspace_id: scope.workspaceId });
             markRefresh(false);
         }
     }, [refresh, scope.enabled, scope.workspaceId]);

@@ -5,7 +5,7 @@ import { useGatewayStore } from '@/stores/gateway';
 import { useWorkspaceStore } from '@/stores/workspace';
 
 // Read the existing identity publication without starting capability fetches per header.
-// The global lifecycle controller owns the capability hook and inbox refresh.
+// The global lifecycle controller owns the capability hook and inbox subscription.
 export const useInboxScope = () => {
     const store = mobileClientBinding.scope({ kind: 'administration', workspace_id: null });
     const publication = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);

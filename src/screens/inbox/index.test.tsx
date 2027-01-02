@@ -12,6 +12,7 @@ jest.mock('@/services/telemetry/thread-opening', () => ({
 
 const mockPush = jest.fn<(target: unknown) => void>();
 const mockBack = jest.fn();
+const mockWatch = jest.fn<(intent: TaskNotificationIntent) => void>();
 const mockDispatch = jest.fn<
     (intent: TaskNotificationIntent, openingKey?: number) => { outcome: string }
 >(() => ({
@@ -57,7 +58,8 @@ jest.mock('react-native-unistyles', () => ({
 jest.mock('@/client/task-inbox', () => ({
     useTaskInbox: () => mockInbox,
     taskInboxSnapshot: () => mockInbox,
-    dispatchTaskNotification: mockDispatch,
+    dispatchTaskNotification: (intent: TaskNotificationIntent, ...rest: [number?]) =>
+        intent.kind === 'watch' ? mockWatch(intent) : mockDispatch(intent, ...rest),
 }));
 jest.mock('@/services/tasks/inbox-scope', () => ({ useInboxScope: () => mockScope }));
 jest.mock('@/screens/thread/hooks', () => ({ useThreadScreen: () => ({ options: {} }) }));
@@ -128,6 +130,23 @@ afterEach(() => {
     act(() => tree?.unmount());
 });
 describe('inbox presentation interactions', () => {
+    it('requests history only for the focused list and returns to the badge on blur', () => {
+        render();
+        expect(mockWatch).toHaveBeenCalledWith({
+            kind: 'watch',
+            workspace_id: 'workspace',
+            list_visible: true,
+        });
+        mockFocused = false;
+        update();
+        expect(mockWatch).toHaveBeenLastCalledWith({
+            kind: 'watch',
+            workspace_id: 'workspace',
+            list_visible: false,
+        });
+        expect(mockDispatch).not.toHaveBeenCalled();
+    });
+
     it('opens once to the confirmed target, keeping inbox mounted through back', () => {
         render();
         const card = row();
