@@ -12,6 +12,7 @@ export type Route = {
 type Sender = { subscriptionId: string; sendToken: string };
 export type Action =
     | { kind: 'resolve' | 'open_task'; params: { subscriptionId: string; eventId: string } }
+    | { kind: 'reconcile'; params: { subscriptionId: string; eventIds: string[] } }
     | { kind: 'status' }
     | { kind: 'bind'; params: Sender & { expectedRevision: number } }
     | { kind: 'unbind'; params: { subscriptionId: string; expectedRevision: number } };
@@ -24,6 +25,7 @@ type Status = {
 };
 export type Reply =
     | { kind: 'target'; value: Target }
+    | { kind: 'reconciled'; value: { eventIds: string[] } }
     | { kind: 'task_thread'; value: string }
     | { kind: 'status'; value: Status }
     | { kind: 'unsupported' | 'denied' | 'conflict' | 'unavailable' | 'stale' };

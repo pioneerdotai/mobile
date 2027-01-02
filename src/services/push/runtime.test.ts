@@ -1,6 +1,8 @@
 import { describe, expect, it, jest, beforeAll } from '@jest/globals';
 import { storage } from '@/storage';
 import { finishTap, initializePush, onPushData } from './runtime';
+import { reconcilePresented, wasDismissed } from './dismissal';
+import type { Action, Reply, Route } from './bindings';
 import { usePushStore } from './preferences';
 
 const subscriptionId = '00000000-0000-4000-a000-000000000001';
@@ -29,6 +31,13 @@ const response = (data: object) => ({
 type Show = (n: ReturnType<typeof notification>) => Promise<Record<string, boolean>>;
 let mockLast: ReturnType<typeof response> | null = null;
 const mockClear = jest.fn();
+const alert = (identifier: string, data: object) => ({
+    request: { identifier, content: { data } },
+});
+let mockPresented: ReturnType<typeof alert>[] = [];
+const mockDismiss = jest.fn(async (id: string) => {
+    mockPresented = mockPresented.filter((n) => n.request.identifier !== id);
+});
 let mockShow: Show;
 let mockTask: (task: { data: object }) => Promise<number>;
 let mockReceived: (n: ReturnType<typeof notification>) => void;
@@ -63,6 +72,8 @@ jest.mock('expo-task-manager', () => ({
     },
 }));
 jest.mock('expo-notifications', () => ({
+    getPresentedNotificationsAsync: async () => mockPresented,
+    dismissNotificationAsync: (id: string) => mockDismiss(id),
     setNotificationHandler: ({ handleNotification }: { handleNotification: Show }) => {
         mockShow = handleNotification;
     },
@@ -127,6 +138,73 @@ describe('Expo push callbacks', () => {
         expect(usePushStore.getState().refresh).toBe(true);
         unsubscribe();
     });
+    it('handles a silent control without presenting, opening or forwarding it', async () => {
+        const target = {
+            ...event,
+            eventId: '00000000-0000-4000-a000-000000000006',
+            payload: undefined,
+        };
+        const control = {
+            ...event,
+            type: 'notification.dismiss',
+            payload: { eventIds: [target.eventId] },
+        };
+        mockPresented = [
+            alert('os-id', target),
+            alert('os-duplicate', target),
+            alert('newer', event),
+            alert('other', { ...target, subscriptionId: eventId }),
+            alert('test', { ...target, kind: 'test' }),
+        ];
+        const listener = jest.fn();
+        const unsubscribe = onPushData(listener);
+        expect(await mockShow(notification(control, true))).toEqual({
+            shouldShowBanner: false,
+            shouldShowList: false,
+            shouldPlaySound: false,
+            shouldSetBadge: false,
+        });
+        mockTap(response(control));
+        expect(usePushStore.getState().opened).toBeNull();
+        const data = { dataString: JSON.stringify(control) };
+        expect(await mockTask({ data: { data } })).toBe(0);
+        await mockTask({ data: { data } });
+        expect(mockPresented.map((n) => n.request.identifier)).toEqual(['newer', 'other', 'test']);
+        expect(mockDismiss).toHaveBeenCalledTimes(2);
+        expect(listener).not.toHaveBeenCalled();
+        unsubscribe();
+        // A late visible delivery must not resurrect the old notification.
+        expect(await mockShow(notification(target, true))).toMatchObject({ shouldShowList: false });
+        mockPresented = [alert('late', target)];
+        await mockTask({ data: { data: target } });
+        expect(mockPresented).toEqual([]);
+        expect(wasDismissed(eventId, target.eventId)).toBe(false);
+    });
+    it('ignores invalid or unbound controls without caching any IDs', async () => {
+        const control = { ...event, type: 'notification.dismiss' };
+        const ids = Array.from({ length: 49 }, (_, n) => notificationId(n));
+        for (const eventIds of [[], [eventId], [ids[0], ids[0]], [ids[0], 'bad'], ids]) {
+            const data = { ...control, payload: { eventIds } };
+            expect(await mockTask({ data: { data } })).toBe(1);
+        }
+        const unknown = { ...control, subscriptionId: eventId, payload: { eventIds: [ids[0]] } };
+        expect(await mockTask({ data: { data: unknown } })).toBe(1);
+        expect(wasDismissed(subscriptionId, eventId)).toBe(false);
+        expect(wasDismissed(eventId, ids[0])).toBe(false);
+    });
+    it('processes foreground cleanup even when the original category is now disabled', async () => {
+        const id = notificationId(99);
+        const data = { ...event, eventId: id };
+        mockPresented = [alert('foreground', data)];
+        usePushStore.setState({ choices: { tasks: false } });
+        mockReceived(
+            notification({ ...event, type: 'notification.dismiss', payload: { eventIds: [id] } }),
+        );
+        await Promise.resolve();
+        expect(mockPresented).toEqual([]);
+        usePushStore.setState({ choices: {} });
+        expect(await mockShow(notification(data, true))).toMatchObject({ shouldShowList: false });
+    });
     it('does not reopen a tap ignored while disabled or overwrite a newer OS response', () => {
         const ignored = response({ ...event, eventId: '00000000-0000-4000-a000-000000000005' });
         Object.assign(ignored.notification.request, { identifier: 'ignored' });
@@ -183,5 +261,75 @@ describe('Expo push callbacks', () => {
         finishTap(mention);
         mockTap(response({ ...event, kind: 'test' }));
         expect(usePushStore.getState().opened?.kind).toBe('test');
+    });
+});
+
+function notificationId(index: number) {
+    return `10000000-0000-4000-a000-${String(index).padStart(12, '0')}`;
+}
+
+describe('presented notification reconciliation', () => {
+    const route: Route = {
+        endpoint: 'mac',
+        principal_id: 'principal',
+        device_id: 'device',
+        gateway_id: 'gateway',
+        session_id: 'session',
+        connection_id: 1,
+    };
+    it('batches unique events, omits other accounts, and removes only confirmed IDs', async () => {
+        const ids = Array.from({ length: 49 }, (_, i) => notificationId(i));
+        mockPresented = [
+            ...ids.map((id) => alert(id, { ...event, eventId: id })),
+            alert('duplicate', { ...event, eventId: ids[0] }),
+            alert('unrelated', { ...event, subscriptionId: eventId }),
+        ];
+        const batches: string[][] = [];
+        const rpc = async (current: Route, action: Action): Promise<Reply> => {
+            expect(current).toBe(route);
+            if (action.kind !== 'reconcile') throw new Error('wrong RPC');
+            expect(action.params.subscriptionId).toBe(subscriptionId);
+            batches.push(action.params.eventIds);
+            return { kind: 'reconciled', value: { eventIds: action.params.eventIds.slice(0, 1) } };
+        };
+        await reconcilePresented(
+            route,
+            () => true,
+            (id) => id === subscriptionId,
+            rpc,
+        );
+        expect(batches).toEqual([ids.slice(0, 48), ids.slice(48)]);
+        expect(mockPresented.map((n) => n.request.identifier)).toEqual([
+            ...ids.slice(1, 48),
+            'unrelated',
+        ]);
+    });
+    it('rejects unrequested IDs, stale sessions and reused notification identifiers', async () => {
+        const target = notificationId(90);
+        const next = notificationId(91);
+        mockPresented = [alert('os-id', { ...event, eventId: target })];
+        let active = true;
+        const reconcile = (rpc: () => Promise<Reply>) =>
+            reconcilePresented(
+                route,
+                () => true,
+                () => active,
+                rpc,
+            );
+        await reconcile(async () => ({ kind: 'unsupported' }));
+        await reconcile(async () => ({ kind: 'reconciled', value: { eventIds: [target, next] } }));
+        await reconcile(async () => {
+            active = false;
+            return { kind: 'reconciled', value: { eventIds: [target] } };
+        });
+        expect(wasDismissed(subscriptionId, target)).toBe(false);
+        expect(mockPresented).toHaveLength(1);
+        active = true;
+        await reconcile(async () => {
+            mockPresented = [alert('os-id', { ...event, eventId: next })];
+            return { kind: 'reconciled', value: { eventIds: [target] } };
+        });
+        expect(mockPresented).toHaveLength(1);
+        expect(wasDismissed(subscriptionId, next)).toBe(false);
     });
 });

@@ -5,10 +5,12 @@ import { addNetworkStateListener } from 'expo-network';
 import { useTranslation } from 'react-i18next';
 import { useGatewayStore } from '@/stores/gateway';
 import { dispatchTaskNotification } from '@/client/task-inbox';
+import { mobileClientBinding } from '@/client/mobile-client-binding';
+import { directoryStore } from '@/client/workspaces';
 import { useInboxScope } from '@/services/tasks/inbox-scope';
 import { gatewaySessionPublication } from '@/services/gateway/session-coordinator';
 import type { Route } from './bindings';
-import { refreshPush, startPush, setPushRoutes } from './runtime';
+import { refreshPush, schedulePushCleanup, startPush, setPushRoutes } from './runtime';
 import { markRefresh, usePushStore } from './preferences';
 
 export function PushController() {
@@ -83,6 +85,23 @@ export function PushController() {
         setPushRoutes(route, endpoints);
     }, [route, registry, bootstrapped, busy, selected, sessionTerminalReason]);
     const refresh = usePushStore((state) => state.refresh);
+    const enabled = usePushStore((state) => state.enabled);
+    useEffect(() => {
+        if (!enabled || !route || !scope.workspaceId) return;
+        // Read cursor WS notifications reach JS through the directory publication.
+        // These are hints only: never infer which alerts to clear from unread counts.
+        const directory = directoryStore(scope.workspaceId).subscribe(schedulePushCleanup);
+        const inbox = scope.enabled
+            ? mobileClientBinding
+                  .scope({ kind: 'task_inbox', workspace_id: scope.workspaceId })
+                  .subscribe(schedulePushCleanup)
+            : undefined;
+        schedulePushCleanup();
+        return () => {
+            directory();
+            inbox?.();
+        };
+    }, [enabled, route, scope.workspaceId, scope.enabled]);
     useEffect(() => {
         startPush(
             authenticated,
@@ -93,9 +112,13 @@ export function PushController() {
     }, [authenticated, i18n.resolvedLanguage, t, route]);
     useEffect(() => {
         const state = AppState.addEventListener('change', (s) => {
-            if (s === 'active') void refreshPush();
+            if (s === 'active') {
+                schedulePushCleanup();
+                void refreshPush();
+            }
         });
         const net = addNetworkStateListener((s) => {
+            if (s.isConnected) schedulePushCleanup();
             if (
                 s.isConnected &&
                 AppState.currentState === 'active' &&

@@ -5,6 +5,7 @@ export const PUSH_ORIGIN = 'https://push.getpioneer.dev';
 
 export type PushMessage =
     | { kind: 'verify'; attemptId: string; nonce: string }
+    | { kind: 'dismiss'; subscriptionId: string; eventId: string; eventIds: string[] }
     | { kind: 'test'; subscriptionId: string; eventId: string }
     | {
           kind: 'event';
@@ -17,6 +18,17 @@ export type PushMessage =
 const uuidPattern = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const record = (value: unknown): value is Record<string, unknown> =>
     !!value && typeof value === 'object' && !Array.isArray(value);
+
+export const MAX_DISMISS_IDS = 48;
+export function validEventIds(ids: unknown): ids is string[] {
+    return (
+        Array.isArray(ids) &&
+        ids.length > 0 &&
+        ids.length <= MAX_DISMISS_IDS &&
+        ids.every((id) => typeof id === 'string' && uuidPattern.test(id)) &&
+        new Set(ids.map((id) => id.toLowerCase())).size === ids.length
+    );
+}
 
 export function parseMessage(raw: unknown): PushMessage | null {
     if (!record(raw)) return null;
@@ -46,6 +58,17 @@ export function parseMessage(raw: unknown): PushMessage | null {
     )
         return null;
     if (kind === 'test') return { kind, subscriptionId, eventId };
+    // A control must never fall through to ordinary notifications or tap navigation.
+    if (kind === 'event' && type === 'notification.dismiss') {
+        if (
+            !record(payload) ||
+            Object.keys(payload).length !== 1 ||
+            !validEventIds(payload.eventIds) ||
+            payload.eventIds.some((id) => id.toLowerCase() === eventId.toLowerCase())
+        )
+            return null;
+        return { kind: 'dismiss', subscriptionId, eventId, eventIds: payload.eventIds };
+    }
     if (kind === 'event' && typeof type === 'string' && (payload === undefined || record(payload)))
         return { kind, subscriptionId, eventId, type, payload };
     return null;
