@@ -36,6 +36,7 @@ import {
     type Route,
 } from './bindings';
 import { accepts, enabledTypes } from './categories';
+import { dismissEvents, reconcilePresented, wasDismissed } from './dismissal';
 import { alreadyVisible } from './targets';
 import { listenForSessionRemoval } from './session-removal';
 import { parseMessage, PushError, request, uuid, type PushMessage } from './protocol';
@@ -237,6 +238,8 @@ async function sync() {
         const state = await read();
         if (state) {
             await bindings.sync(state.key, registration.subscriptionIds, true);
+            // The first foreground pass can precede restoration of the binding.
+            schedulePushCleanup();
             if (
                 confirmedLinks().some(
                     (l) =>
@@ -350,6 +353,50 @@ function known(id: string) {
         usePushStore.getState().gateways[link.owner] !== false
     );
 }
+
+const canDismiss = (id: string) => usePushStore.getState().enabled && known(id);
+let pendingCleanup: ReturnType<typeof setTimeout> | undefined;
+let reconciling = false;
+let reconcileAgain = false;
+
+// Coalesce bursts of directory/inbox changes. A reconnect during an RPC needs
+// a fresh pass on the new route, never a reply applied to the previous one.
+export function schedulePushCleanup() {
+    if (pendingCleanup || !usePushStore.getState().enabled || AppState.currentState !== 'active')
+        return;
+    if (reconciling) {
+        reconcileAgain = true;
+        return;
+    }
+    pendingCleanup = setTimeout(async () => {
+        pendingCleanup = undefined;
+        if (
+            AppState.currentState !== 'active' ||
+            !usePushStore.getState().enabled ||
+            !confirmedLinks().length
+        )
+            return;
+        reconciling = true;
+        try {
+            await reconcilePresented(
+                currentRoute,
+                canDismiss,
+                (id, route) => currentRoute === route && bindings.matches(id, route),
+                pushRpc,
+            );
+        } catch {
+            // Retry on the next publication or foreground transition. Cleanup
+            // failure is independent of device registration and permissions.
+        } finally {
+            reconciling = false;
+            if (reconcileAgain) {
+                reconcileAgain = false;
+                schedulePushCleanup();
+            }
+        }
+    }, 500);
+}
+
 async function receive(raw: unknown) {
     const message = parseMessage(raw);
     if (!message || !usePushStore.getState().enabled) return false;
@@ -359,16 +406,22 @@ async function receive(raw: unknown) {
         if (verified && ready) void refreshPush();
         return verified;
     }
-    if (
-        message.kind !== 'event' ||
-        !accepts(usePushStore.getState().choices, message.type) ||
-        !known(message.subscriptionId)
-    )
-        return false;
+    if (message.kind === 'dismiss') {
+        return dismissEvents(message.subscriptionId, message.eventIds, canDismiss).catch(() => false);
+    }
+    if (message.kind !== 'event' || !known(message.subscriptionId)) return false;
+    if (wasDismissed(message.subscriptionId, message.eventId)) {
+        return dismissEvents(message.subscriptionId, [message.eventId], canDismiss).catch(
+            () => false,
+        );
+    }
+    if (!accepts(usePushStore.getState().choices, message.type)) return false;
     const id = message.subscriptionId + '/' + message.eventId;
     if (seen.has(id)) return false;
     seen.add(id);
     if (seen.size > 128) seen.delete(seen.values().next().value!);
+    // A visible alert can arrive after the last cursor publication.
+    if (ready) schedulePushCleanup();
     if (isInboxEvent(message)) markRefresh(true);
     for (const handler of handlers) handler(message);
     return true;
@@ -386,7 +439,7 @@ function remember(id: string) {
 let receivedTap = false;
 function handleTap(response: NotificationResponse) {
     const message = parseMessage(response.notification.request.content.data);
-    if (!message || message.kind === 'verify') return;
+    if (!message || message.kind === 'verify' || message.kind === 'dismiss') return;
     const intent: OpenIntent = {
         kind: message.kind,
         target: message.kind === 'event' ? (isInboxEvent(message) ? 'inbox' : 'app') : undefined,
@@ -444,12 +497,14 @@ export function initializePush() {
             const allowed =
                 !!message &&
                 message.kind !== 'verify' &&
+                message.kind !== 'dismiss' &&
                 known(message.subscriptionId) &&
                 usePushStore.getState().enabled;
             const present =
                 allowed &&
                 (message.kind !== 'event' ||
-                    (accepts(usePushStore.getState().choices, message.type) &&
+                    (!wasDismissed(message.subscriptionId, message.eventId) &&
+                        accepts(usePushStore.getState().choices, message.type) &&
                         !(
                             AppState.currentState === 'active' &&
                             currentRoute &&
@@ -499,6 +554,7 @@ export function startPush(
     const first = !ready;
     ready = true;
     connected = authenticated;
+    schedulePushCleanup();
     locale = language;
     channelName = channel;
     if (storage.getBoolean('push.refresh')) markRefresh(true);
