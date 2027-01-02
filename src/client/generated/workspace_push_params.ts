@@ -3,6 +3,7 @@
 export interface WorkspacePushParams {
   epoch: string;
   inbox: boolean;
+  inboxBadgeOnly?: boolean;
   /**
    * Existing exact keyset frontier; recovery preserves this loaded range.
    */

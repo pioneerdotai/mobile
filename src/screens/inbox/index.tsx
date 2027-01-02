@@ -33,6 +33,14 @@ function InboxContent({
     inbox: ReturnType<typeof useTaskInbox>;
     focused: boolean;
 }) {
+    useEffect(() => {
+        const workspace_id = scope.workspaceId;
+        if (!focused || !scope.enabled || !workspace_id) return;
+        dispatchTaskNotification({ kind: 'watch', workspace_id, list_visible: true });
+        return () => {
+            dispatchTaskNotification({ kind: 'watch', workspace_id, list_visible: false });
+        };
+    }, [focused, scope.enabled, scope.workspaceId, scope.key]);
     const visibleRuns = useRef(new Map<string, string>());
     useEffect(() => {
         if (!focused || !scope.enabled || !scope.workspaceId) return;

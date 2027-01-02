@@ -9,6 +9,9 @@
     "inbox": {
       "type": "boolean"
     },
+    "inboxBadgeOnly": {
+      "type": "boolean"
+    },
     "inboxCursor": {
       "description": "Existing exact keyset frontier; recovery preserves this loaded range.",
       "type": [

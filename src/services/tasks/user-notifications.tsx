@@ -17,7 +17,7 @@ export const TaskUserNotificationController = ({
     useTaskNotificationNative(scope.enabled ? inbox : null, notificationPort);
     useEffect(() => {
         if (scope.enabled && scope.workspaceId)
-            dispatchTaskNotification({ kind: 'refresh', workspace_id: scope.workspaceId });
+            dispatchTaskNotification({ kind: 'watch', workspace_id: scope.workspaceId });
     }, [scope.key, scope.enabled, scope.workspaceId]);
     return null;
 };
